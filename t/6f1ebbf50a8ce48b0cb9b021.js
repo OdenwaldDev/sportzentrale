@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1021',v:'0.99.1021',datum:'2026-12-30',titel:'Mannschaftsziel',kurz:'Die Jugendrunde zeigt den aktuellen Teamfortschritt.',punkte:[{t:'Deine eigenen Kilometer bleiben direkt unter dem Teamstand sichtbar.'}]},
   {id:'0.99.1020',v:'0.99.1020',datum:'2026-12-30',titel:'Anfragen direkt öffnen',kurz:'Das Ziel einer neuen Mitteilung bleibt beim Start erhalten.',punkte:[{t:'Bei einem Kontowechsel öffnen sich keine verspäteten Anfragen des vorherigen Kontos.'}]},
   {id:'0.99.1019',v:'0.99.1019',datum:'2026-12-30',titel:'Direkt erneut laden',kurz:'Aufgaben und Partner nach Verbindungsfehlern direkt neu laden.',punkte:[{t:'Tippe auf „Erneut versuchen“, um in der aktuellen Ansicht weiterzumachen.'}]},
   {id:'0.99.1018',v:'0.99.1018',datum:'2026-12-30',titel:'Kontowechsel',kurz:'Hinweise auf der Startseite abgesichert.',punkte:[{t:'Bei deaktiviertem Konto verschwinden alte Hinweise auch ohne gespeicherte Rechte.'}]},

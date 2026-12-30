@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1020', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1021', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20859,6 +20859,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1021',v:'0.99.1021',datum:'2026-12-30',titel:'Mannschaftsziel',kurz:'Die Jugendrunde zeigt den aktuellen Teamfortschritt.',punkte:[{t:'Deine eigenen Kilometer bleiben direkt unter dem Teamstand sichtbar.'}]},
   {id:'0.99.1020',v:'0.99.1020',datum:'2026-12-30',titel:'Anfragen direkt öffnen',kurz:'Das Ziel einer neuen Mitteilung bleibt beim Start erhalten.',punkte:[{t:'Bei einem Kontowechsel öffnen sich keine verspäteten Anfragen des vorherigen Kontos.'}]},
   {id:'0.99.1019',v:'0.99.1019',datum:'2026-12-30',titel:'Direkt erneut laden',kurz:'Aufgaben und Partner nach Verbindungsfehlern direkt neu laden.',punkte:[{t:'Tippe auf „Erneut versuchen“, um in der aktuellen Ansicht weiterzumachen.'}]},
   {id:'0.99.1018',v:'0.99.1018',datum:'2026-12-30',titel:'Kontowechsel',kurz:'Hinweise auf der Startseite abgesichert.',punkte:[{t:'Bei deaktiviertem Konto verschwinden alte Hinweise auch ohne gespeicherte Rechte.'}]},
@@ -58140,10 +58141,12 @@ function jkWinter696(k,d){
  [data-j696] .jr-body p,[data-j696] .jr-body h4{margin:0}
  [data-j696] .jr-team{padding:16px;border-radius:15px;background:linear-gradient(100deg,#07141cd9,#07141c5e),url(project696/media/696-strecke.webp) 50% 57%/cover}
  [data-j696] .jr-team span{font:650 15px InterV,system-ui;white-space:nowrap}
+ [data-j696] .jr-team[data-stufe="1"]{--jr-metal:linear-gradient(100deg,#839eb5,#edf6ff,#9dbbd3)}
+ [data-j696] .jr-team[data-stufe="2"]{--jr-metal:linear-gradient(100deg,#cd8629,#fff1ad,#f7bc44)}
  [data-j696] progress{appearance:none;display:block;width:100%;height:9px;overflow:clip;border:0;background:#485657;clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%);margin:12px 0}
  [data-j696] progress::-webkit-progress-bar{background:transparent}
- [data-j696] progress::-webkit-progress-value{background:linear-gradient(100deg,#ef864e,#ffd6a2)}
- [data-j696] progress::-moz-progress-bar{background:linear-gradient(100deg,#ef864e,#ffd6a2)}
+ [data-j696] progress::-webkit-progress-value{background:var(--jr-metal,linear-gradient(100deg,#ef864e,#ffd6a2))}
+ [data-j696] progress::-moz-progress-bar{background:var(--jr-metal,linear-gradient(100deg,#ef864e,#ffd6a2))}
  [data-j696] button,[data-j696] input{margin:0;border:0;border-radius:12px;background:#283532;color:#f4faf8;padding:11px 14px;font:650 15px/1.4 InterV,system-ui}
  [data-j696] .jr-input{display:flex;gap:8px;align-items:center;margin-top:6px}
  [data-j696] .jr-input input{width:0;min-width:0;flex:1;font-size:18px;height:48px}
@@ -58256,7 +58259,10 @@ function jkWinter696(k,d){
     return '<figure class="'+(neu?'jr-fresh':'')+'">'+(motiv?window.sv696Druck?.(motiv)||'<img loading="lazy" width="96" height="132" src="'+club+'696-'+motiv+'.webp" alt="Bomber · '+motiv+'">':'<span>Im Mörlini ansehen</span>')+'<figcaption>'+datum+'</figcaption></figure>';
    }).join('');
    const team=(Math.floor(r.team/100)/10).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1});
-   out.innerHTML='<div class="jr-team"><small>'+(r.team>=696000?'Ziel erreicht':'Mannschaftsziel')+'</small><strong>'+team+' <span>von 696 km</span></strong><progress aria-label="Mannschaftsziel" aria-valuetext="'+team+' von 696 Kilometern" max="696000" value="'+Math.min(r.team,696000)+'"></progress><span>Du · '+km(summe)+' km</span></div>'+
+   const stufe=r.team>=996000?2:r.team>=696000?1:0;
+   const ziel=[696,996,1896][stufe],zielText=ziel.toLocaleString('de-DE');
+   const titel=r.team>=1896000?'Gold erreicht ✓':['Mannschaftsziel','Bronze ✓ · Silberziel','Silber ✓ · Goldziel'][stufe];
+   out.innerHTML='<div class="jr-team" data-stufe="'+stufe+'"><small>'+titel+'</small><strong>'+team+' <span>von '+zielText+' km</span></strong><progress aria-label="Mannschaftsziel" aria-valuetext="'+team+' von '+zielText+' Kilometern" max="'+ziel*1000+'" value="'+Math.min(r.team,ziel*1000)+'"></progress><span>Du · '+km(summe)+' km</span></div>'+
     (r.gestartet?'<div><label for="jr696-km">Heute insgesamt in km</label><div class="jr-input"><input id="jr696-km" type="text" inputmode="decimal" value="'+(heute?km(heute.meter):'')+'" placeholder="3,5">'+btn('lauf',heute?'Ändern':'Speichern')+'</div><small role="status">'+(a==='lauf'?'Tagesstrecke gespeichert.':'')+'</small></div>':'<p>Am 28.12. geht’s los.</p>')+
     '<button type="button" class="jr-locker">Meine Kabine <span aria-hidden="true">↗</span></button>'+(karten?'<div class="jr-stack">'+karten+'</div>':'')+'<details><summary>Mehr</summary>'+btn('stand','Aktualisieren')+(r.karte?btn('karte_aus','Meine Karte deaktivieren'):'')+'<details><summary>Teilnahme beenden</summary><p>Deine Strecken und Packs werden entfernt. Du kannst dieser Runde nicht erneut beitreten.</p>'+btn('austreten','Austreten und löschen')+'</details></details>';
    out.querySelector('.jr-locker').onclick=()=>kabine(r,teile,motive,summe);
