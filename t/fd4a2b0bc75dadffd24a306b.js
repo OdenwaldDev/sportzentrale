@@ -480,7 +480,7 @@ const P696Tracker = (() => {
   }
   async function logout(uid){
     if(!uid)return;
-    session++;receipts.clear();clearTimeout(retryTimer);
+    session++;receipts.clear();entfernt.clear();clearTimeout(retryTimer);
     for(const key of memberships.keys())if(key.startsWith(uid+'/'))memberships.delete(key);
     const previous=run;
     if(previous?.owner!==uid)return;
@@ -1014,7 +1014,10 @@ const P696Tracker = (() => {
             if(!valid()||(memberships.has(key)&&!belongs(row,memberships.get(key))))continue;
             // Spielrunde: Für diese Zeit ist schon ein Lauf gespeichert (23P01) oder er ist kürzer als 100 m (P0699). Die Kopie auf dem Gerät hat keinen Zweck mehr.
             if(confirmed.get(row.c)?.spiel&&['23P01','P0699'].includes(e.code)){
-              await E.remove(row.key);entfernt.set(row.id,e.code);
+              await E.remove(row.key);
+              if(!valid())return;
+              entfernt.set(row.id,{owner:uid,code:e.code});
+              if(entfernt.size>64)entfernt.delete(entfernt.keys().next().value);
               uploadEvent('p696entfernt',{owner:uid,c:row.c,id:row.id,grund:e.code});continue;
             }
             if(epoch!==session)continue;
@@ -1084,7 +1087,7 @@ const P696Tracker = (() => {
   const ownRun=(r=run)=>!!r?.owner&&r.owner===owner();
   return {start,weiter,fortsetzen,beenden,
     dauer:(r=run,now)=>ownRun(r)?dauer(r,now):0,
-    fastLeer:()=>ownRun()&&run.phase==='paused'&&fastLeer(run),bilanz:()=>ownRun()&&run.data.ende&&run.data.punkte.length>1?bilanz(run):null,sagen,position,pause,finish,discard,sync,reconnect,doppelt,entfernt:id=>entfernt.get(id)||'',recover,reconcile,participation,enqueue,receiptFor,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},logout,state:()=>ownRun()?{run,active,signal,startet:checking,wach:!!wake}:{run:null,active:false,signal:'',startet:false,wach:false}};
+    fastLeer:()=>ownRun()&&run.phase==='paused'&&fastLeer(run),bilanz:()=>ownRun()&&run.data.ende&&run.data.punkte.length>1?bilanz(run):null,sagen,position,pause,finish,discard,sync,reconnect,doppelt,entfernt:id=>{const entry=entfernt.get(id);return entry&&entry.owner===owner()?entry.code:''},recover,reconcile,participation,enqueue,receiptFor,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},logout,state:()=>ownRun()?{run,active,signal,startet:checking,wach:!!wake}:{run:null,active:false,signal:'',startet:false,wach:false}};
 })();
 
 /* Liest ausschließlich die FTMS-Treadmill-Data-Charakteristik. */
