@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.986', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.988', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20703,6 +20703,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.988',v:'0.99.988',datum:'2026-12-30',titel:'Live-Puls',kurz:'Sensor erneut verbinden',punkte:[{t:'Eine offene Bluetooth-Auswahl aus dem vorherigen Konto blockiert die nächste Verbindung nicht mehr.'}]},
   {id:'0.99.986',v:'0.99.986',datum:'2026-12-30',titel:'Verträge',kurz:'Kontowechsel abgesichert',punkte:[{t:'Nach einem Konto- oder Rechtewechsel bleiben alte Vertrags- und Rechnungsdaten ausgeblendet.'}]},
   {id:'0.99.985',v:'0.99.985',datum:'2026-12-30',titel:'Nutzer & Rollen',kurz:'Schneller zum Team',punkte:[{t:'Die Kontensuche steht vor dem Einladungsformular. Offene Einladungen, Rollen und Datenprüfung findest du im Menü oben rechts.'}]},
   {id:'0.99.984',v:'0.99.984',datum:'2026-12-30',titel:'Mitteilungen',kurz:'Direkt zur gewählten Anfrage',punkte:[{t:'Wenn du eine Mitteilung öffnest, bleibt die gewählte Anfrage im Vordergrund. Ältere Hinweise laden sich nicht mehr darüber.'}]},
@@ -72816,7 +72817,17 @@ async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){
    if(typeof P696Devices!=='undefined'&&P696Devices.ready)await bounded(P696Devices.ready(plugin,check));
    else await bounded(plugin.initialize({androidNeverForLocation:true}));
    check();
-   deviceId=(await plugin.requestDevice({services:[service]})).deviceId;check();
+   // Ein offener Systemdialog darf die Bluetooth-Warteschlange nach
+   // Konto- oder Ansichtswechsel nicht blockieren. Späte Auswahl ignorieren.
+   let guard;
+   try{
+    const cancelled=new Promise((_,reject)=>{
+     guard=setInterval(()=>{if(closed||!valid())reject(Error('Cancelled'))},500);
+    });
+    const picker=plugin.requestDevice({services:[service]});
+    const selected=await bounded(Promise.race([picker,cancelled]),60000);
+    check();deviceId=selected.deviceId;
+   }finally{clearInterval(guard)}
   }
   if(!deviceId)throw Error('Cancelled');
   if(session===FW&&FW.koppelt){FW.gurtInfo='Sensor wird verbunden';fwGurtZeigen();}

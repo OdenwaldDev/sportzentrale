@@ -1375,7 +1375,17 @@ async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){
    if(typeof P696Devices!=='undefined'&&P696Devices.ready)await bounded(P696Devices.ready(plugin,check));
    else await bounded(plugin.initialize({androidNeverForLocation:true}));
    check();
-   deviceId=(await plugin.requestDevice({services:[service]})).deviceId;check();
+   // Ein offener Systemdialog darf die Bluetooth-Warteschlange nach
+   // Konto- oder Ansichtswechsel nicht blockieren. Späte Auswahl ignorieren.
+   let guard;
+   try{
+    const cancelled=new Promise((_,reject)=>{
+     guard=setInterval(()=>{if(closed||!valid())reject(Error('Cancelled'))},500);
+    });
+    const picker=plugin.requestDevice({services:[service]});
+    const selected=await bounded(Promise.race([picker,cancelled]),60000);
+    check();deviceId=selected.deviceId;
+   }finally{clearInterval(guard)}
   }
   if(!deviceId)throw Error('Cancelled');
   if(session===FW&&FW.koppelt){FW.gurtInfo='Sensor wird verbunden';fwGurtZeigen();}

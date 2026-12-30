@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.988',v:'0.99.988',datum:'2026-12-30',titel:'Live-Puls',kurz:'Sensor erneut verbinden',punkte:[{t:'Eine offene Bluetooth-Auswahl aus dem vorherigen Konto blockiert die nächste Verbindung nicht mehr.'}]},
   {id:'0.99.986',v:'0.99.986',datum:'2026-12-30',titel:'Verträge',kurz:'Kontowechsel abgesichert',punkte:[{t:'Nach einem Konto- oder Rechtewechsel bleiben alte Vertrags- und Rechnungsdaten ausgeblendet.'}]},
   {id:'0.99.985',v:'0.99.985',datum:'2026-12-30',titel:'Nutzer & Rollen',kurz:'Schneller zum Team',punkte:[{t:'Die Kontensuche steht vor dem Einladungsformular. Offene Einladungen, Rollen und Datenprüfung findest du im Menü oben rechts.'}]},
   {id:'0.99.984',v:'0.99.984',datum:'2026-12-30',titel:'Mitteilungen',kurz:'Direkt zur gewählten Anfrage',punkte:[{t:'Wenn du eine Mitteilung öffnest, bleibt die gewählte Anfrage im Vordergrund. Ältere Hinweise laden sich nicht mehr darüber.'}]},
