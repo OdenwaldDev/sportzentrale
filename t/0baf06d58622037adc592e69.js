@@ -286,7 +286,17 @@ async function fwVerwerfenFragen(...args){
     if(FW.rueckfrage===dialog)FW.rueckfrage=null;
   }
 }
+// Nur ein ausdrücklich gespeicherter, noch nicht versandter Satz darf nach Netzrückkehr starten.
+function fwNetzSatz(){
+ const send=FW.offenerVersand;
+ if(!send||navigator.onLine===false||document.hidden)return;
+ FW.offenerVersand=null;
+ send();
+}
+window.addEventListener('online',fwNetzSatz);
+document.addEventListener('visibilitychange',fwNetzSatz);
 function fwSitzungEnde(){
+  FW.offenerVersand=null;
   const dialog=FW.rueckfrage;FW.rueckfrage=null;
   if(dialog?.open)dialog.close();
   FW.liveAus?.();FW.teilen=null;
@@ -2496,8 +2506,8 @@ function fwSatz(){
    else kg=Math.round(Math.max(0,Math.min(400,kg+Number(b.dataset.fwK)))*10)/10;
    showValues();updateSuggestion();remember();source.textContent=vergleich||'Deine Eingabe';
   });
-  h.querySelector('#fwUeb').onclick=async()=>{if(FW.demo||await reps.confirmLeave())fwStart()};
-  h.querySelector('#fwAbbruch').onclick=()=>{if(current())discard();fwUnterbrechen(h)};
+  h.querySelector('#fwUeb').onclick=async()=>{if(FW.demo||await reps.confirmLeave()){FW.offenerVersand=null;fwStart()}};
+  h.querySelector('#fwAbbruch').onclick=()=>{FW.offenerVersand=null;if(current())discard();fwUnterbrechen(h,!!versuch?.gesendet)};
   const mehr=rest.length>1;
   const spaeter=fwReihenfolge(d);
   const anderes=rest.find(s=>s.paar!==x.paar);
@@ -2520,7 +2530,12 @@ function fwSatz(){
   fwUhr(h,mehr,validate,remember);
   const tag=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
   let versuch;
-  h.querySelector('#fwOk').onclick = async () => { const ok = h.querySelector('#fwOk'); ok.disabled = true;
+  const ok=h.querySelector('#fwOk');
+  ok.onclick=()=>senden(false);
+  async function senden(nachholen){
+    if(ok.disabled||!ok.isConnected||FW.d!==d||owner!==SVU?.id)return;
+    FW.offenerVersand=null;
+    ok.disabled=true;
     if(FW.owner!==SVU?.id||FW.zeit?.aktiv)return;
     if(!versuch){const bad=validate();if(bad){ok.disabled=false;bad.focus();return}}
     offer?.remove();
@@ -2530,11 +2545,31 @@ function fwSatz(){
       p_dauer:t?.sekunden??null,p_vorgang:t?.id??retryId??crypto.randomUUID(),p_tag:t?.tag??tag}};
     const {ende,args}=versuch;
     // Auch unveränderte Vorgaben vor dem Versand sichern. Keine Messwerte wiederherstellen.
-    if(!t&&current()&&day()===draftDay)remember(false,args.p_vorgang);
+    if(!t&&!nachholen&&!versuch.gesendet&&current()&&day()===draftDay)remember(false,args.p_vorgang);
     h.querySelectorAll('[data-fw-w],[data-fw-k],#fwVorschlag,#fwW,#fwK').forEach(b=>b.disabled=true);
     h.querySelector('.fw-tausch')?.remove();
     h.querySelector('#fwMessen').disabled=true;
-    try{ const { data,error }=await fwMitFrist(fwSb().rpc('fitinn_satz_zeit',args));
+    const passend=()=>current()&&ok.isConnected&&!window.__svbcOut&&day()===args.p_tag&&
+      fwSatzStempel(owner,d,x,E,day())===stamp;
+    if(!FW.demo&&!versuch.gesendet&&navigator.onLine===false&&passend()){
+      ok.disabled=false;h.querySelector('#fwUeb').disabled=false;
+      ok.textContent='Erneut versuchen';
+      uebernommen('Offline. Lass den Satz offen, dann speichern wir ihn bei Netzrückkehr.');
+      versuch.offline=true;
+      FW.offenerVersand=()=>{if(passend())void senden(true)};
+      return;
+    }
+    try{
+      const client=fwSb();
+      let token;
+      if(versuch.offline){
+        const {data:auth}=await fwMitFrist(client.auth.getSession());
+        if(!passend()||auth?.session?.user?.id!==owner||!auth.session.access_token)throw Error('Sitzung prüfen');
+        token=auth.session.access_token;
+      }
+      const request=client.rpc('fitinn_satz_zeit',args);
+      versuch.gesendet=true;
+      const {data,error}=await fwMitFrist(token?request.setHeader('Authorization','Bearer '+token):request);
       if(!ok.isConnected||FW.owner!==SVU?.id||FW.d!==d)return;
       if((!error&&data?.darf)||['P0412','P0411','P0409'].includes(error?.code))discard();
       if(error?.code==='P0412'||(!error&&data?.darf&&!data.einheit?.fertig&&!fwSatzBestaetigt(args.p_saetze,data,args.p_uebung))){
@@ -2568,11 +2603,11 @@ function fwSatz(){
     }catch(e){ if(!ok.isConnected||FW.owner!==SVU?.id||FW.d!==d)return;ok.disabled=false;h.querySelector('#fwUeb').disabled=false;ok.textContent='Speichern erneut versuchen';
       h.querySelector('#fwMsg').textContent='Bestätigung fehlt. Du kannst dieselben Werte erneut speichern oder in der Übersicht nachsehen.'; } };
 }
-function fwUnterbrechen(h){
+function fwUnterbrechen(h,versandt){
   if(!h.isConnected||FW.owner!==SVU?.id)return;
   fwPauseLokal('end',FW.d);
   FW.restzeit=null;FW.pauseZurueck=null;
-  const saving=h.querySelector('#fwMessen')?.disabled;
+  const saving=versandt??h.querySelector('#fwMessen')?.disabled;
   const notice=saving?'Speichern wurde bereits gestartet. Prüfe den Satz später in der Übersicht.':
     h.querySelector('#fwMessen')?'Der offene Satz wurde nicht gespeichert.':'Bereits gespeicherte Sätze bleiben erhalten.';
   clearInterval(FW.t);fwZeitEnde();FW.reserve={};FW.letzter=null;FW.beginn=null;FW.energieEnde=null;FW.vorMessung=0;FW.pausenwahl=null;FW.modus='stop';
