@@ -549,7 +549,7 @@ function sportEinstieg(id,lernen,manual=false){
    '<section><p></p><div class="sport-status" role="status"></div><button type="button" class="sport-go"></button><button type="button" class="sport-skip"></button></section>';
   const [go,skip]=el.querySelectorAll('button'),title=el.querySelector('h2'),status=el.querySelector('.sport-status');
   const source=setup.os==='ios'?'Apple Health':'Health Connect';
-  let rev=0,health=false,index=0;
+  let rev=0,health=false,index=0,erneut=null;
   const valid=()=>el.open&&sportAktuell(id)&&box.isConnected&&!SVU.jugend_spieler;
   const close=done=>{
    if(valid()&&(!manual||done))void sportMerken(id,done);
@@ -558,7 +558,7 @@ function sportEinstieg(id,lernen,manual=false){
    if(refresh)setup.refresh?.();
   };
   function show(key,label,heading,info,action,next,later){
-   el.dataset.step=key;rev++;
+   el.dataset.step=key;rev++;erneut=null;
    el.querySelector('small').textContent=label;title.textContent=heading;
    el.querySelector('p').textContent=info;status.textContent='';
    go.disabled=false;go.textContent=action;skip.hidden=!later;
@@ -574,7 +574,11 @@ function sportEinstieg(id,lernen,manual=false){
     const result=await Promise.race([fn(()=>valid()&&ticket===rev),new Promise((_,reject)=>{timer=setTimeout(reject,120000)})]);
     if(valid()&&ticket===rev)return {result};
    }catch{if(valid()&&ticket===rev)status.textContent='Keine Antwort. Versuch es erneut oder überspringe diesen Schritt.'}
-   finally{clearTimeout(timer);if(ticket===rev)go.disabled=false}
+   finally{
+    clearTimeout(timer);
+    if(el.open&&!valid())el.close();
+    if(ticket===rev)go.disabled=false;
+   }
   }
   async function next(){
    if(!valid())return;
@@ -587,11 +591,17 @@ function sportEinstieg(id,lernen,manual=false){
     gps?'Sieh Strecke, Tempo und Kilometer beim Laufen. Die Aufzeichnung startet erst mit deinem Lauf.':'Erfahre direkt, wenn sich das Training verschiebt oder dein Team eine Antwort braucht.',
     'Weiter',check,next);
    async function check(){
+    if(!valid()||go.disabled)return;
+    erneut=check;go.textContent='Erneut prüfen';go.onclick=check;
     const reply=await wait(()=>row.check());if(!reply)return;
     const state=reply.result;
     if(state===row.done)return next();
     status.textContent='';
-    if(!row.prompt.includes(state)){status.textContent=row.hint;go.textContent='Erneut prüfen';return}
+    if(state==='unsupported'){status.textContent='Auf diesem Gerät nicht verfügbar.';return}
+    if(!row.prompt.includes(state)){
+     status.textContent=state==='denied'?row.hint:'Status gerade nicht verfügbar. Prüfe deine Verbindung.';
+     return;
+    }
     go.textContent=gps?'Standort erlauben':'Mitteilungen erlauben';
     go.onclick=async()=>{
      if(!valid()||go.disabled)return;
@@ -616,300 +626,4 @@ function sportEinstieg(id,lernen,manual=false){
   el.onclose=()=>{rev++;el.remove();if(pushDialog?.el===el)pushDialog=null};
   document.body.append(el);
   try{el.showModal()}catch{el.remove();return false}
-  pushDialog={el,id,check:()=>{if(!valid())el.close()}};
-  return true;
-}
-async function pushStart(){
-  if(I1.pushPausiert||document.hidden)return;
-  if(pushDialog){
-    if(pushDialog.id!==pushKonto()){pushDialog.el.close();pushEinstieg()}
-    else if(document.visibilityState==='visible')await pushDialog.check(false);
-    return;
-  }
-  if(pushPrueft||!pushBereit())return;
-  const id=pushKonto();
-  pushPrueft=true;
-  try{
-    if(typeof n2Meine==='function'){
-      const me=await n2Meine();
-      if(id!==pushKonto()||!pushBereit()||!me?.lernen)return;
-      if(sportEinstieg(id,me.lernen))return;
-      if(me.lernen['push:gesehen']===true){pushMerken(id);return}
-    }
-    if(pushGesehen.has(id))return;
-    if(pushTermin(id)){pushMerken(id);void pushHinweisSpeichern(id);return}
-    const state=await svPushState();
-    if(state==='on'&&id===pushKonto()){pushMerken(id);void pushHinweisSpeichern(id);return}
-    if(id!==pushKonto()||!pushBereit()||pushTermin(id)||!['off','denied'].includes(state))return;
-    const el=document.createElement('dialog');
-    el.className='sv-push-week';
-    el.setAttribute('aria-labelledby','pushWeekTitle');
-    el.innerHTML=`<header><small>SV/BSC MÖRLENBACH</small><h2 id="pushWeekTitle">Bleib am Ball.</h2></header>
-      <section><p>Training verlegt? Treffpunkt geändert? Du bekommst Änderungen und Teamabfragen direkt aufs Handy. Kein ständiges Nachschauen im Chat.</p>
-      <p role="status"></p><button type="button" class="btn"></button>
-      <button type="button" class="btn ghost">Später</button></section>`;
-    const [main,later]=el.querySelectorAll('button'),msg=el.querySelector('[role=status]');
-    let busy=false,mode;
-    function show(st){
-      mode=st;
-      const path=i1IOS()?'Einstellungen → Mitteilungen → SVBSC → Mitteilungen erlauben':
-        /Android/.test(navigator.userAgent)&&i1App()?'SVBSC-Symbol gedrückt halten → App-Info → Benachrichtigungen zulassen':
-        'In den Website-Einstellungen deines Browsers Mitteilungen erlauben.';
-      msg.textContent=st==='denied'?path:st==='off'?'Tippe auf „Aktivieren“ und bestätige die Nachfrage, falls sie erscheint.':'Gerät noch nicht bestätigt. Bitte prüfe deine Verbindung.';
-      main.textContent=st==='off'?'Aktivieren':'Status prüfen';
-    }
-    const valid=()=>el.open&&id===pushKonto();
-    async function check(tap){
-      if(!valid()){el.close();return}
-      if(busy)return;
-      busy=true;main.disabled=true;
-      try{
-        if(tap&&mode==='off')await svPushOn(false);
-        if(!valid())return;
-        const next=await svPushState();
-        if(!valid())return;
-        if(next==='on'){el.close();kToast('Mitteilungen sind aktiv.')}
-        else if(next==='unsupported'||next==='ios-install')el.close();
-        else show(next);
-      }catch{if(valid())show('unknown')}
-      finally{busy=false;main.disabled=false;if(id!==pushKonto())el.close()}
-    }
-    main.onclick=()=>check(true);
-    later.onclick=()=>el.close();
-    el.onclose=()=>{el.remove();if(pushDialog?.el===el)pushDialog=null};
-    show(state);
-    document.body.append(el);
-    try{el.showModal()}catch{el.remove();return}
-    pushDialog={el,id,check};
-    pushMerken(id);void pushHinweisSpeichern(id);
-  }finally{pushPrueft=false}
-}
-function pushEinstieg(){
-  if(I1.pushPausiert||I1.pushTimer)return;
-  I1.pushTimer=setTimeout(()=>{I1.pushTimer=null;pushStart().catch(()=>{})},1200);
-}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)pushEinstieg()});
-window.addEventListener('pageshow',pushEinstieg);
-// Die Store-Hüllen melden kurze Wechsel in die Einstellungen auch ohne pageshow.
-function pushAktiv(aktiv){
-  I1.pushPausiert=!aktiv;
-  if(aktiv)pushEinstieg();
-  else{clearTimeout(I1.pushTimer);I1.pushTimer=null}
-}
-window.addEventListener('sv-native-pause',()=>pushAktiv(false));
-window.addEventListener('sv-native-resume',()=>pushAktiv(true));
-window.addEventListener('sv-app-active',e=>pushAktiv(e.detail===true));
-window.addEventListener('p696track',()=>{if(pushDialog&&P696Tracker.state().run)pushDialog.el.close()});
-function i1Inhalt(art,store){
-  if(store)return `<div class="i1-kopf"><b>SVBSC auf deinem Handy</b></div><p>Melde dich in der App mit deinem Vereinszugang an.</p>
-    <div class="i1-knoepfe"><a class="btn" href="${svEsc(s114Link(store))}">${store==='android-hilfe'?'Installationsweg öffnen':store==='android'?'Zu Google Play':store==='ios'?'Zu TestFlight':'Zum App Store'}</a><button type="button" class="btn ghost" data-i1="spaeter">Später</button></div>`;
-  const vorteile=`<ul class="i1-vt"><li>${SVI('bell')}<span>Mitteilungen bei Abstimmungen, Kandidaten und Neuigkeiten</span></li>
-    <li>${SVI('check')}<span>Startet sofort, ohne Adressleiste, bleibt angemeldet</span></li><li>${SVI('refresh')}<span>Aktualisiert sich von selbst</span></li></ul>`;
-  let wie;
-  if(I1.ev&&!i1IOS())wie=`<div class="i1-knoepfe"><button class="btn" type="button" data-i1="install">📲 Jetzt installieren</button><button class="btn ghost" type="button" data-i1="spaeter">Später</button></div>`;
-  else if(i1IOS())wie=`<ol class="i1-schritte"><li>Unten auf <b>Teilen</b> tippen <span class="i1-teilen" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></span></li>
-      <li><b>„Zum Home-Bildschirm“</b> wählen und bestätigen</li><li>Ab dann über das neue Symbol öffnen und dort einmal anmelden</li></ol>
-    <div class="i1-knoepfe"><button class="btn ghost" type="button" data-i1="spaeter">Später</button><button class="btn ghost" type="button" data-i1="habs">Erledigt</button></div>`;
-  else wie=`<ol class="i1-schritte"><li>Oben rechts das <b>Browsermenü</b> öffnen (⋮)</li><li><b>„App installieren“</b> oder <b>„Zum Startbildschirm hinzufügen“</b> wählen</li></ol>
-    <div class="i1-knoepfe"><button class="btn ghost" type="button" data-i1="spaeter">Später</button><button class="btn ghost" type="button" data-i1="habs">Erledigt</button></div>`;
-  return `<div class="i1-kopf"><div class="i1-ic"><img src="icon-192.png" alt="" width="40" height="40"></div><div><b>Sportzentrale als App</b><small>Auf dem Handy viel bequemer, und nur so kommen Mitteilungen an.</small></div></div>${vorteile}${wie}`;
-}
-async function i1Zeigen(force){
-  if(I1.offen)return; const art=force||await i1Art(); if(!art)return;
-  if(!force&&(!i1Frei()||(art==='push'&&!i1Angemeldet())))return;   // Installieren auch schon vor der Anmeldung (iPhone: App hat eigene Anmeldung)
-  const store=art==='app'&&typeof s114Offen==='function'?(await s114Offen()||(s114Geraet()==='android'?'android-hilfe':'')):'';
-  if(I1.offen||(!force&&!i1Frei()))return;
-  let el=I1.el; if(!el){ el=document.createElement('div'); el.id='i1blatt'; el.className='i1-blatt'; el.setAttribute('role','dialog'); el.setAttribute('aria-modal','false');
-    document.body.appendChild(el); I1.el=el; }
-  el.dataset.art=art; el.setAttribute('aria-label',art==='push'?'Mitteilungen einschalten':'Als App installieren');
-  el.innerHTML=`<div class="i1-griff" aria-hidden="true"></div><button class="i1-x" type="button" data-i1="spaeter" aria-label="Schließen">×</button>${i1Inhalt(art,store)}`;
-  el.querySelectorAll('[data-i1]').forEach(b=>b.onclick=()=>i1Aktion(b.dataset.i1,b));
-  i1Wischen(el);
-  I1.offen=true; I1.gezeigt=true; el.style.transform='';
-  requestAnimationFrame(()=>el.classList.add('auf'));
-}
-function i1Zu(){ const el=I1.el; if(!el)return; el.classList.remove('auf'); el.style.transform=''; I1.offen=false; }
-async function i1Aktion(k,b){
-  const art=I1.el&&I1.el.dataset.art;
-  if(k==='spaeter'){ i1Spaeter(art); i1Zu(); return; }
-  if(k==='habs'){ i1Spaeter(art); i1Zu(); try{ kToast('Danke! Öffne die Sportzentrale ab jetzt über das Symbol auf dem Startbildschirm'); }catch(e){} return; }
-  if(k==='install'&&I1.ev){ const ev=I1.ev; I1.ev=null; window.__svBip=null; try{ ev.prompt(); const r=await ev.userChoice; if(r&&r.outcome==='accepted'){ i1Fertig('app'); i1Zu(); } else { i1Spaeter('app'); i1Zu(); } }catch(e){ i1Spaeter('app'); i1Zu(); } return; }
-
-}
-// Nach unten wischen schließt (wie ein Blatt), kleines Ziehen springt zurück
-function i1Wischen(el){
-  if(el.dataset.wisch)return; el.dataset.wisch='1'; let y0=null,dy=0;
-  el.addEventListener('touchstart',e=>{ if(e.target.closest('button,a,input'))return; y0=e.touches[0].clientY; dy=0; el.style.transition='none'; },{passive:true});
-  el.addEventListener('touchmove',e=>{ if(y0==null)return; dy=Math.max(0,e.touches[0].clientY-y0); el.style.transform=`translate(-50%,${dy}px)`; },{passive:true});
-  el.addEventListener('touchend',()=>{ if(y0==null)return; el.style.transition=''; if(dy>70){ i1Spaeter(el.dataset.art); i1Zu(); } else el.style.transform=''; y0=null; });
-}
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&I1.offen){ i1Spaeter(I1.el.dataset.art); i1Zu(); } });
-// Prüfen: kurz nach dem Start, beim Zurückkehren in die App und alle paar Minuten, solange nichts im Weg ist
-function i1Pruefen(){ if(I1.offen||I1.gezeigt)return; i1Zeigen().catch(()=>{}); }
-setTimeout(()=>{ i1Pruefen(); I1.timer=setInterval(i1Pruefen,120000); },20000);   // 0.74: frühestens nach 20 Sekunden, nicht über den ersten Bildschirm
-document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ I1.gezeigt=false; setTimeout(i1Pruefen,6000); } });
-
-(function(){ try{ const s=document.createElement('style'); s.id='svm50css'; s.textContent="/* Beta 0.53 · Blatt „Als App installieren“ / „Mitteilungen einschalten“: dezent von unten, wegwischbar */\n.i1-blatt{position:fixed;left:50%;bottom:0;z-index:9000;width:min(520px,100%);box-sizing:border-box;transform:translate(-50%,110%);\n  transition:transform .32s cubic-bezier(.2,.8,.2,1);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-bottom:0;\n  border-radius:20px 20px 0 0;box-shadow:0 -12px 40px -16px rgba(0,0,0,.45);padding:10px 16px calc(14px + env(safe-area-inset-bottom,0px));}\n.i1-blatt.auf{transform:translate(-50%,0);}\n.i1-griff{width:40px;height:5px;border-radius:3px;background:var(--line2);margin:0 auto 10px;}\n.i1-x{position:absolute;top:8px;right:10px;width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:var(--ink3);font-size:22px;line-height:1;cursor:pointer;}\n.i1-x:focus-visible{outline:2px solid var(--brand2);}\n.i1-kopf{display:flex;gap:12px;align-items:center;padding-right:30px;}\n.i1-kopf b{display:block;font-size:15.5px;color:var(--ink);}\n.i1-kopf small{display:block;font-size:13px;color:var(--ink2);line-height:1.35;margin-top:2px;}\n.i1-ic{flex:0 0 44px;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--surface2);overflow:hidden;}\n.i1-ic img{width:40px;height:40px;border-radius:10px;}\n.i1-vt{list-style:none;margin:10px 0 4px;padding:0;display:flex;flex-direction:column;gap:5px;}\n.i1-vt li{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink2);}\n.i1-vt li svg{width:16px;height:16px;flex:0 0 16px;color:var(--brand2);}\n.i1-schritte{margin:8px 0 4px;padding-left:20px;font-size:13.5px;color:var(--ink2);line-height:1.5;}\n.i1-teilen{display:inline-flex;vertical-align:middle;color:var(--brand2);}\n.i1-knoepfe{display:flex;gap:8px;margin-top:10px;}\n.i1-knoepfe .btn{flex:1 1 0;justify-content:center;min-height:42px;}\n@media (min-width:821px){.i1-blatt{bottom:16px;border-radius:18px;border-bottom:1px solid var(--line);}}\n@media (prefers-reduced-motion:reduce){.i1-blatt{transition:none;}}\n\ndialog.sv-push-week{width:min(410px,92vw);max-height:88dvh;overflow:auto;box-sizing:border-box;padding:0;border:1px solid #ffffff24;border-radius:22px;background:#1b2221;color:#f6faf8;margin:auto;box-shadow:0 20px 70px #0008}\n.sv-push-week::backdrop{background:#050a0bd6;backdrop-filter:blur(5px)}\n.sv-push-week header{position:static;display:block;padding:72px 22px 18px;background:linear-gradient(transparent,#101715ed),url(\"./plakat/foto/ball-flutlicht.webp\") center 48%/cover}\n.sv-push-week small{font:bold 11px/1.5 system-ui;letter-spacing:.14em;color:#d4fcba}\n.sv-push-week h2{margin:4px 0 0;font-size:clamp(28px,8vw,38px);line-height:1.04;letter-spacing:-.04em}\n.sv-push-week section{padding:18px 22px 12px}\n.sv-push-week p{margin:0 0 14px;font-size:16px;line-height:1.45}\n.sv-push-week [role=status]{font-size:14px;color:#c0ccc7}\n.sv-push-week button.btn{width:100%;min-height:48px;justify-content:center}\n.sv-push-week button.btn:first-of-type{background:#26312e;color:#cef1bf;border:1px solid #8ebb84}\n.sv-push-week button.ghost{color:#dce5df;background:transparent;border:0;margin-top:4px}\n\ndialog.sv-sport-start{background:#121719;border:0;border-radius:20px;overflow-x:hidden}\n.sv-sport-start header{padding:24px 22px 18px;background:linear-gradient(0deg,#121719,transparent 35%),url(\"./partner/sport-uhr.webp\") 66% center/cover}\n.sv-sport-start header small{font-size:11px;color:#a6e8d2}\n.sv-sport-start header h2{margin:10px 0 0;font:800 clamp(32px,9vw,40px)/.98 InterV,system-ui;letter-spacing:-.05em}\n.sv-sport-start section{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:6px 22px 14px;gap:0 6px}\n.sv-sport-start section p{flex:1 0 100%;font:450 15px/1.45 InterV,system-ui;color:#d2dadb;text-wrap:pretty;margin:0 0 10px}\n.sv-sport-start section button{min-height:48px;background:none;border:0;box-shadow:none;padding:0;border-radius:0;font:600 14px/1.2 InterV,system-ui;color:#adb6b8}\n.sv-sport-start section .sport-go{display:inline-flex;align-items:center;gap:8px;font-size:16px;color:#a6e8d2}\n.sport-go::after{content:'';width:9px;height:9px;transform:rotate(45deg);border:solid currentColor;border-width:2px 2px 0 0}\n\n.sv-sport-start #sportSetupTitle:focus{outline:none}\n.sv-sport-start button:focus-visible{outline:2px solid #a6e8d2;outline-offset:3px}\n/* Sporteinrichtung: ein Bild je Freigabe. Bei vergrößerter Schrift bleibt der Dialog scrollbar. */\ndialog.sv-sport-start[data-step]{\n --sport-bg:#141919;--sport-ink:#f4f7f5;--sport-accent:#c9e6bb;\n --sport-photo:url(\"./partner/sport-uhr.webp\");--sport-crop:94% 48%;\n --sport-edge:max(22px,6.4vw);--sport-gutter:max(var(--sport-edge),calc(50vw - 270px));\n position:fixed;inset:0;margin:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;\n border-radius:0;padding:0;overscroll-behavior:contain;background:var(--sport-bg);color:var(--sport-ink);\n font:500 16px/1.45 InterV,system-ui;color-scheme:dark;isolation:isolate\n}\ndialog.sv-sport-start[data-step][open]{display:flex;flex-direction:column}\ndialog.sv-sport-start[data-step]::backdrop{background:#141919}\ndialog.sv-sport-start[data-step=health]{--sport-photo:url(\"./partner/health-nacht.webp\");--sport-crop:64% 48%}\ndialog.sv-sport-start[data-step=gps]{--sport-photo:url(\"./project696/media/696-strecke.webp\");--sport-crop:66% 53%}\ndialog.sv-sport-start[data-step=push]{--sport-photo:url(\"./plakat/foto/ball-flutlicht.webp\");--sport-crop:55% 52%}\ndialog.sv-sport-start[data-step=finish]{--sport-photo:url(\"./partner/stadion-abend.webp\");--sport-crop:54% 46%}\n.sv-sport-start[data-step] :is(header,section){\n box-sizing:border-box;width:100%;max-width:none;margin:0;\n padding-inline:max(var(--sport-gutter),env(safe-area-inset-left)) max(var(--sport-gutter),env(safe-area-inset-right))\n}\n.sv-sport-start[data-step] header{\n display:flex;flex:1 0 auto;flex-direction:column;justify-content:flex-end;align-items:flex-start;\n min-height:36dvh;height:auto;padding-top:calc(10dvh + env(safe-area-inset-top));padding-bottom:12px;\n background:linear-gradient(0deg,var(--sport-bg),#141919cc 17%,#0a111542 55%,#0a11150a),var(--sport-photo) var(--sport-crop)/cover no-repeat\n}\n.sv-sport-start[data-step] header small{display:flex;align-items:center;gap:10px;font:750 11px/1.45 InterV,system-ui;color:var(--sport-accent);letter-spacing:.13em;text-transform:uppercase}\n.sv-sport-start[data-step] header small::before{content:'';flex:none;width:18px;height:12px;transform:skewX(-24deg);background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 7px)}\n.sv-sport-start[data-step] header h2{color:var(--sport-ink);font:800 clamp(38px,11vw,66px)/1.01 Heim,InterV,system-ui;letter-spacing:-.018em;text-wrap:balance;max-width:100%;overflow-wrap:break-word}\n.sv-sport-start[data-step] section{\n flex:0 0 auto;display:flex;align-items:stretch;flex-direction:column;justify-content:flex-start;flex-wrap:nowrap;\n padding-top:0;padding-bottom:max(12px,env(safe-area-inset-bottom));gap:4px;background:none\n}\n.sv-sport-start[data-step] section p{flex:none;font:480 clamp(15px,4.2vw,18px)/1.48 InterV,system-ui;color:#d7e0dd;margin:0;text-wrap:pretty}\n.sv-sport-start[data-step] .sport-status:not(:empty){font:520 14px/1.45 InterV,system-ui;margin-top:8px;color:#ffca98;overflow-wrap:anywhere}\n.sv-sport-start[data-step] section button{min-height:48px;box-sizing:border-box;width:100%;font:650 15px/1.28 InterV,system-ui;padding:10px 12px;color:#c3cecb;touch-action:manipulation;cursor:pointer}\n.sv-sport-start[data-step] section .sport-go{\n justify-content:center;gap:14px;min-height:54px;padding:12px 18px;margin-top:clamp(16px,5dvh,44px);\n background:var(--sport-accent);color:#15221a;border-radius:16px;font-weight:760;font-size:16px;text-wrap:balance\n}\n.sv-sport-start[data-step] .sport-go::after{flex:none;width:8px;height:8px}\n.sv-sport-start[data-step] button[hidden],.sv-sport-start[data-step=finish] .sport-go::after{display:none}\n.sv-sport-start[data-step] button:disabled{opacity:.68;cursor:progress}\n@media(min-width:760px) and (orientation:landscape),(min-width:500px) and (max-height:490px){\n dialog.sv-sport-start[data-step]{--sport-gutter:clamp(18px,4vw,70px)}\n dialog.sv-sport-start[data-step][open]{display:grid;grid-template-columns:1fr 1fr;align-items:stretch}\n .sv-sport-start[data-step] header{background:linear-gradient(90deg,transparent 70%,var(--sport-bg)),linear-gradient(0deg,#101515ed,transparent 68%),var(--sport-photo) var(--sport-crop)/cover no-repeat;padding-bottom:max(10dvh,env(safe-area-inset-bottom));padding-right:10px}\n .sv-sport-start[data-step] header h2{font-size:clamp(30px,5vw,70px)}\n .sv-sport-start[data-step] section{justify-content:center;padding-top:max(12px,env(safe-area-inset-top));max-width:620px}\n .sv-sport-start[data-step] section p{font-size:clamp(14px,1.8vw,19px)}\n}\n@media(prefers-reduced-motion:no-preference){\n .sv-sport-start[data-step] header h2,.sv-sport-start[data-step] section p{animation:svSportEnter .28s cubic-bezier(.22,.7,.25,1) both}\n .sv-sport-start:is([data-step=health],[data-step=push]) :is(header h2,section p){animation-name:svSportNext}\n @keyframes svSportNext{from{opacity:.3;transform:translateX(12px)}to{opacity:1;transform:none}}\n .sv-sport-start[data-step] section button{transition:transform .16s ease}\n .sv-sport-start[data-step] section button:active{transform:scale(.98)}\n @keyframes svSportEnter{from{opacity:.3;transform:translateY(9px)}to{opacity:1;transform:none}}\n}\n"; document.head.appendChild(s); }catch(e){} })();
-/* =====================================================================
-   Sportzentrale Beta 0.54 · Nutzung verstehen (Wunsch Albert, 23.10.2026)
-   1) Protokoll: welche Seiten und Unterseiten, wie lange (aktive Zeit bis 30 Sekunden nach Bedienung), welche Aktionen (nur der Name der Aktion,
-      nie Inhalte), wie Hinweise ankommen (gezeigt, angenommen, später). Gesammelt und alle 60 Sekunden gemeldet.
-   2) Klick-Heatmap je Seite: nur zusammengezählt, ohne Person, in einem groben Raster (20 × 60).
-   3) Admin-Dashboard „Nutzung“: Aktive, Zeit, App, Mitteilungen, Erste Schritte, Bereiche, Personen mit Nutzertyp,
-      ungenutzte Funktionen, Hinweise, Heatmap direkt auf der Seite.
-   Jede Person sieht unter Mein Konto, was erfasst wird, und kann freiwillig zustimmen oder abschalten. Aufbewahrung solange der Zugang besteht (Wunsch Albert 24.10.: Daten dauerhaft für die Vereinsarbeit, keine Löschfrist; beim Löschen des Zugangs fallen sie per Fremdschlüssel weg).
-   ===================================================================== */
-const N2={e:{},s:{},h:{},cur:null,t0:Date.now(),aus:true,uid:null,aktivBis:0,epoch:0,me:null,meP:null,timer:null,daten:null,tage:30,offen:null,heat:null,sort:'last'};
-const N2_AKTIONEN=/^(eye_v1_speichern|rating_pruefung_neu|kandidat_v1_set|kader_plan_v1_set|bedarf_v1_kriterien|training_save|push_sub|rating_modell_entwurf|rating_modell_aktivieren|funktion_setzen|rating_neu_berechnen|daten_entscheiden|spieler_zusammenfuehren)$|(_save|_set|_speichern|_neu|_anlegen|_teilen|_senden|_erledigen)$/;
-const N2_STILL=/^(statistik_paket$|nutzung_|lernen_|usage_|app_melden|my_usage)/;
-const N2_BEREICH={kalender:'Kalender',abwesend:'Abwesenheit',meinteam:'Mannschaft',teams:'Mannschaft',veranstaltungen:'Veranstaltungen',sponsoring:'Partner',spielerkonto:'Spielerkonto',studio:'Kommunikation',bildarchiv:'Kommunikation',somainakt:'Kommunikation',sptag:'Spieltag',orga:'Orga',home:'Übersicht',kplan:'Kader',kueber:'Kader',topelf:'Kader',kader:'Kader',elf:'Kader',sxi:'Kader',gespr:'Kader',kaderplan:'Kader',
-  sbedarf:'Scouting',skand:'Scouting',entdecken:'Scouting',blick:'Scouting',scout:'Scouting',bedarf:'Scouting',kandidaten:'Scouting',radar:'Scouting',best:'Scouting',cmp:'Scouting',jugend:'Scouting',
-  training:'Mannschaft',kabine:'Mannschaft',kasse:'Kasse',gegner:'Spieltag',totw:'Spieltag',play:'Wissen',model:'Wissen',verein:'Verein',admin:'Verwaltung',pruefung:'Verwaltung',nutzung:'Verwaltung',lernen:'Lernen'};
-const n2E=s=>svEsc(s==null?'':String(s));
-function n2Key(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9_:.-]/g,'').slice(0,60); }
-// Keep medical subviews out of every event channel, including view time and click grids.
-function n2Privat(key){
- return /fit[_.:-]*inn|health|gesundheit|fitness|schlaf|sleep|gewicht|weight|verletz|injur|krank|anamnese|diagnos|ernae?hrung|tagebuch|sp[_.:-]*o[_.:-]*2|sauerstoff|herz[_.:-]*frequenz|heart[_.:-]*rate|ruhe[_.:-]*puls|live[_.:-]*puls|blutdruck|blood[_.:-]*pressure|glucose|glukose|blutzucker|nutrition|kalorien|atemfrequenz|respiratory[_.:-]*rate|(?:^|[:_.-])(?:puls|hrv|oxygen|bpm)(?:$|[:_.-])/.test(n2Key(key));
-}
-function n2Ev(k,n){
- if(!n2Erlaubt()||n2Privat(k))return;
- k=n2Key(k); if(!/^[a-z]:./.test(k))return;
- N2.e[k]=(N2.e[k]||0)+(n||1);
-}
-function n2AktuelleSeite(){
- const t=svCurTab();
- if(t==='home'&&document.getElementById('panel-home')?.dataset.bereich==='orga')return 'orga';
- return n2Key(typeof sv4Sub==='function'?sv4Sub(t):t)||'home';
-}
-function n2Seite(){
- try{
-  const key=n2AktuelleSeite();
-  if(n2Privat(key))return key.startsWith('training:')?'training':null;
-  return key;
- }catch(e){return null}
-}
-function n2Bereich(seite){ return N2_BEREICH[String(seite||'').split(':')[0]]||'Sonstiges'; }
-function n2Erlaubt(){
- return !N2.aus&&!N2.pruefung&&!!N2.uid&&N2.uid===SVU?.id&&!SVU.jugend_spieler&&!window.__svbcOut;
-}
-function n2Modus(an,uid){
- for(const packet of Object.values(N2.versand||{}))packet.stop?.();
- N2.pruefung=null;N2.netzOffen=false;N2.versand={};N2.epoch++;N2.uid=uid;N2.aus=!an;N2.e={};N2.h={};N2.s={};N2.cur=null;N2.vorHub=null;
- N2.t0=Date.now();N2.aktivBis=0;
- Object.assign(SVUS,{secs:0,last:N2.t0,views:{},viewPending:false,schnell:Object.create(null)});
- globalThis.document?.querySelector?.('#svCockpit .svc-top')?.remove();
-}
-function n2Sekunden(start,now){
- return n2Erlaubt()?Math.max(0,Math.min(N2.aktivBis,now)-start)/1000:0;
-}
-const N2_BANNER={a:'Aufgaben',b:'Termine',d:'Im Verein'};
-let n2Sicht=new WeakMap();
-function n2ImVordergrund(){
- return !document.hidden&&document.hasFocus?.()!==false;
-}
-function n2HubOffen(){return document.getElementById?.('fwHub')?.id==='fwHub'}
-function n2Banner(){
- if(!n2Erlaubt())return;
- const paused=!n2ImVordergrund()||n2HubOffen();
- for(const el of document.querySelectorAll('#panel-home>.hz-k[data-hz] button')){
-  const id=el.closest('.hz-k').dataset.hz;
-  if(!Object.hasOwn(N2_BANNER,id))continue;
-  if(paused){if(!n2Sicht.get(el)?.seen)n2Sicht.delete(el);continue}
-  const r=el.parentElement.getBoundingClientRect();
-  const shown=el.closest('[data-bereich=orga]')&&r.height>0&&r.width>0&&
-   Math.min(innerHeight,r.bottom)-Math.max(0,r.top)>=r.height*.5&&
-   el.parentElement.contains(document.elementFromPoint(r.left+r.width/2,(Math.max(0,r.top)+Math.min(innerHeight,r.bottom))/2));
-  if(!shown){n2Sicht.delete(el);continue}
-  const now=performance.now();
-  let state=n2Sicht.get(el);
-  // Three missed 500 ms checks break an unconfirmed impression.
-  if(!state||state.epoch!==N2.epoch||(!state.seen&&now-state.last>1500)){
-   state={epoch:N2.epoch,start:now};n2Sicht.set(el,state)
-  }
-  state.last=now;
-  if(!state.seen&&now-state.start>=900){state.seen=true;n2Ev('u:'+id+':sicht')}
- }
-}
-const n2Folge=new WeakMap();
-function n2FolgeKlick(event){
- const card=event.currentTarget,step=n2Folge.get(card);
- if(!step||step.closed||step.view!==n2Sicht||step.used||!event.isTrusted||document.hidden||step.epoch!==N2.epoch||!n2Erlaubt())return;
- const control=event.target.closest('button,a[href]');
- if(!control||!card.contains(control)||control.matches(':disabled,[aria-disabled=true]')||
-    control.closest('dialog,form,[contenteditable],.hz-form,#fwHub,[data-orga-zu]')||
-    step.el.getAttribute('aria-expanded')!=='true'||!step.el.isConnected||
-    card.closest('#panel-home[data-bereich=orga]')!==step.home||!card.getClientRects().length)return;
- step.used=true;
- n2Ev('u:'+step.id+(control.tagName==='A'?':link':':button'));
-}
-function n2BannerTipp(el,id,event,items=[]){
- if(!event?.isTrusted||!n2Erlaubt()||!Object.hasOwn(N2_BANNER,id))return;
- const previous=n2Folge.get(el);
- n2Folge.delete(el);
- if(previous)previous.closed=true;
- if(el.getAttribute('aria-expanded')==='true'){
-  if(previous&&previous.confirmed&&previous.view===n2Sicht&&!previous.used&&previous.epoch===N2.epoch&&previous.id===id&&
-     n2ImVordergrund()&&el.isConnected&&el.closest('#panel-home[data-bereich=orga]')===previous.home)
-   n2Ev('u:'+id+':zu');
-  return;
- }
- n2Ev('u:'+id+':tipp');
- const epoch=N2.epoch;
- const step={epoch,id,el,view:n2Sicht,confirmed:false,used:false};
- n2Folge.set(el,step);
- requestAnimationFrame(()=>{
-  if(step.closed||step.view!==n2Sicht||n2Folge.get(el)!==step||
-     epoch!==N2.epoch||!n2Erlaubt()||!n2ImVordergrund()||!el.closest('#panel-home[data-bereich=orga]')||
-     !el.isConnected||el.getAttribute('aria-expanded')!=='true'||!el.getClientRects().length)return;
-  const home=el.closest('#panel-home');
-  if(items.some(item=>{
-   if(!home.contains(item)||item.hasAttribute('data-orga-zu'))return false;
-   const box=item.getBoundingClientRect();
-   return box.width>0&&box.height>0&&getComputedStyle(item).visibility==='visible';
-  })){
-   n2Ev('u:'+id+':offen');
-   step.home=home;step.confirmed=true;
-   for(const card of items){
-    n2Folge.set(card,step);
-    card.addEventListener('click',n2FolgeKlick,true);
-   }
-  }
- });
-}
-function n2BannerBericht(total){
- const rows=Object.entries(N2_BANNER).map(([id,name])=>{
-  const [seen,tap,open]=['sicht','tipp','offen'].map(k=>Number(total['u:'+id+':'+k]?.[0])||0);
-  const stats=total['u:'+id+':offen'];
-  const first=['button','link'].map(k=>Number(total['u:'+id+':'+k]?.[0])||0);
-  return [name,seen,tap,open,stats?.[2],stats?.[3],...first];
- });
- if(!rows.some(r=>r.slice(1).some(Boolean)))return '';
- // Beobachtungen priorisieren, keine Ursache aus einzelnen Klicks ableiten.
- const checks=rows.filter(([,seen,tap,open])=>tap-open>=3||(seen>=10&&!tap&&!open))
-  .sort((a,b)=>(b[2]-b[3])-(a[2]-a[3])||b[1]-a[1]);
- const question=([name,seen,tap,open],i)=>'<p role="note"><b>'+(i?'Danach prüfen':'Zuerst testen')+' · '+name+'</b><br>'+
-  (tap?(tap-open)+' von '+tap+' Tipps ohne bestätigte Öffnung. Öffnet sich der Bereich beim ersten Tippen auch bei langsamer Verbindung?':
-  seen+' Sichtkontakte ohne Tipp. Ist schon am Titel erkennbar, was sich hier öffnen lässt?')+'</p>';
- const hint=checks.length?question(checks[0],0)+(checks.length>1?'<details><summary style="min-height:44px;line-height:1.5;padding-block:10px">Weitere Prüfhinweise ('+(checks.length-1)+')</summary>'+checks.slice(1).map((row,i)=>question(row,i+1)).join('')+'</details>':''):'';
- return '<div class="card"><h3>Orga im Alltag</h3>'+hint+rows.filter(r=>r.slice(1).some(Boolean)).map(([name,seen,tap,open,users,repeat,buttons,links])=>
-  '<p><b>'+name+'</b><br>'+seen+' gesehen · '+tap+' angetippt · '+open+' geöffnet'+
-  (tap>0&&open<=tap?'<br><meter style="width:100%;height:14px;accent-color:var(--accent)" aria-label="Bestätigte Öffnungen nach Tipp" min="0" max="'+tap+'" value="'+open+'"></meter><br><small>'+open+' von '+tap+' Tipps mit bestätigter Öffnung</small>':'')+
-  (seen>=10&&!tap&&!open?'<br><small>Bisher kein Tipp. Im Spielertest prüfen, ob das Ziel des Banners klar ist.</small>':'')+
-  (buttons+links?'<br><small>Erste Aktion im Bereich · Button '+buttons+' · Link '+links+'</small>':'')+
-  (tap>open?'<br><small>'+ (tap-open)+(tap-open===1?' Tipp':' Tipps')+' ohne bestätigte Öffnung. Bitte den Einstieg prüfen.</small>':'')+
-  (users>0&&Number.isInteger(repeat)?'<br><small>'+repeat+' von '+users+' Konten öffneten diesen Bereich an mehreren Tagen.</small>':'')+'</p>').join('')+
-  '<p class="note small">Gezählt werden Vorgänge. Ein Banner gilt nach rund einer Sekunde mit mindestens halber Fläche im Bild als gesehen. Schnelle Tipps zählen auch vorher. Eine Öffnung zählt erst, wenn die App Inhalt einblendet. Auch ein schneller Seitenwechsel kann die Bestätigung verhindern. Pro Öffnung zählt höchstens eine erste Aktion. Zum Lesen ist kein Klick nötig.</p></div>';
-}
-function n2Zeit(){const now=Date.now(),d=n2Sekunden(N2.t0,now);
- if(N2.cur&&d>0)N2.s['s:'+N2.cur]=(N2.s['s:'+N2.cur]||0)+d;
- N2.t0=now;
-}
-function n2Aktiv(e){
- if(!e.isTrusted||!n2ImVordergrund()||!n2Erlaubt())return;
- const now=Date.now();
- if(now>=N2.aktivBis){n2Zeit();svUseTick()}
- N2.aktivBis=now+30000;
-}
-document.addEventListener('click',e=>{
- if(e.isTrusted&&e.target.closest?.('button[data-bereich],button[data-kbv]'))setTimeout(n2Wechsel,0);
-},true);
+  pushDialog={el,id,check:()=>{

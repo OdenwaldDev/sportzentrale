@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1022', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1023', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20859,6 +20859,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1023',v:'0.99.1023',datum:'2026-12-30',titel:'Direkt weiter',kurz:'Nach der Rückkehr aus den Einstellungen prüft die App GPS und Mitteilungen erneut.',punkte:[{t:'Bei einer fehlenden Verbindung kannst du den Status erneut prüfen.'}]},
   {id:'0.99.1022',v:'0.99.1022',datum:'2026-12-30',titel:'Dein Training einrichten',kurz:'Uhr, GPS und Mitteilungen Schritt für Schritt einrichten.',punkte:[{t:'Bei „Später einrichten“ frühestens nach sieben Tagen erinnern. Nach fünf Aufschüben endet die automatische Erinnerung.'},{t:'Jugendrunde mit persönlicher Wochenstrecke und eigenem Anteil am Mannschaftsziel.'}]},
   {id:'0.99.1021',v:'0.99.1021',datum:'2026-12-30',titel:'Mannschaftsziel',kurz:'Die Jugendrunde zeigt den aktuellen Teamfortschritt.',punkte:[{t:'Deine eigenen Kilometer bleiben direkt unter dem Teamstand sichtbar.'}]},
   {id:'0.99.1020',v:'0.99.1020',datum:'2026-12-30',titel:'Anfragen direkt öffnen',kurz:'Das Ziel einer neuen Mitteilung bleibt beim Start erhalten.',punkte:[{t:'Bei einem Kontowechsel öffnen sich keine verspäteten Anfragen des vorherigen Kontos.'}]},
@@ -26909,7 +26910,7 @@ function sportEinstieg(id,lernen,manual=false){
    '<section><p></p><div class="sport-status" role="status"></div><button type="button" class="sport-go"></button><button type="button" class="sport-skip"></button></section>';
   const [go,skip]=el.querySelectorAll('button'),title=el.querySelector('h2'),status=el.querySelector('.sport-status');
   const source=setup.os==='ios'?'Apple Health':'Health Connect';
-  let rev=0,health=false,index=0;
+  let rev=0,health=false,index=0,erneut=null;
   const valid=()=>el.open&&sportAktuell(id)&&box.isConnected&&!SVU.jugend_spieler;
   const close=done=>{
    if(valid()&&(!manual||done))void sportMerken(id,done);
@@ -26918,7 +26919,7 @@ function sportEinstieg(id,lernen,manual=false){
    if(refresh)setup.refresh?.();
   };
   function show(key,label,heading,info,action,next,later){
-   el.dataset.step=key;rev++;
+   el.dataset.step=key;rev++;erneut=null;
    el.querySelector('small').textContent=label;title.textContent=heading;
    el.querySelector('p').textContent=info;status.textContent='';
    go.disabled=false;go.textContent=action;skip.hidden=!later;
@@ -26934,7 +26935,11 @@ function sportEinstieg(id,lernen,manual=false){
     const result=await Promise.race([fn(()=>valid()&&ticket===rev),new Promise((_,reject)=>{timer=setTimeout(reject,120000)})]);
     if(valid()&&ticket===rev)return {result};
    }catch{if(valid()&&ticket===rev)status.textContent='Keine Antwort. Versuch es erneut oder überspringe diesen Schritt.'}
-   finally{clearTimeout(timer);if(ticket===rev)go.disabled=false}
+   finally{
+    clearTimeout(timer);
+    if(el.open&&!valid())el.close();
+    if(ticket===rev)go.disabled=false;
+   }
   }
   async function next(){
    if(!valid())return;
@@ -26947,11 +26952,17 @@ function sportEinstieg(id,lernen,manual=false){
     gps?'Sieh Strecke, Tempo und Kilometer beim Laufen. Die Aufzeichnung startet erst mit deinem Lauf.':'Erfahre direkt, wenn sich das Training verschiebt oder dein Team eine Antwort braucht.',
     'Weiter',check,next);
    async function check(){
+    if(!valid()||go.disabled)return;
+    erneut=check;go.textContent='Erneut prüfen';go.onclick=check;
     const reply=await wait(()=>row.check());if(!reply)return;
     const state=reply.result;
     if(state===row.done)return next();
     status.textContent='';
-    if(!row.prompt.includes(state)){status.textContent=row.hint;go.textContent='Erneut prüfen';return}
+    if(state==='unsupported'){status.textContent='Auf diesem Gerät nicht verfügbar.';return}
+    if(!row.prompt.includes(state)){
+     status.textContent=state==='denied'?row.hint:'Status gerade nicht verfügbar. Prüfe deine Verbindung.';
+     return;
+    }
     go.textContent=gps?'Standort erlauben':'Mitteilungen erlauben';
     go.onclick=async()=>{
      if(!valid()||go.disabled)return;
@@ -26976,7 +26987,11 @@ function sportEinstieg(id,lernen,manual=false){
   el.onclose=()=>{rev++;el.remove();if(pushDialog?.el===el)pushDialog=null};
   document.body.append(el);
   try{el.showModal()}catch{el.remove();return false}
-  pushDialog={el,id,check:()=>{if(!valid())el.close()}};
+  pushDialog={el,id,check:()=>{
+   if(!valid()){el.close();return}
+   // Bei der Rückkehr nur lesen. Die Systemabfrage bleibt immer an einen Tipp gebunden.
+   if(!go.disabled&&erneut)return erneut();
+  }};
   return true;
 }
 async function pushStart(){

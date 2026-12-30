@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1023',v:'0.99.1023',datum:'2026-12-30',titel:'Direkt weiter',kurz:'Nach der Rückkehr aus den Einstellungen prüft die App GPS und Mitteilungen erneut.',punkte:[{t:'Bei einer fehlenden Verbindung kannst du den Status erneut prüfen.'}]},
   {id:'0.99.1022',v:'0.99.1022',datum:'2026-12-30',titel:'Dein Training einrichten',kurz:'Uhr, GPS und Mitteilungen Schritt für Schritt einrichten.',punkte:[{t:'Bei „Später einrichten“ frühestens nach sieben Tagen erinnern. Nach fünf Aufschüben endet die automatische Erinnerung.'},{t:'Jugendrunde mit persönlicher Wochenstrecke und eigenem Anteil am Mannschaftsziel.'}]},
   {id:'0.99.1021',v:'0.99.1021',datum:'2026-12-30',titel:'Mannschaftsziel',kurz:'Die Jugendrunde zeigt den aktuellen Teamfortschritt.',punkte:[{t:'Deine eigenen Kilometer bleiben direkt unter dem Teamstand sichtbar.'}]},
   {id:'0.99.1020',v:'0.99.1020',datum:'2026-12-30',titel:'Anfragen direkt öffnen',kurz:'Das Ziel einer neuen Mitteilung bleibt beim Start erhalten.',punkte:[{t:'Bei einem Kontowechsel öffnen sich keine verspäteten Anfragen des vorherigen Kontos.'}]},
