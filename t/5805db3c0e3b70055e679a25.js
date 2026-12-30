@@ -579,7 +579,8 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
    finally{
     clearTimeout(timer);
     if(el.open&&!valid())el.close();
-    if(ticket===rev)go.disabled=false;
+    // Auch die noch laufende Kontoprüfung verliert hier ihre Freigabe.
+    if(ticket===rev){rev++;go.disabled=false}
    }
   }
   async function next(){

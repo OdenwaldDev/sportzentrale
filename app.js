@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1024', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1025', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20859,6 +20859,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1025',v:'0.99.1025',datum:'2026-12-30',titel:'Uhr einrichten',kurz:'Bei einer langsamen Verbindung sicher neu versuchen.',punkte:[{t:'Nach einer Zeitüberschreitung öffnet eine verspätete Kontoprüfung keine Freigabe mehr.'}]},
   {id:'0.99.1024',v:'0.99.1024',datum:'2026-12-30',titel:'Uhr direkt einrichten',kurz:'Freigaben direkt in Health prüfen.',punkte:[{t:'Die Einrichtung startet bei deiner Uhr. Danach kommst du zurück zur offenen Health-Seite.'}]},
   {id:'0.99.1023',v:'0.99.1023',datum:'2026-12-30',titel:'Direkt weiter',kurz:'Nach der Rückkehr aus den Einstellungen prüft die App GPS und Mitteilungen erneut.',punkte:[{t:'Bei einer fehlenden Verbindung kannst du den Status erneut prüfen.'}]},
   {id:'0.99.1022',v:'0.99.1022',datum:'2026-12-30',titel:'Dein Training einrichten',kurz:'Uhr, GPS und Mitteilungen Schritt für Schritt einrichten.',punkte:[{t:'Bei „Später einrichten“ frühestens nach sieben Tagen erinnern. Nach fünf Aufschüben endet die automatische Erinnerung.'},{t:'Jugendrunde mit persönlicher Wochenstrecke und eigenem Anteil am Mannschaftsziel.'}]},
@@ -26941,7 +26942,8 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
    finally{
     clearTimeout(timer);
     if(el.open&&!valid())el.close();
-    if(ticket===rev)go.disabled=false;
+    // Auch die noch laufende Kontoprüfung verliert hier ihre Freigabe.
+    if(ticket===rev){rev++;go.disabled=false}
    }
   }
   async function next(){
