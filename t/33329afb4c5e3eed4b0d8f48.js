@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1056',v:'0.99.1056',datum:'2026-12-30',titel:'Training',kurz:'Training gezielt neu laden.',punkte:[{r:'team',t:'Bei einem Verbindungsfehler kannst du den Abruf selbst neu starten. Die App beendet die automatischen Ladeversuche.'}]},
   {id:'0.99.1055',v:'0.99.1055',datum:'2026-12-30',titel:'696 Run Club',kurz:'Neue 10-km-Ziele und Reaktionen.',punkte:[{t:'Für 10 km unter 65, 60, 55, 50 und 45 Minuten gibt es je ein Gold-Pack.'},{t:'Tippe im Challenge-Feed auf die Zahl neben dem Like, um zu sehen, wer reagiert hat.'}]},
   {id:'0.99.1054',v:'0.99.1054',datum:'2026-12-30',titel:'696 Run Club',kurz:'Ein Lauf, alle Zeitziele.',punkte:[{t:'Im Feed siehst du die geknackten Zeitziele direkt beim Lauf. Du kannst jedes Ziel einzeln feiern.'}]},
   {id:'0.99.1053',v:'0.99.1053',datum:'2026-12-30',titel:'696 Run Club',kurz:'Laufmeldungen beim Kontowechsel.',punkte:[{t:'Wenn du das Konto wechselst, bleiben Hinweise zu abgelehnten Läufen beim richtigen Konto.'}]},

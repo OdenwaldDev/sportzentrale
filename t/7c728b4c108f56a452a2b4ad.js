@@ -2008,11 +2008,10 @@ async function trLoad(force){
       const {data,error}=await SVB.sb.rpc('training_state',{p_since:TRC.addDays(trToday(),-560)});
       if(!current())return;
       if(error)throw error;
-      if(data){
-        TR.st={sessions:data.sessions||[],injuries:(trVerletzungenErlaubt()?data.injuries||[]:[]).map(i=>Object.assign(i,{id:String(i.id)}))};
-        TR.loaded=true;
-      }
-    }catch(e){ console.warn('Training laden',e); }
+      if(!data)throw new Error('Trainingsdaten fehlen');
+      TR.st={sessions:data.sessions||[],injuries:(trVerletzungenErlaubt()?data.injuries||[]:[]).map(i=>Object.assign(i,{id:String(i.id)}))};
+      TR.loaded=true;
+    }catch(e){ if(current())request.failed=true; return; }
     if(!current())return;
     let ai;
     try{ ai=(await SVB.sb.rpc('ai_status')).data; }catch(e){}
@@ -2089,6 +2088,16 @@ function trWireAlerts(root){
 function trRender(){
   const P=document.getElementById('panel-training'); if(!P)return;
   if(!canTraining()){ P.innerHTML='<div class="card"><div class="empty">Training sehen nur Trainer, Kaderplaner und Vorstand.</div></div>'; return; }
+  if(!TR.loaded&&TR.loadRequest?.failed){
+    P.innerHTML='<div class="card" style="text-align:center"><p role="status">Training konnte nicht geladen werden.</p><button class="btn ghost" style="min-height:44px" data-tr-retry>Erneut laden</button></div>';
+    const failed=TR.loadRequest;
+    P.querySelector('[data-tr-retry]').onclick=()=>{
+      if(TR.loadRequest!==failed||TR.loading||!canTraining())return;
+      TR.loadRequest=null;
+      trRender();
+    };
+    return;
+  }
   if(!TR.loaded){ P.innerHTML='<div class="card"><div class="empty">Lade Trainingsdaten …</div></div>'; trLoad(); return; }
   const injuryAccess=trVerletzungenErlaubt();
   if(!injuryAccess&&TR.view==='injuries')TR.view='home';

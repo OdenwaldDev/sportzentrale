@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1055', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1056', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -4630,11 +4630,10 @@ async function trLoad(force){
       const {data,error}=await SVB.sb.rpc('training_state',{p_since:TRC.addDays(trToday(),-560)});
       if(!current())return;
       if(error)throw error;
-      if(data){
-        TR.st={sessions:data.sessions||[],injuries:(trVerletzungenErlaubt()?data.injuries||[]:[]).map(i=>Object.assign(i,{id:String(i.id)}))};
-        TR.loaded=true;
-      }
-    }catch(e){ console.warn('Training laden',e); }
+      if(!data)throw new Error('Trainingsdaten fehlen');
+      TR.st={sessions:data.sessions||[],injuries:(trVerletzungenErlaubt()?data.injuries||[]:[]).map(i=>Object.assign(i,{id:String(i.id)}))};
+      TR.loaded=true;
+    }catch(e){ if(current())request.failed=true; return; }
     if(!current())return;
     let ai;
     try{ ai=(await SVB.sb.rpc('ai_status')).data; }catch(e){}
@@ -4711,6 +4710,16 @@ function trWireAlerts(root){
 function trRender(){
   const P=document.getElementById('panel-training'); if(!P)return;
   if(!canTraining()){ P.innerHTML='<div class="card"><div class="empty">Training sehen nur Trainer, Kaderplaner und Vorstand.</div></div>'; return; }
+  if(!TR.loaded&&TR.loadRequest?.failed){
+    P.innerHTML='<div class="card" style="text-align:center"><p role="status">Training konnte nicht geladen werden.</p><button class="btn ghost" style="min-height:44px" data-tr-retry>Erneut laden</button></div>';
+    const failed=TR.loadRequest;
+    P.querySelector('[data-tr-retry]').onclick=()=>{
+      if(TR.loadRequest!==failed||TR.loading||!canTraining())return;
+      TR.loadRequest=null;
+      trRender();
+    };
+    return;
+  }
   if(!TR.loaded){ P.innerHTML='<div class="card"><div class="empty">Lade Trainingsdaten …</div></div>'; trLoad(); return; }
   const injuryAccess=trVerletzungenErlaubt();
   if(!injuryAccess&&TR.view==='injuries')TR.view='home';
@@ -20864,6 +20873,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1056',v:'0.99.1056',datum:'2026-12-30',titel:'Training',kurz:'Training gezielt neu laden.',punkte:[{r:'team',t:'Bei einem Verbindungsfehler kannst du den Abruf selbst neu starten. Die App beendet die automatischen Ladeversuche.'}]},
   {id:'0.99.1055',v:'0.99.1055',datum:'2026-12-30',titel:'696 Run Club',kurz:'Neue 10-km-Ziele und Reaktionen.',punkte:[{t:'Für 10 km unter 65, 60, 55, 50 und 45 Minuten gibt es je ein Gold-Pack.'},{t:'Tippe im Challenge-Feed auf die Zahl neben dem Like, um zu sehen, wer reagiert hat.'}]},
   {id:'0.99.1054',v:'0.99.1054',datum:'2026-12-30',titel:'696 Run Club',kurz:'Ein Lauf, alle Zeitziele.',punkte:[{t:'Im Feed siehst du die geknackten Zeitziele direkt beim Lauf. Du kannst jedes Ziel einzeln feiern.'}]},
   {id:'0.99.1053',v:'0.99.1053',datum:'2026-12-30',titel:'696 Run Club',kurz:'Laufmeldungen beim Kontowechsel.',punkte:[{t:'Wenn du das Konto wechselst, bleiben Hinweise zu abgelehnten Läufen beim richtigen Konto.'}]},
