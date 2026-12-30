@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.981', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.983', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20670,6 +20670,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.983',v:'0.99.983',datum:'2026-12-30',titel:'Live-Puls',kurz:'Sensor nach dem Entsperren',punkte:[{t:'Bleibt die Pulsanzeige geöffnet, versucht die App nach dem Entsperren, deinen Bluetooth-Sensor wieder zu verbinden. Während der Sperre entsteht eine Messlücke.'}]},
   {id:'0.99.981',v:'0.99.981',datum:'2026-12-30',titel:'Live-Puls',kurz:'Sensor beim Kontowechsel trennen',punkte:[{t:'Wenn du das Konto wechselst, stoppt die bisherige Bluetooth-Pulsanzeige. Wähle den Sensor im neuen Konto erneut aus.'}]},
   {id:'0.99.980',v:'0.99.980',datum:'2026-12-30',titel:'Run Club',kurz:'GPS nach dem Entsperren',punkte:[{t:'Free Run und Laufchallenge speichern nachgelieferte GPS-Punkte gebündelt. Das entlastet dein Handy beim Entsperren.'}]},
   {id:'0.99.979',v:'0.99.979',datum:'2026-12-29',titel:'Start und Training',kurz:'Schneller zur richtigen Ansicht',punkte:[{t:'Die App prüft Updates beim Start. Spätere Updates unterbrechen das offene Menü nicht.'},{t:'Bei einer Trainingsanfrage siehst du Termin und Antwortmöglichkeiten direkt.'},{t:'Als Erwachsener kannst du deine letzten 100 freien Läufe privat im Konto sichern. Du entscheidest, ob du das möchtest.'}]},
@@ -47482,6 +47483,20 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
    if(event.type==='sv-native-resume')link.nativeInactive=false;
    if(event.type==='pagehide')link.pageHidden=true;
    if(event.type==='pageshow')link.pageHidden=false;
+   // Keep only the selected sensor ID during a lock. A new subscription prevents
+   // queued packets from the previous connection being shown as fresh readings.
+   if(!link.parked&&link.deviceId&&account&&(HZ.nativePaused||document.hidden)){
+    link.parked=true;
+    clearTimeout(link.expiry);clearTimeout(link.silent);
+    link.abmelden?.();link.abmelden=null;
+    value.hidden=true;value.textContent='';status.textContent='';onGap?.();
+   }
+   if(link.parked){
+    if(suspended())return;
+    if(!root.open||!root.isConnected||!root.getClientRects().length||FW.gurt||FW.koppelt||FW.watchPulse){stop();return}
+    const id=link.deviceId;
+    stop();void connect(id);return;
+   }
    if(suspended()){
     if(link.silent!=null){
      clearTimeout(link.silent);link.silent=null;link.resumeWatch=true;
@@ -47503,10 +47518,10 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
    document.removeEventListener('visibilitychange',suspend);
    for(const name of events)window.removeEventListener(name,suspend);
   };
-  const valid=()=>current===link&&root.open&&root.isConnected&&active()&&!HZ.nativePaused&&!document.hidden&&root.getClientRects().length>0;
+  const valid=()=>current===link&&!link.parked&&root.open&&root.isConnected&&active()&&!HZ.nativePaused&&!document.hidden&&root.getClientRects().length>0;
   const interrupted=()=>stop(root.open&&(HZ.nativePaused||document.hidden)?'Live-Puls unterbrochen. Wähle den Sensor erneut.':'');
   const lost=reason=>{
-   if(link!==current)return;
+   if(link!==current||link.parked)return;
    if(!valid()){interrupted();return}
    if(reason||(reconnectId&&!link.recovered)||!link.deviceId){stop(reason||'Verbindung getrennt.');return}
    const id=link.deviceId;
@@ -47522,6 +47537,11 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
   button.textContent='Abbrechen';status.textContent=reconnectId?'Verbinde erneut …':'Wähle deinen Sensor aus.';
   link.guard=setInterval(()=>{
    if(link!==current)return;
+   if(link.parked){
+    if(!active()||!root.open||!root.isConnected)stop();
+    else if(!suspended())suspend({type:'visibility-check'});
+    return;
+   }
    if(!valid())interrupted();
    else if(!value.hidden&&stale())expire();
   },500);
