@@ -607,7 +607,9 @@ const P696Tracker = (() => {
     run.moving=(run.moving||0)+(seg?.dt||0);run.instant=seg?seg.dt*1000/seg.m:null;
     }
     const km=Math.floor(run.preview/1000);
-    if(km>lastFeedback&&spielt(run)){ansage(km);lastFeedback=km;}
+    // Nachgelieferte Kilometer zählen, aber beim Beenden und nach längeren Lücken nicht nachträglich ansagen.
+    if(km>lastFeedback&&(closing||Date.now()-p[0]*1000>=30000))lastFeedback=km;
+    else if(km>lastFeedback&&spielt(run)){ansage(km);lastFeedback=km;}
     else if(km>lastFeedback){if(vibrate)navigator.vibrate?.(80);if(hear&&window.speechSynthesis)window.speechSynthesis.speak(new SpeechSynthesisUtterance(km+' Kilometer'));lastFeedback=km;}
     signal=p[3]>45?'GPS ungenau · ± '+Math.round(p[3])+' m':Date.now()-p[0]*1000>=30000?'GPS-Daten werden nachgetragen …':'GPS ± '+Math.round(p[3])+' m';
     // pause() saves the drained native buffer in one snapshot, including the phase.
@@ -867,10 +869,16 @@ const P696Tracker = (() => {
     await pause('Lauf beendet.',true,tipp);
   }
   function abschluss(r,tipp){
-    const letzt=r.data.punkte.at(-1)?.[0]||0;
-    r.gesamt=Math.round(tipp/1000-beginnS(r));
+    // Die letzte Standortabfrage kann nach dem Tipp antworten. Die Uhr endet beim Tipp.
+    if(r.data.punkte.at(-1)?.[0]>tipp/1000){
+      while(r.data.punkte.at(-1)?.[0]>tipp/1000)r.data.punkte.pop();
+      delete r.anker;delete r.bewegt;
+      for(const point of r.data.punkte)if(E.genau(point))moved(point);
+      if(!r.data.punkte.length){r.preview=0;r.moving=0;delete r.data.ende;}
+    }
+    r.gesamt=Math.max(0,Math.round(tipp/1000-beginnS(r)));
     if(r.data.punkte.length){
-      r.data.ende=new Date(Math.min(Math.max(tipp,Math.ceil(letzt*1000)),r.until||Infinity)).toISOString();
+      r.data.ende=new Date(Math.min(tipp,r.until||Infinity)).toISOString();
       // Vergessen zu beenden: Wer seit 15 Minuten steht, bekommt die Standzeit nicht angerechnet
       if(standZuLang(tipp/1000))kuerzen(r);
       const b=bilanz(r);r.preview=b.m;r.moving=b.sec;

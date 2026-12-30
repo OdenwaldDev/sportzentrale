@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1010', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1011', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20818,6 +20818,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1011',v:'0.99.1011',datum:'2026-12-30',titel:'Laufabschluss',kurz:'Exakter Stopp',punkte:[{t:'Die Zeit endet beim Tippen. Alte Kilometerhinweise bleiben beim Nachladen stumm.'}]},
   {id:'0.99.1010',v:'0.99.1010',datum:'2026-12-30',titel:'GPS und Kontowechsel',kurz:'Sicher entsperren',punkte:[{t:'Bei einem Profilwechsel während der Bildschirmsperre stoppt die bisherige GPS-Verbindung.'}]},
   {id:'0.99.1009',v:'0.99.1009',datum:'2026-12-30',titel:'Live-Puls',kurz:'Kontowechsel',punkte:[{t:'Beim Wechsel des Profils werden verspätete Pulswerte verworfen.'}]},
   {id:'0.99.1008',v:'0.99.1008',datum:'2026-12-30',titel:'Training und Kabine',kurz:'Passende Menüpunkte',punkte:[{t:'Beim Kontowechsel schließt sich eine Trainingsansicht ohne Freigabe. Kontakte und Kasse sind auch ohne Abstimmungen erreichbar.'}]},
@@ -80228,7 +80229,9 @@ const P696Tracker = (() => {
     run.moving=(run.moving||0)+(seg?.dt||0);run.instant=seg?seg.dt*1000/seg.m:null;
     }
     const km=Math.floor(run.preview/1000);
-    if(km>lastFeedback&&spielt(run)){ansage(km);lastFeedback=km;}
+    // Nachgelieferte Kilometer zählen, aber beim Beenden und nach längeren Lücken nicht nachträglich ansagen.
+    if(km>lastFeedback&&(closing||Date.now()-p[0]*1000>=30000))lastFeedback=km;
+    else if(km>lastFeedback&&spielt(run)){ansage(km);lastFeedback=km;}
     else if(km>lastFeedback){if(vibrate)navigator.vibrate?.(80);if(hear&&window.speechSynthesis)window.speechSynthesis.speak(new SpeechSynthesisUtterance(km+' Kilometer'));lastFeedback=km;}
     signal=p[3]>45?'GPS ungenau · ± '+Math.round(p[3])+' m':Date.now()-p[0]*1000>=30000?'GPS-Daten werden nachgetragen …':'GPS ± '+Math.round(p[3])+' m';
     // pause() saves the drained native buffer in one snapshot, including the phase.
@@ -80488,10 +80491,16 @@ const P696Tracker = (() => {
     await pause('Lauf beendet.',true,tipp);
   }
   function abschluss(r,tipp){
-    const letzt=r.data.punkte.at(-1)?.[0]||0;
-    r.gesamt=Math.round(tipp/1000-beginnS(r));
+    // Die letzte Standortabfrage kann nach dem Tipp antworten. Die Uhr endet beim Tipp.
+    if(r.data.punkte.at(-1)?.[0]>tipp/1000){
+      while(r.data.punkte.at(-1)?.[0]>tipp/1000)r.data.punkte.pop();
+      delete r.anker;delete r.bewegt;
+      for(const point of r.data.punkte)if(E.genau(point))moved(point);
+      if(!r.data.punkte.length){r.preview=0;r.moving=0;delete r.data.ende;}
+    }
+    r.gesamt=Math.max(0,Math.round(tipp/1000-beginnS(r)));
     if(r.data.punkte.length){
-      r.data.ende=new Date(Math.min(Math.max(tipp,Math.ceil(letzt*1000)),r.until||Infinity)).toISOString();
+      r.data.ende=new Date(Math.min(tipp,r.until||Infinity)).toISOString();
       // Vergessen zu beenden: Wer seit 15 Minuten steht, bekommt die Standzeit nicht angerechnet
       if(standZuLang(tipp/1000))kuerzen(r);
       const b=bilanz(r);r.preview=b.m;r.moving=b.sec;

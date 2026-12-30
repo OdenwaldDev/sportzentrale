@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1011',v:'0.99.1011',datum:'2026-12-30',titel:'Laufabschluss',kurz:'Exakter Stopp',punkte:[{t:'Die Zeit endet beim Tippen. Alte Kilometerhinweise bleiben beim Nachladen stumm.'}]},
   {id:'0.99.1010',v:'0.99.1010',datum:'2026-12-30',titel:'GPS und Kontowechsel',kurz:'Sicher entsperren',punkte:[{t:'Bei einem Profilwechsel während der Bildschirmsperre stoppt die bisherige GPS-Verbindung.'}]},
   {id:'0.99.1009',v:'0.99.1009',datum:'2026-12-30',titel:'Live-Puls',kurz:'Kontowechsel',punkte:[{t:'Beim Wechsel des Profils werden verspätete Pulswerte verworfen.'}]},
   {id:'0.99.1008',v:'0.99.1008',datum:'2026-12-30',titel:'Training und Kabine',kurz:'Passende Menüpunkte',punkte:[{t:'Beim Kontowechsel schließt sich eine Trainingsansicht ohne Freigabe. Kontakte und Kasse sind auch ohne Abstimmungen erreichbar.'}]},
