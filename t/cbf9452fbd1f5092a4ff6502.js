@@ -275,9 +275,9 @@ function spoReiterErlaubt(k){
   return k!=='vertraege'||spoDarf('finanzen')||spoDarf('sponsoring:vertrag');
 }
 function spoBelegKonto(state){
-  const uid=window.__svbcOut?null:SVU?.id;
-  if(!uid||state.owner!==uid){
-    Object.assign(state,{owner:uid,laden:null,d:null,suche:'',fehler:'',filter:state.standardFilter});
+  const scope=spoKonto(), uid=scope.uid;
+  if(!uid||state.scope!==scope||state.owner!==uid){
+    Object.assign(state,{scope,owner:uid,laden:null,d:null,suche:'',fehler:'',filter:state.standardFilter});
   }
   return uid;
 }

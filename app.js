@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.985', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.986', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -17439,9 +17439,9 @@ function spoReiterErlaubt(k){
   return k!=='vertraege'||spoDarf('finanzen')||spoDarf('sponsoring:vertrag');
 }
 function spoBelegKonto(state){
-  const uid=window.__svbcOut?null:SVU?.id;
-  if(!uid||state.owner!==uid){
-    Object.assign(state,{owner:uid,laden:null,d:null,suche:'',fehler:'',filter:state.standardFilter});
+  const scope=spoKonto(), uid=scope.uid;
+  if(!uid||state.scope!==scope||state.owner!==uid){
+    Object.assign(state,{scope,owner:uid,laden:null,d:null,suche:'',fehler:'',filter:state.standardFilter});
   }
   return uid;
 }
@@ -20703,6 +20703,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.986',v:'0.99.986',datum:'2026-12-30',titel:'Verträge',kurz:'Kontowechsel abgesichert',punkte:[{t:'Nach einem Konto- oder Rechtewechsel bleiben alte Vertrags- und Rechnungsdaten ausgeblendet.'}]},
   {id:'0.99.985',v:'0.99.985',datum:'2026-12-30',titel:'Nutzer & Rollen',kurz:'Schneller zum Team',punkte:[{t:'Die Kontensuche steht vor dem Einladungsformular. Offene Einladungen, Rollen und Datenprüfung findest du im Menü oben rechts.'}]},
   {id:'0.99.984',v:'0.99.984',datum:'2026-12-30',titel:'Mitteilungen',kurz:'Direkt zur gewählten Anfrage',punkte:[{t:'Wenn du eine Mitteilung öffnest, bleibt die gewählte Anfrage im Vordergrund. Ältere Hinweise laden sich nicht mehr darüber.'}]},
   {id:'0.99.983',v:'0.99.983',datum:'2026-12-30',titel:'Live-Puls',kurz:'Sensor nach dem Entsperren',punkte:[{t:'Bleibt die Pulsanzeige geöffnet, versucht die App nach dem Entsperren, deinen Bluetooth-Sensor wieder zu verbinden. Während der Sperre entsteht eine Messlücke.'}]},
@@ -51199,12 +51200,12 @@ function vtLaden(neu){
   if(!uid)return Promise.resolve(null);
   if(!neu && VT.laden) return VT.laden;
   const request = svtRpc('vertraege_uebersicht').then(data => {
-    if(VT.laden !== request || spoBelegKonto(VT)!==uid) return null;
+    if(spoBelegKonto(VT)!==uid || VT.laden !== request) return null;
     if(!spoReiterErlaubt('vertraege')){ VT.laden = null; VT.d = null; return null; }
     VT.d = data; VT.fehler = '';
     return VT.d;
   }).catch(error => {
-    if(VT.laden !== request || spoBelegKonto(VT)!==uid) return null;
+    if(spoBelegKonto(VT)!==uid || VT.laden !== request) return null;
     VT.laden = null;
     VT.fehler = String(error?.message || error);
     throw error;
@@ -57117,38 +57118,54 @@ function vwBlattHtml(S){
   const lauf = S.ende ? `<p class="note vw-lz">Laufzeit bis ${vwTag(S.ende)}${S.verlaengerung === 'beendet' ? ', gekündigt' : S.auto_verlaengerung ? ', verlängert sich automatisch' : ''}.</p>` : '';
   return `<div class="vw-sheet"><h2>${vwE(S.firma)}</h2><p class="msub">${vwE(S.nr)} · ${vwEur(S.netto_gesamt)} netto</p>${lauf}<ol class="vw-w">${p1}${p2}${p3}</ol><p class="vt-hin" id="vwMsg" role="status"></p></div>`; }
 
+function vwKonto(){
+  const konto=spoKonto();
+  if(VW.konto!==konto) Object.assign(VW,{konto,liste:null,laden:null,detail:null});
+  return konto.uid && konto.voll ? konto : null;
+}
 async function vwOeffnen(id){
-  let S; try{ S = await svtRpc('vertragsweg_stand', { p_vertrag:id }); }catch(e){ svtErr(e); return; }
+  const konto=vwKonto();
+  if(!konto) return;
+  const ticket=VW.detail={};
+  const aktuell=()=>vwKonto()===konto && VW.detail===ticket;
+  let S; try{
+    [S]=await Promise.all([
+      svtRpc('vertragsweg_stand', { p_vertrag:id }),
+      typeof rsLaden==='function' && spoReiterErlaubt('rstrasse') ? rsLaden().catch(()=>null) : null
+    ]);
+  }catch(e){ if(aktuell()) svtErr(e); return; }
+  if(!aktuell()) return;
   const M = svModal(vwBlattHtml(S)), msg = t => { const m = M.querySelector('#vwMsg'); if(m) m.textContent = t || ''; };
-  const neu = async t => { if(t) kToast(t); VW.laden = null; try{ if(typeof vtLaden === 'function') vtLaden(true); }catch(e){} closeOverlay(); setTimeout(() => vwOeffnen(id), 120); };
-  const mit = (b, fn) => async () => { if(b.disabled) return; b.disabled = true; msg(''); try{ await fn(); }catch(e){ b.disabled = false; msg(String((e && e.message) || e)); } };
+  const neu = async t => { if(!aktuell()) return; if(t) kToast(t); VW.laden = null; try{ if(typeof vtLaden === 'function') vtLaden(true); }catch(e){} closeOverlay(); setTimeout(() => aktuell() && vwOeffnen(id), 120); };
+  const mit = (b, fn) => async () => { if(!aktuell() || b.disabled) return; b.disabled = true; msg(''); try{ await fn(); }catch(e){ if(!aktuell()) return; b.disabled = false; msg(String((e && e.message) || e)); } };
   M.querySelectorAll('[data-vwvorstand]').forEach(b => b.onclick = mit(b, async () => { const r = await svtRpc('partner_gegen_senden', { p_vertrag:b.dataset.vwvorstand }); neu(`✓ An ${r && r.n === 1 ? 'eine Person' : ((r && r.n) || 0) + ' Personen'} aus dem Vorstand geschickt`); }));
   M.querySelectorAll('[data-vwsend]').forEach(b => b.onclick = mit(b, async () => {
     const { data, error } = await SVB.sb.functions.invoke('partner-deck', { body:{ rechnung:b.dataset.vwsend } }); if(error) throw error;
     if(!data || !data.ok) throw new Error((data && data.fehler) || 'Die Rechnung ging nicht raus.'); neu('✓ Rechnung an ' + (data.an || 'den Partner') + ' verschickt'); }));
-  M.querySelectorAll('[data-vwplan]').forEach(b => b.onclick = () => vwPlanen(S, (S.rechnungen || []).find(r => r.id === b.dataset.vwplan), neu));
-  M.querySelectorAll('[data-vwgeld]').forEach(b => b.onclick = () => vwGeld((S.rechnungen || []).find(r => r.id === b.dataset.vwgeld), neu));
-  const au = M.querySelector('#vwAuto'); if(au) au.onchange = async () => { try{ await svtRpc('partner_rechnung_auto', { p_vertrag:S.id, p_an:au.checked }); kToast(au.checked ? '✓ Rechnungen gehen am Rechnungstag von selbst raus' : 'Rechnungen gehen wieder nur auf Tipp raus'); }catch(e){ au.checked = !au.checked; svtErr(e); } };
+  M.querySelectorAll('[data-vwplan]').forEach(b => b.onclick = () => vwPlanen(S, (S.rechnungen || []).find(r => r.id === b.dataset.vwplan), neu, aktuell));
+  M.querySelectorAll('[data-vwgeld]').forEach(b => b.onclick = () => vwGeld((S.rechnungen || []).find(r => r.id === b.dataset.vwgeld), neu, aktuell));
+  const au = M.querySelector('#vwAuto'); if(au) au.onchange = async () => { if(!aktuell()) return; try{ await svtRpc('partner_rechnung_auto', { p_vertrag:S.id, p_an:au.checked }); if(aktuell()) kToast(au.checked ? '✓ Rechnungen gehen am Rechnungstag von selbst raus' : 'Rechnungen gehen wieder nur auf Tipp raus'); }catch(e){ if(!aktuell()) return; au.checked = !au.checked; svtErr(e); } };
+  return M;
 }
 
 // Rechnung planen: Vorschlag ist der Rechnungstag laut Vertrag, sonst in 14 Tagen
-function vwPlanen(S, r, fertig){ if(!r) return;
+function vwPlanen(S, r, fertig, aktuell){ if(!aktuell() || !r) return;
   const vor = r.geplant_fuer || (S.erste_rechnung_am && S.erste_rechnung_am > vwHeute() ? S.erste_rechnung_am : vwHeute());
   const M = svModal(`<div class="vw-sheet"><h2>Rechnung planen</h2><p class="msub">${vwE(r.nr)} über ${vwEur(r.brutto)} an ${vwE(S.firma)}</p>
     <label class="vw-feld">Geht von selbst per Mail raus am<input type="date" id="vwD" value="${vwE(vor)}" min="${vwHeute()}"></label>
     <p class="note">Am Tag des Versands bekommt die Rechnung dieses Datum und 14 Tage Zahlungsziel. Die Folgerechnungen des Vertrags gehen dann ebenfalls am Rechnungstag von selbst raus.</p>
     <p class="vt-hin" id="vwM2" role="status"></p><div class="btnrow">${r.geplant_fuer ? '<button type="button" class="btn ghost" id="vwWeg">Planung aufheben</button>' : ''}<button type="button" class="btn" id="vwOk">Planen</button></div></div>`);
-  const go = async d => { try{ await svtRpc('partner_rechnung_planen', { p_rechnung:r.id, p_datum:d }); fertig(d ? '✓ Geplant für den ' + vwTag(d) : 'Planung aufgehoben'); }catch(e){ M.querySelector('#vwM2').textContent = String((e && e.message) || e); } };
+  const go = async d => { if(!aktuell()) return; try{ await svtRpc('partner_rechnung_planen', { p_rechnung:r.id, p_datum:d }); fertig(d ? '✓ Geplant für den ' + vwTag(d) : 'Planung aufgehoben'); }catch(e){ if(aktuell()) M.querySelector('#vwM2').textContent = String((e && e.message) || e); } };
   M.querySelector('#vwOk').onclick = () => { const d = M.querySelector('#vwD').value; if(!d){ M.querySelector('#vwM2').textContent = 'Bitte ein Datum wählen.'; return; } go(d); };
   const w = M.querySelector('#vwWeg'); if(w) w.onclick = () => go(null); }
 
 // Zahlung erhalten: voller Betrag ist vorgeschlagen, weniger gilt als Teilzahlung
-function vwGeld(r, fertig){ if(!r) return; const rest = Math.round((+r.brutto - (+r.eingang || 0)) * 100) / 100;
+function vwGeld(r, fertig, aktuell){ if(!aktuell() || !r) return; const rest = Math.round((+r.brutto - (+r.eingang || 0)) * 100) / 100;
   const M = svModal(`<div class="vw-sheet"><h2>Zahlung erhalten</h2><p class="msub">${vwE(r.nr)} über ${vwEur(r.brutto)}${+r.eingang > 0 ? ', schon eingegangen ' + vwEur(r.eingang) : ''}</p>
     <label class="vw-feld">Betrag auf dem Konto<input type="number" inputmode="decimal" step="0.01" min="0.01" id="vwB" value="${rest.toFixed(2)}"></label>
     <label class="vw-feld">Eingegangen am<input type="date" id="vwT" value="${vwHeute()}" max="${vwHeute()}"></label>
     <p class="vt-hin" id="vwM3" role="status"></p><div class="btnrow"><button type="button" class="btn vw-ok-btn" id="vwOk">Zahlung erhalten</button></div></div>`);
-  M.querySelector('#vwOk').onclick = async () => { const b = +String(M.querySelector('#vwB').value).replace(',', '.'), t = M.querySelector('#vwT').value;
+  M.querySelector('#vwOk').onclick = async () => { if(!aktuell()) return; const b = +String(M.querySelector('#vwB').value).replace(',', '.'), t = M.querySelector('#vwT').value;
     try{ const x = await svtRpc('partner_zahlung_erhalten', { p_rechnung:r.id, p_betrag:b, p_datum:t || null }); fertig(x && x.bezahlt ? '✓ Bezahlt' : '✓ Teilzahlung eingetragen, offen noch ' + vwEur(x && x.offen)); }
     catch(e){ M.querySelector('#vwM3').textContent = String((e && e.message) || e); } }; }
 
@@ -57164,30 +57181,39 @@ function vwListeHtml(L){
   const alt = vtZeigen;
   vtZeigen = function(B){
     alt(B);
-    if(!B) return;
+    const konto=vwKonto(), root=B?.querySelector('.vt');
+    if(!konto || !root || !spoReiterErlaubt('vertraege')) return;
     const einsetzen = () => {
-      if(!B.isConnected || !B.querySelector('.vt')) return;
+      if(!B.isConnected || B.querySelector('.vt')!==root || vwKonto()!==konto || !spoReiterErlaubt('vertraege')) return;
       const k = B.querySelector('.vt'), w = B.querySelector('.vw-liste'); if(w) w.remove();
       if(VW.liste && VW.liste.length) k.insertAdjacentHTML('beforebegin', vwListeHtml(VW.liste));
       B.querySelectorAll('article.vt-k[data-vt]').forEach(a => { if(a.querySelector('[data-vwopen]')) return;
         if(!(VW.liste || []).some(x => x.id === a.dataset.vt)) return;
         const f = a.querySelector('footer'); const h = `<button type="button" class="btn ghost sm vw-ab" data-vwopen="${vwE(a.dataset.vt)}">Ablauf</button>`;
         if(f) f.insertAdjacentHTML('afterbegin', h); else a.insertAdjacentHTML('beforeend', h); });
-      B.querySelectorAll('[data-vwopen]').forEach(b => b.onclick = () => vwOeffnen(b.dataset.vwopen));
+      B.querySelectorAll('[data-vwopen]').forEach(b => b.onclick = () => vwKonto()===konto && vwOeffnen(b.dataset.vwopen));
     };
-    if(VW.liste) einsetzen();
-    if(!VW.laden) VW.laden = svtRpc('vertragsweg_liste').then(d => { VW.liste = d || []; return d; }).catch(e => { VW.laden = null; throw e; });
-    VW.laden.then(einsetzen).catch(() => {});
+    if(VW.liste){ einsetzen(); return; }
+    if(!VW.laden){
+      const req=svtRpc('vertragsweg_liste').then(d=>{
+        if(vwKonto()===konto && VW.laden===req) VW.liste=d || [];
+      }).catch(e=>{ if(VW.laden===req) VW.laden=null; throw e; });
+      VW.laden=req;
+    }
+    const request=VW.laden;
+    request.then(()=>{ if(VW.laden===request) einsetzen(); }).catch(()=>{});
   };
-  if(typeof vtLaden === 'function'){ const vl = vtLaden; vtLaden = function(neu){ if(neu) VW.laden = null; return vl(neu); }; }
+  if(typeof vtLaden === 'function'){ const vl = vtLaden; vtLaden = function(neu){ if(neu) VW.liste = VW.laden = null; return vl(neu); }; }
 })();
 
 /* ---------- Mitteilungen: „Ablauf öffnen“, und die Adresse #vertragsweg=<Vertrag> ---------- */
-if(typeof svzInhalt === 'function'){ const _zi144 = svzInhalt; svzInhalt = async function(m){ const x = await _zi144.apply(this, arguments);
+if(typeof svzInhalt === 'function'){ const _zi144 = svzInhalt; svzInhalt = async function(m){ const konto=vwKonto(), x = await _zi144.apply(this, arguments);
+  if(!konto || konto!==vwKonto()) return x;
   try{ const d = (m && m.data) || {}; if(['vertrag_vollstaendig', 'zahlung_gemeldet', 'zahlung_ueberfaellig', 'vertrag_frei', 'vertragsweg'].includes(d.typ) && /^[0-9a-f-]{36}$/i.test(d.vertrag || ''))
     x.knopf = `<button class="btn" type="button" data-vwm="${vwE(d.vertrag)}">${d.typ === 'vertrag_vollstaendig' ? 'Ablauf ansehen' : d.typ === 'zahlung_gemeldet' ? 'Zahlung prüfen' : 'Ablauf öffnen'}</button>`; }catch(e){} return x; }; }
-if(typeof svMeldungZeigen === 'function'){ const _mz144 = svMeldungZeigen; svMeldungZeigen = async function(){ const r = await _mz144.apply(this, arguments);
-  try{ document.querySelectorAll('#modal [data-vwm]').forEach(b => b.onclick = () => { const i = b.dataset.vwm; closeOverlay(); setTimeout(() => vwOeffnen(i), 80); }); }catch(e){} return r; }; }
+if(typeof svMeldungZeigen === 'function'){ const _mz144 = svMeldungZeigen; svMeldungZeigen = async function(){ const konto=vwKonto(), r = await _mz144.apply(this, arguments);
+  if(!konto || konto!==vwKonto()) return r;
+  try{ document.querySelectorAll('#modal [data-vwm]').forEach(b => b.onclick = () => { if(konto!==vwKonto()) return; const i = b.dataset.vwm; closeOverlay(); setTimeout(() => konto===vwKonto() && vwOeffnen(i), 80); }); }catch(e){} return r; }; }
 function vwAusAdresse(h){ const m = /^#?vertragsweg=([0-9a-f-]{36})$/i.exec(String(h || '')); if(!m) return false; const t0 = Date.now();
   const los = () => { const g = document.getElementById('gate'); if(typeof _remoteDone !== 'undefined' && _remoteDone && g && g.classList.contains('done')) vwOeffnen(m[1]); else if(Date.now() - t0 < 60000) setTimeout(los, 400); }; los(); return true; }
 if(typeof svZiel === 'function'){ const _z144 = svZiel; svZiel = function(h){ if(vwAusAdresse(h)) return Promise.resolve(true); return _z144.apply(this, arguments); }; }
@@ -57270,12 +57296,12 @@ function rsLaden(neu){
   if(!uid)return Promise.resolve(null);
   if(!neu && RS.laden) return RS.laden;
   const request = svtRpc('rechnungsstrasse').then(data => {
-    if(RS.laden !== request || spoBelegKonto(RS)!==uid) return null;
+    if(spoBelegKonto(RS)!==uid || RS.laden !== request) return null;
     if(!spoDarf('sponsoring')){ RS.laden = null; RS.d = null; return null; }
     RS.d = data || { rechnungen:[] };
     return RS.d;
   }).catch(error => {
-    if(RS.laden !== request || spoBelegKonto(RS)!==uid) return null;
+    if(spoBelegKonto(RS)!==uid || RS.laden !== request) return null;
     RS.laden = null;
     throw error;
   });
@@ -57322,7 +57348,7 @@ function rsBlatt(r){
     <div class="btnrow rs-kn">
       <button type="button" class="btn ghost" id="rsPdf"${r.gebaut_am ? '' : ' disabled'}>${SVI('file')} PDF ansehen</button>
       ${r.status === 'offen' ? `<button type="button" class="btn ghost" id="rsNeu">${SVI('refresh')} Neu bauen</button>` : ''}
-      ${r.vertrag ? `<button type="button" class="btn" id="rsAblauf">Ablauf öffnen</button>` : ''}</div></div>`; }
+      ${r.vertrag && spoKonto().voll ? `<button type="button" class="btn" id="rsAblauf">Ablauf öffnen</button>` : ''}</div></div>`; }
 
 async function rsOeffnen(id,weiter=()=>true){
   if(!spoDarf('sponsoring')){ kToast('Für Rechnungen fehlt die Freigabe.'); return; }
@@ -57384,21 +57410,27 @@ if(typeof vwRechnungHtml === 'function'){ const _vr = vwRechnungHtml; vwRechnung
   try{ const x = ((RS.d && RS.d.rechnungen) || []).find(y => y.id === r.id); if(x && x.pruef_status){ const t = x.pruef_status === 'fehler' ? 'Rechnungsstraße: angehalten' : x.pruef_status === 'hinweis' ? 'Rechnungsstraße: geprüft, mit Hinweis' : 'Rechnungsstraße: geprüft';
     h = h.replace('<div class="vw-rk">', `<div class="vw-rk"><button type="button" class="rs-mini rs-${rsE(x.pruef_status)}" data-rsmini="${rsE(r.id)}"><i aria-hidden="true"></i>${rsE(t)}</button>`); } }catch(e){}
   return h; }; }
-if(typeof vwOeffnen === 'function'){ const _vo = vwOeffnen; vwOeffnen = async function(id){ try{ await rsLaden(); }catch(e){} const x = await _vo.apply(this, arguments);
-  try{ document.querySelectorAll('#modal [data-rsmini]').forEach(b => b.onclick = () => { const i = b.dataset.rsmini; closeOverlay(); setTimeout(() => rsOeffnen(i), 80); }); }catch(e){}
+if(typeof vwOeffnen === 'function'){ const _vo = vwOeffnen; vwOeffnen = async function(id){
+  const konto=vwKonto();
+  if(!konto) return;
+  const task=_vo.apply(this, arguments), ticket=VW.detail;
+  const aktiv=()=>vwKonto()===konto && VW.detail===ticket;
+  const x=await task;
+  if(!aktiv() || !x) return;
+  try{ document.querySelectorAll('#modal [data-rsmini]').forEach(b => b.onclick = () => { if(!aktiv()) return; const i = b.dataset.rsmini; closeOverlay(); setTimeout(() => aktiv() && rsOeffnen(i), 80); }); }catch(e){}
   // Senden angehalten: Befunde zeigen und „Trotzdem senden“ anbieten (nur aus der App, nie von selbst)
   try{ document.querySelectorAll('#modal [data-vwsend]').forEach(b => { b.onclick = async () => {
-    b.disabled = true; const m = document.querySelector('#modal #vwMsg');
-    try{ const { data, error } = await SVB.sb.functions.invoke('partner-deck', { body:{ rechnung:b.dataset.vwsend } }); if(error) throw error;
+    if(!aktiv() || b.disabled) return; b.disabled = true; const m = document.querySelector('#modal #vwMsg');
+    try{ const { data, error } = await SVB.sb.functions.invoke('partner-deck', { body:{ rechnung:b.dataset.vwsend } }); if(!aktiv() || !b.isConnected) return; if(error) throw error;
       if(data && data.angehalten){ b.disabled = false; if(m) m.innerHTML = `${rsE(data.fehler)} <button type="button" class="btn sm rs-trotzdem" data-rstrotz="${rsE(b.dataset.vwsend)}">Trotzdem senden</button>`;
-        const t = document.querySelector('#modal [data-rstrotz]'); if(t) t.onclick = async () => { t.disabled = true;
-          try{ const r2 = await SVB.sb.functions.invoke('partner-deck', { body:{ rechnung:b.dataset.vwsend, trotzdem:true } }); if(r2.error) throw r2.error;
-            if(!r2.data || !r2.data.ok) throw new Error((r2.data && r2.data.fehler) || 'Die Rechnung ging nicht raus.'); kToast('✓ Rechnung an ' + (r2.data.an || 'den Partner') + ' verschickt'); RS.laden = null; closeOverlay(); setTimeout(() => vwOeffnen(id), 120); }
-          catch(e){ t.disabled = false; if(m) m.textContent = String((e && e.message) || e); } };
+        const t = document.querySelector('#modal [data-rstrotz]'); if(t) t.onclick = async () => { if(!aktiv() || t.disabled) return; t.disabled = true;
+          try{ const r2 = await SVB.sb.functions.invoke('partner-deck', { body:{ rechnung:b.dataset.vwsend, trotzdem:true } }); if(!aktiv() || !t.isConnected) return; if(r2.error) throw r2.error;
+            if(!r2.data || !r2.data.ok) throw new Error((r2.data && r2.data.fehler) || 'Die Rechnung ging nicht raus.'); kToast('✓ Rechnung an ' + (r2.data.an || 'den Partner') + ' verschickt'); RS.laden = null; closeOverlay(); setTimeout(() => aktiv() && vwOeffnen(id), 120); }
+          catch(e){ if(!aktiv()) return; t.disabled = false; if(m) m.textContent = String((e && e.message) || e); } };
         return; }
       if(!data || !data.ok) throw new Error((data && data.fehler) || 'Die Rechnung ging nicht raus.');
-      kToast('✓ Rechnung an ' + (data.an || 'den Partner') + ' verschickt'); RS.laden = null; closeOverlay(); setTimeout(() => vwOeffnen(id), 120); }
-    catch(e){ b.disabled = false; if(m) m.textContent = String((e && e.message) || e); } }; }); }catch(e){}
+      kToast('✓ Rechnung an ' + (data.an || 'den Partner') + ' verschickt'); RS.laden = null; closeOverlay(); setTimeout(() => aktiv() && vwOeffnen(id), 120); }
+    catch(e){ if(!aktiv()) return; b.disabled = false; if(m) m.textContent = String((e && e.message) || e); } }; }); }catch(e){}
   return x; }; }
 
 /* ---------- Mitteilung „Rechnung angehalten“ und die Adresse #rechnungen=<Rechnung> ---------- */

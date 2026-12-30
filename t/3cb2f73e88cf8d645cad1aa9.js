@@ -165,12 +165,12 @@ function vtLaden(neu){
   if(!uid)return Promise.resolve(null);
   if(!neu && VT.laden) return VT.laden;
   const request = svtRpc('vertraege_uebersicht').then(data => {
-    if(VT.laden !== request || spoBelegKonto(VT)!==uid) return null;
+    if(spoBelegKonto(VT)!==uid || VT.laden !== request) return null;
     if(!spoReiterErlaubt('vertraege')){ VT.laden = null; VT.d = null; return null; }
     VT.d = data; VT.fehler = '';
     return VT.d;
   }).catch(error => {
-    if(VT.laden !== request || spoBelegKonto(VT)!==uid) return null;
+    if(spoBelegKonto(VT)!==uid || VT.laden !== request) return null;
     VT.laden = null;
     VT.fehler = String(error?.message || error);
     throw error;
