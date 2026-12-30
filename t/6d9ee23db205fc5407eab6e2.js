@@ -721,7 +721,7 @@ async function svrLoad(force){
   if(!force&&Date.now()-SVR.t<60000&&SVR.loaded)return;
   const request=_svrBusy={key};
   request.promise=(async()=>{
-    const vorher={kann:Object.assign({},SVR.kann),loaded:SVR.loaded,darf:Object.assign({},SVR.darf)};
+    const vorher={role:SVR.role,kann:Object.assign({},SVR.kann),loaded:SVR.loaded,darf:Object.assign({},SVR.darf)};
     // Gemeinsamen Abruf auch bei Funklöchern freigeben. Späte Rollen nie anwenden.
     const controller=typeof AbortController==='function'?new AbortController():null;
     const rpc=SVB.sb.rpc('meine_rechte');
@@ -741,6 +741,7 @@ async function svrLoad(force){
       Object.assign(SVR,{loaded:false,role:null,darf:{},titel:{},parent:{},mann:[],funk:[],kann:{},t:0,sig:'',kxScope:null,kxEpoch:(SVR.kxEpoch||0)+1});
       if(typeof kxReset==='function')kxReset();
       try{ localStorage.removeItem(key); }catch(e){}
+      if(typeof kbNachRechtewechsel==='function')kbNachRechtewechsel();
       if(typeof trNachRechtewechsel==='function')trNachRechtewechsel();
       return;
     }
@@ -752,6 +753,9 @@ async function svrLoad(force){
   return request.promise;
 }
 function svrNachAenderung(vorher){
+  if(typeof kbNachRechtewechsel==='function'&&(!vorher.loaded||vorher.role!==SVR.role||
+    vorher.kann?.training!==SVR.kann.training||
+    ['kasse','mannschaft:abstimmungen','mannschaft:kontakte'].some(k=>vorher.darf?.[k]!==SVR.darf[k])))kbNachRechtewechsel();
   if(SVR.loaded&&typeof trNachRechtewechsel==='function'&&
     (vorher.kann?.training!==SVR.kann.training||vorher.darf?.['mannschaft:verletzungen']!==SVR.darf['mannschaft:verletzungen']))trNachRechtewechsel();
   try{ sv4NavVis(); }catch(e){} try{ svBuildTabbar(); }catch(e){}

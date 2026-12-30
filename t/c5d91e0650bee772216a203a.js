@@ -577,6 +577,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1002',v:'0.99.1002',datum:'2026-12-30',titel:'Kabine',kurz:'Aktuelle Freigaben',punkte:[{t:'Bei einer Änderung deiner Rechte aktualisiert sich auch die geöffnete Kabine.'}]},
+  {id:'0.99.1001',v:'0.99.1001',datum:'2026-12-30',titel:'App-Start',kurz:'Updates in der richtigen Reihenfolge',punkte:[{t:'Auch nach vielen kleinen Updates erkennt die App die neuere Version zuverlässig.'}]},
   {id:'0.99.1000',v:'0.99.1000',datum:'2026-12-30',titel:'Training',kurz:'Verletzungsdaten separat schützen',punkte:[{t:'Wenn dir das Recht für Verletzungen entzogen wird, verschwinden die Angaben auch aus der geöffneten Trainingsansicht.'}]},
   {id:'0.99.999',v:'0.99.999',datum:'2026-12-30',titel:'Kabine',kurz:'Passende Ansichten für deine Aufgaben',punkte:[{t:'Die Kabine zeigt nur freigegebene Bereiche. Wer nur die Kasse verwaltet, lädt keine Abstimmungen oder Gruppenlinks mehr.'}]},
   {id:'0.99.998',v:'0.99.998',datum:'2026-12-30',titel:'Scouting',kurz:'Zwischen Radar und Rohdiamanten wechseln',punkte:[{t:'Die Tastaturauswahl folgt dem geöffneten Bereich, auch beim Zurückgehen. Screenreader können die aktive Auswahl erkennen.'}]},

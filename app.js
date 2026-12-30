@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1000', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1002', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -6618,7 +6618,7 @@ function kbAbstLeeren(){
   Object.assign(KB,{polls:[],votes:[],link:null,links:{},_p31all:[],_p31f:null,bot:null,popup:false,pollFehler:true});
 }
 function kbKasseLeeren(){
-  Object.assign(KB,{ich:null,kasseFehler:true,cfg:{},kat:[],buch:[]});
+  Object.assign(KB,{ich:null,kasseFehler:true,cfg:{},kat:[],buch:[],_b31all:[],_k31all:[],_b31f:null,_k31f:null});
 }
 function kbAbgleichKonto(){
   const uid=kbKonto();
@@ -6629,6 +6629,19 @@ function kbAbgleichKonto(){
   if(!kbKassenRecht())kbKasseLeeren();
   if(!kbAbstRecht())kbAbstLeeren();
   return uid;
+}
+function kbNachRechtewechsel(){
+  const panel=document.getElementById('panel-kabine');
+  const offen=panel?.classList.contains('active');
+  const geladen=KB.loaded||KB.loading;
+  Object.assign(KB,{lauf:null,loading:false,loadP:null,nochmal:false,loaded:false});
+  kbAbstLeeren();kbKasseLeeren();
+  panel?.replaceChildren();
+  document.getElementById('kbHome')?.remove();
+  if(document.querySelector('#overlay.open .kbpop'))closeOverlay();
+  if(!SVR.loaded||!kbAbgleichKonto()||!canTraining())return;
+  if(offen)kbRender();
+  else if(geladen&&(kbAbstRecht()||kbKassenRecht()))kbLoad();
 }
 async function kbLoad(force){
   const uid=kbAbgleichKonto();
@@ -16373,7 +16386,7 @@ async function svrLoad(force){
   if(!force&&Date.now()-SVR.t<60000&&SVR.loaded)return;
   const request=_svrBusy={key};
   request.promise=(async()=>{
-    const vorher={kann:Object.assign({},SVR.kann),loaded:SVR.loaded,darf:Object.assign({},SVR.darf)};
+    const vorher={role:SVR.role,kann:Object.assign({},SVR.kann),loaded:SVR.loaded,darf:Object.assign({},SVR.darf)};
     // Gemeinsamen Abruf auch bei Funklöchern freigeben. Späte Rollen nie anwenden.
     const controller=typeof AbortController==='function'?new AbortController():null;
     const rpc=SVB.sb.rpc('meine_rechte');
@@ -16393,6 +16406,7 @@ async function svrLoad(force){
       Object.assign(SVR,{loaded:false,role:null,darf:{},titel:{},parent:{},mann:[],funk:[],kann:{},t:0,sig:'',kxScope:null,kxEpoch:(SVR.kxEpoch||0)+1});
       if(typeof kxReset==='function')kxReset();
       try{ localStorage.removeItem(key); }catch(e){}
+      if(typeof kbNachRechtewechsel==='function')kbNachRechtewechsel();
       if(typeof trNachRechtewechsel==='function')trNachRechtewechsel();
       return;
     }
@@ -16404,6 +16418,9 @@ async function svrLoad(force){
   return request.promise;
 }
 function svrNachAenderung(vorher){
+  if(typeof kbNachRechtewechsel==='function'&&(!vorher.loaded||vorher.role!==SVR.role||
+    vorher.kann?.training!==SVR.kann.training||
+    ['kasse','mannschaft:abstimmungen','mannschaft:kontakte'].some(k=>vorher.darf?.[k]!==SVR.darf[k])))kbNachRechtewechsel();
   if(SVR.loaded&&typeof trNachRechtewechsel==='function'&&
     (vorher.kann?.training!==SVR.kann.training||vorher.darf?.['mannschaft:verletzungen']!==SVR.darf['mannschaft:verletzungen']))trNachRechtewechsel();
   try{ sv4NavVis(); }catch(e){} try{ svBuildTabbar(); }catch(e){}
@@ -20768,6 +20785,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1002',v:'0.99.1002',datum:'2026-12-30',titel:'Kabine',kurz:'Aktuelle Freigaben',punkte:[{t:'Bei einer Änderung deiner Rechte aktualisiert sich auch die geöffnete Kabine.'}]},
+  {id:'0.99.1001',v:'0.99.1001',datum:'2026-12-30',titel:'App-Start',kurz:'Updates in der richtigen Reihenfolge',punkte:[{t:'Auch nach vielen kleinen Updates erkennt die App die neuere Version zuverlässig.'}]},
   {id:'0.99.1000',v:'0.99.1000',datum:'2026-12-30',titel:'Training',kurz:'Verletzungsdaten separat schützen',punkte:[{t:'Wenn dir das Recht für Verletzungen entzogen wird, verschwinden die Angaben auch aus der geöffneten Trainingsansicht.'}]},
   {id:'0.99.999',v:'0.99.999',datum:'2026-12-30',titel:'Kabine',kurz:'Passende Ansichten für deine Aufgaben',punkte:[{t:'Die Kabine zeigt nur freigegebene Bereiche. Wer nur die Kasse verwaltet, lädt keine Abstimmungen oder Gruppenlinks mehr.'}]},
   {id:'0.99.998',v:'0.99.998',datum:'2026-12-30',titel:'Scouting',kurz:'Zwischen Radar und Rohdiamanten wechseln',punkte:[{t:'Die Tastaturauswahl folgt dem geöffneten Bereich, auch beim Zurückgehen. Screenreader können die aktive Auswahl erkennen.'}]},

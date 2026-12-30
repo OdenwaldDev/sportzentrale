@@ -183,7 +183,7 @@ function kbAbstLeeren(){
   Object.assign(KB,{polls:[],votes:[],link:null,links:{},_p31all:[],_p31f:null,bot:null,popup:false,pollFehler:true});
 }
 function kbKasseLeeren(){
-  Object.assign(KB,{ich:null,kasseFehler:true,cfg:{},kat:[],buch:[]});
+  Object.assign(KB,{ich:null,kasseFehler:true,cfg:{},kat:[],buch:[],_b31all:[],_k31all:[],_b31f:null,_k31f:null});
 }
 function kbAbgleichKonto(){
   const uid=kbKonto();
@@ -194,6 +194,19 @@ function kbAbgleichKonto(){
   if(!kbKassenRecht())kbKasseLeeren();
   if(!kbAbstRecht())kbAbstLeeren();
   return uid;
+}
+function kbNachRechtewechsel(){
+  const panel=document.getElementById('panel-kabine');
+  const offen=panel?.classList.contains('active');
+  const geladen=KB.loaded||KB.loading;
+  Object.assign(KB,{lauf:null,loading:false,loadP:null,nochmal:false,loaded:false});
+  kbAbstLeeren();kbKasseLeeren();
+  panel?.replaceChildren();
+  document.getElementById('kbHome')?.remove();
+  if(document.querySelector('#overlay.open .kbpop'))closeOverlay();
+  if(!SVR.loaded||!kbAbgleichKonto()||!canTraining())return;
+  if(offen)kbRender();
+  else if(geladen&&(kbAbstRecht()||kbKassenRecht()))kbLoad();
 }
 async function kbLoad(force){
   const uid=kbAbgleichKonto();
