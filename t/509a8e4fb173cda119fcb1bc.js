@@ -234,10 +234,12 @@ function vtPdfHtml(v){
   return `<div class="vt-pdfs">${p || '<span class="vt-leer">Noch kein PDF abgelegt</span>'}</div><div class="vt-zus">${live}${hoch}${v.k === 'alt' && VT.d.pflegen ? `<button type="button" class="vt-link" data-vtalt="${vtE(v.id)}">Bearbeiten</button>` : ''}</div>`;
 }
 function vtKarte(v){
+  // Umbruch an Wortgrenzen ohne zusätzliche Zeichen im Firmen- oder Suchtext.
+  const firma=vtE(v.firma).replace(/(\p{L}{6})(?=(?:unternehmen|gesellschaft|verwaltung|versorgung|technik|service|zentrum|beratung|betriebe|versicherung|werkstatt|leistungen)\p{L}*)/giu,'$1<wbr>');
   const gegen = v.k === 'neu' && v.status === 'unterschrieben';
   const zeile = (k, w) => `<div><dt>${k}</dt><dd>${w}</dd></div>`;
   return `<article class="vt-k${gegen ? ' vt-gegen' : ''}" data-vt="${vtE(v.id)}" data-suchtext="${vtE([v.firma,v.nr,v.titel].join(' '))}">
-    <header><div><h4>${vtE(v.firma)}</h4><p>${v.nr ? vtE(v.nr) + ' · ' : ''}${vtE(v.titel || '')}</p></div></header>
+    <header><div><h4>${firma}</h4><p>${v.nr ? vtE(v.nr) + ' · ' : ''}${vtE(v.titel || '')}</p></div></header>
     <dl>
       ${gegen?zeile('Verein',v.verein_am?'Unterschrift prüfen':'<b class="vt-warn">Unterschrift fehlt noch</b>'+(v.bindung_bis?', gebunden bis '+vtTag(v.bindung_bis):'')):''}
       ${zeile('Betrag', +v.netto_jahr > 0 ? `${vtEur(v.netto_jahr)} netto je Saison${v.k === 'neu' && +v.netto_gesamt > +v.netto_jahr ? `, ${vtEur(v.netto_gesamt)} über die Laufzeit` : ''}` : '<span class="vt-leer">nicht eingetragen</span>')}
@@ -283,8 +285,20 @@ function vtZeigen(B){
   B.querySelectorAll('[data-vtf]').forEach(b => b.onclick = () => { VT.filter = b.dataset.vtf; vtZeigen(B); B.querySelector('[data-vtf].on')?.focus({preventScroll:true}); });
   B.querySelectorAll('[data-vtpdf]').forEach(b => b.onclick = () => vtPdf(b.dataset.vtpdf, b));
   B.querySelectorAll('[data-vtlive]').forEach(b => b.onclick = () => spoVertragPdf(b.dataset.vtlive,()=>b.isConnected&&spoReiterErlaubt('vertraege')));
-  B.querySelectorAll('[data-vtbez]').forEach(b => b.onclick = async () => { const [art, id, ja] = b.dataset.vtbez.split(':'); b.disabled = true;
-    try{ await svtRpc('vertrag_bezahlt', { p: Object.assign({ bezahlt: ja === '1' }, art === 'r' ? { rechnung:id } : { altvertrag:id }) }); kToast(ja === '1' ? '✓ Als bezahlt abgehakt' : 'Zahlung zurückgenommen'); if(typeof PE !== 'undefined') PE.d = null; await neu(); }catch(e){ b.disabled = false; svtErr(e); } });
+  const zahlKonto=VT.scope;
+  B.querySelectorAll('[data-vtbez]').forEach(b => b.onclick = async () => {
+    const aktuell=()=>b.isConnected&&B.contains(b)&&SPO.view==='vertraege'&&spoAktuell(zahlKonto)&&spoReiterErlaubt('vertraege');
+    if(b.disabled||!aktuell())return;
+    const [art,id,ja]=b.dataset.vtbez.split(':');
+    b.disabled=true;
+    try{
+      await svtRpc('vertrag_bezahlt',{p:{bezahlt:ja==='1',...(art==='r'?{rechnung:id}:{altvertrag:id})}});
+      if(!aktuell())return;
+      kToast(ja==='1'?'✓ Als bezahlt abgehakt':'Zahlung zurückgenommen');
+      if(typeof PE!=='undefined')PE.d=null;
+      await neu();
+    }catch(e){if(aktuell()){b.disabled=false;svtErr(e)}}
+  });
   B.querySelectorAll('[data-vthoch]').forEach(b => b.onclick = () => { const [art, id] = b.dataset.vthoch.split(':'); vtHoch(art, id, neu); });
   B.querySelectorAll('[data-vtalt]').forEach(b => b.onclick = () => vtAlt((VT.d.liste || []).find(x => x.id === b.dataset.vtalt), neu));
   const n = B.querySelector('#vtNeu'); if(n) n.onclick = () => vtAlt(null, neu);

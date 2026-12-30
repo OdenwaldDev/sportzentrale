@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1029',v:'0.99.1029',datum:'2026-12-30',titel:'Vertragsablage',kurz:'Zahlungsstatus sicher ändern.',punkte:[{t:'Die Ablage prüft das Konto vor dem Abhaken. Lange Firmennamen lassen sich auf kleinen Displays besser lesen.'}]},
   {id:'0.99.1028',v:'0.99.1028',datum:'2026-12-30',titel:'Spieltagsstudio',kurz:'Spielauswahl für kleine Displays.',punkte:[{t:'Datum, Mannschaft und Heim- oder Auswärtsspiel stehen direkt unter der Paarung.'}]},
   {id:'0.99.1027',v:'0.99.1027',datum:'2026-12-30',titel:'Mein Spieltag',kurz:'Die Checkliste erscheint bei der Spieltagsleitung.',punkte:[{t:'Die Startseite zeigt nur deinen eigenen Spieltag. Die Verwaltung bleibt im Menü erreichbar.'}]},
   {id:'0.99.1026',v:'0.99.1026',datum:'2026-12-30',titel:'Spieleranfragen',kurz:'Offene Anfrage bei Kontowechsel schließen.',punkte:[{t:'Wenn deine Berechtigung entfällt, schließt sich auch eine bereits geöffnete Anfrage.'}]},
