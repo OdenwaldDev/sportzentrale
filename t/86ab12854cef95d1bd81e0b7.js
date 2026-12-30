@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1055',v:'0.99.1055',datum:'2026-12-30',titel:'696 Run Club',kurz:'Neue 10-km-Ziele und Reaktionen.',punkte:[{t:'Für 10 km unter 65, 60, 55, 50 und 45 Minuten gibt es je ein Gold-Pack.'},{t:'Tippe im Challenge-Feed auf die Zahl neben dem Like, um zu sehen, wer reagiert hat.'}]},
   {id:'0.99.1054',v:'0.99.1054',datum:'2026-12-30',titel:'696 Run Club',kurz:'Ein Lauf, alle Zeitziele.',punkte:[{t:'Im Feed siehst du die geknackten Zeitziele direkt beim Lauf. Du kannst jedes Ziel einzeln feiern.'}]},
   {id:'0.99.1053',v:'0.99.1053',datum:'2026-12-30',titel:'696 Run Club',kurz:'Laufmeldungen beim Kontowechsel.',punkte:[{t:'Wenn du das Konto wechselst, bleiben Hinweise zu abgelehnten Läufen beim richtigen Konto.'}]},
   {id:'0.99.1052',v:'0.99.1052',datum:'2026-12-30',titel:'Fit-Inn',kurz:'Nach einer Absage vier Wochen Pause.',punkte:[{t:'Wurde dein Fit-Inn-Antrag abgelehnt, kannst du nach vier Wochen einen neuen stellen. Das Datum steht in der App und in der Mail. Danach bekommst du eine Mitteilung.'},{t:'Die Leitung kann die Pause früher aufheben.',r:'admin'}]},

@@ -6,6 +6,9 @@
       const action=e.target.closest('button'),post=action?.closest('[data-post]');
       if(!post||!aktuell()||action.disabled)return;
       const id=post.dataset.post,caption=post.querySelector('[data-caption]');
+      if(action.matches('[data-jubelliste]')){
+        zeigeLikes(dlg,(namen.get(id)||[]).map(name=>({name,emoji:'👍'})));return;
+      }
       if(action.matches('[data-edit-caption]')){
         const edit=blatt(dlg,'Bildtext','<textarea name="inhalt" maxlength="280" required aria-label="Bildtext"></textarea>',async fd=>{
           if(!aktuell())return;
@@ -1161,12 +1164,23 @@
           s.spielverlauf=v;s.filter=f;
           if(zeichnen){zeichnen();dlg.querySelector('[data-filter="'+f+'"]')?.focus({preventScroll:true});}else await refresh();
         }
+        else if(art==='reaktionen'){
+          const x=s.spielverlauf?.eintraege?.find(y=>y.id===b.dataset.ref);
+          if(!Array.isArray(x?.reaktionen))return;
+          const rows=x.mein_emoji?[{name:'Du',emoji:x.mein_emoji},...x.reaktionen]:x.reaktionen;
+          zeigeLikes(dlg,rows);
+        }
         else if(art==='daumen'){
           const emoji=P696Gemeinsam.takeReaction(b);b.disabled=true;const an=!!emoji||b.getAttribute('aria-pressed')!=='true';eigeneTipps++;
           const r=await api2(d,'daumen',{eintrag:b.dataset.eintrag,an,...(emoji?{emoji}:{})});
-          b.dataset.mine=r.mein_emoji||'';b.innerHTML=(P696Gemeinsam.reactionIcons(r)||daumenSvg)+'<span></span>';
-          b.setAttribute('aria-pressed',r.mein_daumen?'true':'false');b.querySelector('span').textContent=r.daumen||'';b.setAttribute('aria-label','Daumen hoch, '+(r.daumen||0));
-          const x=(s.spielverlauf?.eintraege||[]).find(y=>y.id===b.dataset.eintrag);if(x){x.daumen=r.daumen;x.mein_daumen=r.mein_daumen;x.emojis=r.emojis;x.mein_emoji=r.mein_emoji;}
+          const x=s.spielverlauf?.eintraege?.find(y=>y.id===b.dataset.eintrag);
+          if(x)Object.assign(x,{daumen:r.daumen,mein_daumen:r.mein_daumen,emojis:r.emojis,mein_emoji:r.mein_emoji});
+          b.dataset.mine=r.mein_emoji||'';b.innerHTML=likeIcon(x||r);
+          b.setAttribute('aria-pressed',String(!!r.mein_daumen));b.setAttribute('aria-label','Daumen hoch, '+(r.daumen||0));
+          const count=b.nextElementSibling;
+          if(count?.dataset.spiel==='reaktionen'){
+            count.hidden=!r.daumen||!Array.isArray(x?.reaktionen);count.innerHTML=likeCount(r);
+          }
           b.disabled=false;eigeneTipps++;
         }
         else if(art==='fotokommentar'||art==='fotokommentar-weg'){

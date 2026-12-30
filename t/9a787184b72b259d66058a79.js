@@ -613,7 +613,10 @@
   const meldbar=(s,x)=>!x.meins&&x.status!=='gestrichen'&&!!s.teilnahme;
   const meldeKnopf=(s,x,id)=>!meldbar(s,x)?'':x.gemeldet?'<span class="p696sp-gemeldet">'+fahne+'Gemeldet</span>':
     '<button type="button" class="p696sp-melden" data-spiel="melden" data-id="'+esc(id)+'" aria-label="Eintrag von '+esc(x.name)+' melden">'+fahne+'Melden</button>';
-  const evDaumen=(s,x)=>(s.teilnahme||s.spielleitung===true&&s.vorschau===true)&&x.typ!=='duell'?'<button type="button" class="p696sp-daumen" data-spiel="daumen" aria-haspopup="dialog" data-mine="'+esc(x.mein_emoji||'')+'" data-eintrag="'+esc(x.id)+'" aria-pressed="'+(x.mein_daumen?'true':'false')+'" aria-label="Daumen hoch, '+esc(x.daumen)+'">'+(P696Gemeinsam.reactionIcons(x)||daumenSvg)+'<span>'+esc(x.daumen||'')+'</span></button>':'';
+  function zeigeLikes(dlg,rows){blatt(dlg,'Reaktionen','<ul class="rc-likes-list">'+rows.map(r=>'<li><b>'+esc(r.name)+'</b><span>'+esc(r.emoji)+'</span></li>').join('')+'</ul>');}
+  const likeCount=x=>esc(P696Gemeinsam.reactionIcons(x))+' '+esc(x.daumen||'');
+  const likeIcon=x=>Array.isArray(x.reaktionen)?esc(x.mein_emoji)||daumenSvg:(P696Gemeinsam.reactionIcons(x)||daumenSvg)+'<span>'+esc(x.daumen||'')+'</span>';
+  const evDaumen=(s,x)=>(s.teilnahme||s.spielleitung===true&&s.vorschau===true)&&x.typ!=='duell'?'<div class="rc-likes"><button type="button" class="p696sp-daumen" data-spiel="daumen" aria-haspopup="dialog" data-mine="'+esc(x.mein_emoji||'')+'" data-eintrag="'+esc(x.id)+'" aria-pressed="'+(x.mein_daumen?'true':'false')+'" aria-label="Daumen hoch, '+esc(x.daumen)+'">'+likeIcon(x)+'</button><button type="button" data-spiel="reaktionen" data-ref="'+esc(x.id)+'" aria-haspopup="dialog" aria-label="Reaktionen anzeigen"'+(x.daumen&&Array.isArray(x.reaktionen)?'':' hidden')+'>'+likeCount(x)+'</button></div>':'';
   const kopfz=(links,x)=>'<div class="p696sp-zeile zwischen"><b>'+links+'</b><span class="p696sp-leise klein">'+esc(vorTxt(x.am))+'</span></div>';
   const verfallen=x=>x?.verfallen?'<span class="p696sp-marke" data-verfallen>Verfallen</span>':'';  // nur bei eigenen Packs (524)
   // Bonus-Pack im Verlauf; die Foto-Aufgabe steht so auch auf „Vor dem Start“ (527)
@@ -732,9 +735,12 @@
     const feed=box.closest('[data-spiel-verlauf]'),misch=(s.filter||'alle')==='alle'?feed?.querySelector('.p696sp-evliste'):null;
     const token=box.__lesen={},aktuell=()=>dlg.open&&dlg.contains(box)&&box.__lesen===token&&uid===P696Tracker.owner()&&states.get(d)===s;
     const rpc=(aktion,daten={})=>P696Tracker.rpc('fitness_feed',{p_konto:uid,p_raum:null,p_lauf:d.id,p_aktion:aktion,p_daten:daten},uid);
+    const namen=new Map();
     function zeigen(r){
       if(!aktuell())return;
       if(!Array.isArray(r?.posts))throw Error();
+      namen.clear();
+      for(const post of r.posts)if(post.jubelnamen?.length)namen.set(String(post.id),post.jubelnamen);
       const tag=misch?'li':'article';
       const teile=r.posts.map((x,i)=>{
         const bild=typeof x.bild==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(x.bild);
@@ -742,6 +748,7 @@
         return '<'+tag+' class="p696sp-k'+(misch?' p696sp-ev':'')+'" data-post="'+esc(x.id)+'" data-am="'+esc(x.am||'')+'">'+kopfz(name,x)+
           (bild?'<img '+(i||misch?'loading="lazy"':'fetchpriority="high"')+' alt="Foto von '+(x.meins?'dir':name)+'" src="'+x.bild+'">':'')+
           '<p data-caption>'+esc(x.inhalt||'')+'</p><div class="rc-post-actions">'+
-          (x.meins?'<small>'+esc(x.jubel||0)+' Likes</small>':'<button type="button" class="p696sp-daumen" data-jubel="'+esc(x.id)+'" aria-label="Gefällt mir, '+esc(x.jubel||0)+'" aria-pressed="'+!!x.applaudiert+'"'+(x.applaudiert?' disabled':'')+'>'+daumenSvg+'<span>'+esc(x.jubel||0)+'</span></button>')+
+          (namen.has(String(x.id))?'<button type="button" class="p696sp-neben" data-jubelliste aria-label="Reaktionen anzeigen">👍 '+esc(x.jubel)+'</button>':'')+
+          (x.meins?namen.has(String(x.id))?'':'<small>'+esc(x.jubel||0)+' Likes</small>':'<button type="button" class="p696sp-daumen" data-jubel="'+esc(x.id)+'" aria-label="Gefällt mir, '+esc(x.jubel||0)+'" aria-pressed="'+!!x.applaudiert+'"'+(x.applaudiert?' disabled':'')+'>'+daumenSvg+'<span>'+esc(namen.has(String(x.id))?'':x.jubel||0)+'</span></button>')+
           '<button type="button" data-discuss>Kommentare · '+Number(x.antworten||0)+'</button>'+
           (x.meins&&bild?'<button type="button" data-edit-caption>Bildtext</button>':'')+'</div></'+tag+'>';
