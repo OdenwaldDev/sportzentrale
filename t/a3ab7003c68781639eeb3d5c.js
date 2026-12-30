@@ -1139,6 +1139,13 @@ function hzTagesform(home,uid){
  offlineHelp.textContent='Health öffnen';offlineHelp.setAttribute('aria-haspopup','dialog');
  demo.after(offlineHelp);
  function trainingLink(page){
+  const tracker=page.querySelector('.hz-guide select')?.closest('.hz-guide');
+  if(tracker&&typeof sportEinstieg==='function'&&box.sportSetup?.(uid,true)&&!tracker.querySelector('.hz-sport-guide')){
+   const setup=document.createElement('button');
+   setup.type='button';setup.className='hz-sport-guide';setup.textContent='Uhr einrichten';
+   setup.onclick=()=>{if(page.open&&page.isConnected)sportEinstieg(uid,{},true,true,page)};
+   tracker.querySelector('summary')?.after(setup);
+  }
   const head=page.querySelector('.hz-help-head');
   head.querySelector('.hz-to-fit')?.remove();
   if(document.getElementById('fwHub')||document.querySelector('dialog.fr696-view[open][data-health-origin]'))return;

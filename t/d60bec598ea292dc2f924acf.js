@@ -469,6 +469,7 @@
   };
  }
  function showAccess(){
+  if(typeof sportEinstieg==='function'&&sportEinstieg(uid,{},true,true))return;
   screen('werte');
   const group=menu.querySelector('.hz-access');
   if(group){group.open=true;group.querySelector('button').focus()}else menu.querySelector('button')?.focus();
@@ -483,7 +484,7 @@
   };
   if(typeof sportEinstieg==='function'){
    const guide=document.createElement('button');guide.type='button';guide.textContent='Schritt für Schritt einrichten';
-   guide.onclick=()=>{if(box.sportSetup(uid,true))sportEinstieg(uid,{},true)};
+   guide.onclick=()=>{if(box.sportSetup(uid,true))sportEinstieg(uid,{},true,true)};
    access.querySelector('summary').after(guide);
   }
  }

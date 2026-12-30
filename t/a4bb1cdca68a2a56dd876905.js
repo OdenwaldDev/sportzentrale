@@ -536,7 +536,8 @@ async function sportMerken(id,done){
   try{localStorage.setItem('sv_sport_guide:'+id,JSON.stringify(stand))}catch{}
   await sportAbgleich(id,stand,lernen);
 }
-function sportEinstieg(id,lernen,manual=false){
+function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
+  if(!sportAktuell(id))return false;
   if(SVU.jugend_spieler||!window.Capacitor?.isNativePlatform?.()||pushDialog?.el?.open)return false;
   const box=document.querySelector('#panel-home[data-bereich="gesundheit"] .hz-form');
   const setup=box?.sportSetup?.(id,manual);
@@ -550,12 +551,13 @@ function sportEinstieg(id,lernen,manual=false){
   const [go,skip]=el.querySelectorAll('button'),title=el.querySelector('h2'),status=el.querySelector('.sport-status');
   const source=setup.os==='ios'?'Apple Health':'Health Connect';
   let rev=0,health=false,index=0,erneut=null;
-  const valid=()=>el.open&&sportAktuell(id)&&box.isConnected&&!SVU.jugend_spieler;
+  const valid=()=>el.open&&(!parent||parent.open&&parent.isConnected)&&sportAktuell(id)&&box.isConnected&&!SVU.jugend_spieler;
   const close=done=>{
    if(valid()&&(!manual||done))void sportMerken(id,done);
    const refresh=valid()&&health;
    el.close();
-   if(refresh)setup.refresh?.();
+   if(refresh&&parent)parent.refreshToday?.();
+   else if(refresh)setup.refresh?.();
   };
   function show(key,label,heading,info,action,next,later){
    el.dataset.step=key;rev++;erneut=null;
@@ -621,7 +623,8 @@ function sportEinstieg(id,lernen,manual=false){
      go.textContent='Weiter';go.onclick=()=>{if(valid())next()};skip.hidden=true;
     },next);
   }
-  show('intro','696 · HEALTH','Dein Training','Verbinde deine Uhr und richte Läufe und Teamnachrichten ein. Du entscheidest bei jedem Schritt.','Uhr synchronisieren',connect,()=>close(false));
+  if(manual&&direkt)connect();
+  else show('intro','696 · HEALTH','Dein Training','Verbinde deine Uhr und richte Läufe und Teamnachrichten ein. Du entscheidest bei jedem Schritt.','Uhr synchronisieren',connect,()=>close(false));
   el.oncancel=e=>{e.preventDefault();close(false)};
   el.onclose=()=>{rev++;el.remove();if(pushDialog?.el===el)pushDialog=null};
   document.body.append(el);

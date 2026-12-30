@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1023', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1024', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20859,6 +20859,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1024',v:'0.99.1024',datum:'2026-12-30',titel:'Uhr direkt einrichten',kurz:'Freigaben direkt in Health prüfen.',punkte:[{t:'Die Einrichtung startet bei deiner Uhr. Danach kommst du zurück zur offenen Health-Seite.'}]},
   {id:'0.99.1023',v:'0.99.1023',datum:'2026-12-30',titel:'Direkt weiter',kurz:'Nach der Rückkehr aus den Einstellungen prüft die App GPS und Mitteilungen erneut.',punkte:[{t:'Bei einer fehlenden Verbindung kannst du den Status erneut prüfen.'}]},
   {id:'0.99.1022',v:'0.99.1022',datum:'2026-12-30',titel:'Dein Training einrichten',kurz:'Uhr, GPS und Mitteilungen Schritt für Schritt einrichten.',punkte:[{t:'Bei „Später einrichten“ frühestens nach sieben Tagen erinnern. Nach fünf Aufschüben endet die automatische Erinnerung.'},{t:'Jugendrunde mit persönlicher Wochenstrecke und eigenem Anteil am Mannschaftsziel.'}]},
   {id:'0.99.1021',v:'0.99.1021',datum:'2026-12-30',titel:'Mannschaftsziel',kurz:'Die Jugendrunde zeigt den aktuellen Teamfortschritt.',punkte:[{t:'Deine eigenen Kilometer bleiben direkt unter dem Teamstand sichtbar.'}]},
@@ -26897,7 +26898,8 @@ async function sportMerken(id,done){
   try{localStorage.setItem('sv_sport_guide:'+id,JSON.stringify(stand))}catch{}
   await sportAbgleich(id,stand,lernen);
 }
-function sportEinstieg(id,lernen,manual=false){
+function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
+  if(!sportAktuell(id))return false;
   if(SVU.jugend_spieler||!window.Capacitor?.isNativePlatform?.()||pushDialog?.el?.open)return false;
   const box=document.querySelector('#panel-home[data-bereich="gesundheit"] .hz-form');
   const setup=box?.sportSetup?.(id,manual);
@@ -26911,12 +26913,13 @@ function sportEinstieg(id,lernen,manual=false){
   const [go,skip]=el.querySelectorAll('button'),title=el.querySelector('h2'),status=el.querySelector('.sport-status');
   const source=setup.os==='ios'?'Apple Health':'Health Connect';
   let rev=0,health=false,index=0,erneut=null;
-  const valid=()=>el.open&&sportAktuell(id)&&box.isConnected&&!SVU.jugend_spieler;
+  const valid=()=>el.open&&(!parent||parent.open&&parent.isConnected)&&sportAktuell(id)&&box.isConnected&&!SVU.jugend_spieler;
   const close=done=>{
    if(valid()&&(!manual||done))void sportMerken(id,done);
    const refresh=valid()&&health;
    el.close();
-   if(refresh)setup.refresh?.();
+   if(refresh&&parent)parent.refreshToday?.();
+   else if(refresh)setup.refresh?.();
   };
   function show(key,label,heading,info,action,next,later){
    el.dataset.step=key;rev++;erneut=null;
@@ -26982,7 +26985,8 @@ function sportEinstieg(id,lernen,manual=false){
      go.textContent='Weiter';go.onclick=()=>{if(valid())next()};skip.hidden=true;
     },next);
   }
-  show('intro','696 · HEALTH','Dein Training','Verbinde deine Uhr und richte Läufe und Teamnachrichten ein. Du entscheidest bei jedem Schritt.','Uhr synchronisieren',connect,()=>close(false));
+  if(manual&&direkt)connect();
+  else show('intro','696 · HEALTH','Dein Training','Verbinde deine Uhr und richte Läufe und Teamnachrichten ein. Du entscheidest bei jedem Schritt.','Uhr synchronisieren',connect,()=>close(false));
   el.oncancel=e=>{e.preventDefault();close(false)};
   el.onclose=()=>{rev++;el.remove();if(pushDialog?.el===el)pushDialog=null};
   document.body.append(el);
@@ -44317,6 +44321,13 @@ function hzTagesform(home,uid){
  offlineHelp.textContent='Health öffnen';offlineHelp.setAttribute('aria-haspopup','dialog');
  demo.after(offlineHelp);
  function trainingLink(page){
+  const tracker=page.querySelector('.hz-guide select')?.closest('.hz-guide');
+  if(tracker&&typeof sportEinstieg==='function'&&box.sportSetup?.(uid,true)&&!tracker.querySelector('.hz-sport-guide')){
+   const setup=document.createElement('button');
+   setup.type='button';setup.className='hz-sport-guide';setup.textContent='Uhr einrichten';
+   setup.onclick=()=>{if(page.open&&page.isConnected)sportEinstieg(uid,{},true,true,page)};
+   tracker.querySelector('summary')?.after(setup);
+  }
   const head=page.querySelector('.hz-help-head');
   head.querySelector('.hz-to-fit')?.remove();
   if(document.getElementById('fwHub')||document.querySelector('dialog.fr696-view[open][data-health-origin]'))return;
@@ -45023,6 +45034,7 @@ function hzTagesform(home,uid){
   };
  }
  function showAccess(){
+  if(typeof sportEinstieg==='function'&&sportEinstieg(uid,{},true,true))return;
   screen('werte');
   const group=menu.querySelector('.hz-access');
   if(group){group.open=true;group.querySelector('button').focus()}else menu.querySelector('button')?.focus();
@@ -45037,7 +45049,7 @@ function hzTagesform(home,uid){
   };
   if(typeof sportEinstieg==='function'){
    const guide=document.createElement('button');guide.type='button';guide.textContent='Schritt für Schritt einrichten';
-   guide.onclick=()=>{if(box.sportSetup(uid,true))sportEinstieg(uid,{},true)};
+   guide.onclick=()=>{if(box.sportSetup(uid,true))sportEinstieg(uid,{},true,true)};
    access.querySelector('summary').after(guide);
   }
  }
