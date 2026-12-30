@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.985',v:'0.99.985',datum:'2026-12-30',titel:'Nutzer & Rollen',kurz:'Schneller zum Team',punkte:[{t:'Die Kontensuche steht vor dem Einladungsformular. Offene Einladungen, Rollen und Datenprüfung findest du im Menü oben rechts.'}]},
   {id:'0.99.984',v:'0.99.984',datum:'2026-12-30',titel:'Mitteilungen',kurz:'Direkt zur gewählten Anfrage',punkte:[{t:'Wenn du eine Mitteilung öffnest, bleibt die gewählte Anfrage im Vordergrund. Ältere Hinweise laden sich nicht mehr darüber.'}]},
   {id:'0.99.983',v:'0.99.983',datum:'2026-12-30',titel:'Live-Puls',kurz:'Sensor nach dem Entsperren',punkte:[{t:'Bleibt die Pulsanzeige geöffnet, versucht die App nach dem Entsperren, deinen Bluetooth-Sensor wieder zu verbinden. Während der Sperre entsteht eine Messlücke.'}]},
   {id:'0.99.981',v:'0.99.981',datum:'2026-12-30',titel:'Live-Puls',kurz:'Sensor beim Kontowechsel trennen',punkte:[{t:'Wenn du das Konto wechselst, stoppt die bisherige Bluetooth-Pulsanzeige. Wähle den Sensor im neuen Konto erneut aus.'}]},

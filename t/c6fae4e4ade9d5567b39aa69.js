@@ -181,7 +181,12 @@ const SV_ROLE_INFO={
   viewer:{t:'Gast',d:'Nur lesen: z.B. für Gäste und Partner',yes:['Kaderplan & Aufstellung ansehen','Scouting & Datenbank'],no:['Kontaktdaten & Notizen','Änderungen']}
 };
 let SV_USERS=[], _svDel=null;
-async function svAdminLoad(){ const {data,error}=await SVB.sb.rpc('admin_list'); if(error)throw error; SV_USERS=data||[]; }
+async function svAdminLoad(current){
+  const {data,error}=await SVB.sb.rpc('admin_list');
+  if(!current())return;
+  if(error)throw error;
+  SV_USERS=data||[];
+}
 const SV_ROLES=['admin','vorstand','planer','trainer','viewer'], SV_VORSTAND_INVITE=['planer','trainer','viewer'];
 function svRoleOpts(cur,list){ return (list||SV_ROLES).map(r=>`<option value="${r}"${r===cur?' selected':''}>${svEsc(SV_ROLE_INFO[r].t)}</option>`).join(''); }
 function svKontenFilter(P,users){
@@ -205,9 +210,29 @@ function svKontenFilter(P,users){
   });
 }
 async function svAdminRender(reload){
-  const P=document.getElementById('panel-admin'); if(!P||!canManage())return; const ADM=isAdmin();
+  const P=document.getElementById('panel-admin'); if(!P)return;
+  const owner=SVU?.id,ADM=isAdmin(),request=P._adminRequest={};
+  if(!owner||!canManage()||window.__svbcOut||P._adminOwner!==owner||P._adminFull!==ADM){
+    if(P._adminOwner){SV_USERS=[];_svDel=null;}
+    P._draft=null;delete P.dataset.init;P.replaceChildren();
+    P._adminOwner=owner;P._adminFull=ADM;
+  }
+  const current=()=>P._adminRequest===request&&owner&&SVU?.id===owner&&!window.__svbcOut&&canManage()&&isAdmin()===ADM;
+  if(!current())return;
   if(!P.dataset.init){ P.dataset.init='1'; P.innerHTML='<div class="card"><div class="empty">Lade Nutzer …</div></div>'; reload=true; }
-  if(reload){ try{ await svAdminLoad(); }catch(e){ P.innerHTML='<div class="card"><div class="empty">Nutzer konnten nicht geladen werden: '+svEsc(SVB.errText(e))+'</div></div>'; return; } }
+  if(reload||P._adminLoading){
+    P._adminLoading=true;
+    try{
+      await svAdminLoad(current);
+      if(!current())return;
+      P._adminLoading=false;
+    }catch(e){
+      if(!current())return;
+      delete P.dataset.init;
+      P.innerHTML='<div class="card"><div class="empty">Nutzer konnten nicht geladen werden: '+svEsc(SVB.errText(e))+'</div></div>';
+      return;
+    }
+  }
   const act=SV_USERS.filter(u=>u.active), wait=SV_USERS.filter(u=>u.active&&!u.pw_set&&!u.last_sign_in_at), off=SV_USERS.filter(u=>!u.active);
   const cnt=r=>act.filter(u=>u.role===r).length;
   const draft=P._draft||{name:'',email:'',role:'planer'};
@@ -248,6 +273,8 @@ async function svAdminRender(reload){
   </div>
   <div class="sechead">Was darf wer?</div>
   <div class="rolegrid">${SV_ROLES.map(r=>{ const R=SV_ROLE_INFO[r]; return `<div class="rolecard"><span class="rolechip r-${r}"><i></i>${svEsc(R.t)}</span><h4>${svEsc(R.d)}</h4><ul>${R.yes.map(x=>`<li>${svEsc(x)}</li>`).join('')}${R.no.map(x=>`<li class="no">${svEsc(x)}</li>`).join('')}</ul></div>`; }).join('')}</div>`;
+  const inviteCard=P.querySelector('#svInv')?.closest('.card');
+  if(inviteCard)P.querySelector('#admSuche')?.closest('.card')?.after(inviteCard);
   svKontenFilter(P,SV_USERS);
   const $$=s=>P.querySelector(s);
   ['svInvName','svInvMail','svInvRole'].forEach(id=>$$('#'+id).addEventListener('input',()=>{ P._draft={name:$$('#svInvName').value,email:$$('#svInvMail').value,role:$$('#svInvRole').value}; }));
