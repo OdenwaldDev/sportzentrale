@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1064',v:'0.99.1064',datum:'2026-12-31',titel:'696 Pump Club',kurz:'Dein Training im Vollbild.',punkte:[{t:'Vom ersten Satz bis zur Pause erkennst du jede Phase am eigenen Motiv. Am Ende siehst du Punkte, Sätze und Bestwerte.'}]},
   {id:'0.99.1063',v:'0.99.1063',datum:'2026-12-31',titel:'Fit-Inn',kurz:'Dein Trainingsabschluss bleibt abrufbar.',punkte:[{t:'Ohne Netz kannst du den Abschluss für eine Stunde auf diesem Gerät sichern. Nach einem Neustart prüfst und bestätigst du ihn selbst.'}]},
   {id:'0.99.1062',v:'0.99.1062',datum:'2026-12-30',titel:'Run Club',kurz:'Karten und Seiten folgen deinem Finger.',punkte:[{t:'Wische zwischen Club und Feed oder halte den Daumen gedrückt, um eine Reaktion auszuwählen.'}]},
   {id:'0.99.1061',v:'0.99.1061',datum:'2026-12-30',titel:'Run Club',kurz:'Schneller zum Feed und zum gemeinsamen Lauf.',punkte:[{t:'Wähle im Free Run deinen Laufpartner und eine Startzeit. Der Feed hält Fotos beim schnellen Wechsel bereit.'}]},
