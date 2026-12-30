@@ -117,6 +117,7 @@ function fwGurtZeigen(){
  const labelPuls=watch?'Puls · Galaxy Watch':FW.koppelt?'Live-Puls · Kopplung':FW.gurt?'Live-Puls · verbunden':source?'Live-Puls':'Live-Puls per Bluetooth';
  if(h.querySelector('summary').textContent!==labelPuls)h.querySelector('summary').textContent=labelPuls;
  b.disabled=!!FW.koppelt;
+ b.toggleAttribute('data-linked',!!FW.gurt);
  b.textContent=FW.koppelt?'Verbinde …':FW.gurt?'Trennen':FW.gurtInfo?'Neu verbinden':'Sensor verbinden';
  const info=watch?(value?'Letzter Uhrenwert':watch.missing?'Kein Uhrenwert · Training geht weiter':'Warte auf Uhrenwert'):FW.gurtInfo||'Live-Anzeige · ohne Speicherung';
  if(status.textContent!==info)status.textContent=info;
