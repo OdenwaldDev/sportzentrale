@@ -902,8 +902,15 @@ function jkWinter696(k,d){
  .p696.jr-lock .rc-parcel img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:translateX(var(--offset)) rotate(var(--angle))}
  .p696.jr-lock .rc-stack img{width:100%;height:100%;object-fit:contain}
  .p696.jr-lock .jr-values{position:absolute;inset:auto 5% 6%;max-height:58%;overflow:auto;background:#12201ff7;border:1px solid #fff3;border-radius:18px;padding:18px;font:600 16px/1.6 InterV,system-ui;z-index:4}
+ .jr-values .jr-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:12px 0 18px}
+ .jr-week span{display:grid;grid-template-rows:66px auto;gap:6px;align-items:end;text-align:center;font-size:12px;color:#c7d4d1}
+ .jr-week i{background:linear-gradient(#ffce94,#e27e42);margin:auto auto 0;width:70%;border-radius:3px;min-height:2px}
+ .jr-week i[data-empty]{background:#637371}
+ .jr-values .jr-total{font:800 26px/1.2 InterV,system-ui;color:#ffca91}
+ [data-j696] .jr-team button.jr-share{display:inline-flex;align-items:center;gap:10px;width:auto;padding:0 6px;margin:-5px 0 -9px -6px;background:none;color:white;border:0;font:650 15px InterV,system-ui}
+ [data-j696] .jr-share:after{content:'⇄';color:#ffcb98;font-size:19px}
  .jr-values p{display:flex;justify-content:space-between;margin:6px 0}
- .jr-values button{min-height:44px;width:100%}
+ .jr-values button{min-height:44px;width:100%;border:0;border-radius:12px;background:#26312e;color:#d3edc6;font:750 15px InterV,system-ui}
  [data-j696]{display:block;margin:14px auto;max-width:680px;min-width:0;background:#131c1c;color:#f6faf8;border-radius:20px;overflow:hidden;font:500 15px/1.45 InterV,system-ui;letter-spacing:0;font-variant-numeric:tabular-nums}
  [data-j696] *{box-sizing:border-box}
  [data-j696] summary,[data-j696] button{cursor:pointer;min-height:44px;touch-action:manipulation}
@@ -1003,7 +1010,14 @@ function jkWinter696(k,d){
    delete room.dataset.busy;
    if(!active())return;
    if(b.matches('.rc-watch')){
-    values.innerHTML='<b>Meine Laufchallenge</b>'+r.tage.map(t=>'<p><span>'+jkE(t.tag.slice(8)+'.'+t.tag.slice(5,7)+'.')+'</span><strong>'+(t.meter/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' km</strong></p>').join('')+(!r.tage.length?'<p>Noch kein Lauf</p>':'')+'<button type="button">Zurück</button>';
+    const bis=Date.parse(r.heute+'T12:00:00Z');
+    const tage=Array.from({length:7},(_,i)=>{
+     const datum=new Date(bis-(6-i)*86400000),tag=datum.toISOString().slice(0,10);
+     return {datum,m:r.tage.find(t=>t.tag===tag)?.meter||0};
+    });
+    const max=Math.max(1,...tage.map(t=>t.m));
+    const graph=tage.map(({datum,m})=>'<span aria-label="'+datum.toLocaleDateString('de-DE',{timeZone:'UTC'})+' · '+km(m)+' km"><i '+(m?'':'data-empty')+' style="height:'+100*m/max+'%"></i>'+['So','Mo','Di','Mi','Do','Fr','Sa'][datum.getUTCDay()]+'</span>').join('');
+    values.innerHTML='<small>Letzte 7 Tage</small><div class="jr-total">'+km(tage.reduce((n,t)=>n+t.m,0))+' km</div><div class="jr-week">'+graph+'</div><b>Meine Laufchallenge</b>'+r.tage.map(t=>'<p><span>'+jkE(t.tag.slice(8)+'.'+t.tag.slice(5,7)+'.')+'</span><strong>'+(t.meter/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' km</strong></p>').join('')+(!r.tage.length?'<p>Noch kein Lauf</p>':'')+'<button type="button">Zurück</button>';
     values.hidden=false;values.querySelector('button').focus();
    }else if(b.matches('.rc-parcel')){
     room.close();out.querySelector('[data-jaktion="pack"]')?.click();
@@ -1038,9 +1052,17 @@ function jkWinter696(k,d){
    const stufe=r.team>=996000?2:r.team>=696000?1:0;
    const ziel=[696,996,1896][stufe],zielText=ziel.toLocaleString('de-DE');
    const titel=r.team>=1896000?'Gold erreicht ✓':['Mannschaftsziel','Bronze ✓ · Silberziel','Silber ✓ · Goldziel'][stufe];
-   out.innerHTML='<div class="jr-team" data-stufe="'+stufe+'"><small>'+titel+'</small><strong>'+team+' <span>von '+zielText+' km</span></strong><progress aria-label="Mannschaftsziel" aria-valuetext="'+team+' von '+zielText+' Kilometern" max="'+ziel*1000+'" value="'+Math.min(r.team,ziel*1000)+'"></progress><span>Du · '+km(summe)+' km</span></div>'+
+   out.innerHTML='<div class="jr-team" data-stufe="'+stufe+'"><small>'+titel+'</small><strong>'+team+' <span>von '+zielText+' km</span></strong><progress aria-label="Mannschaftsziel" aria-valuetext="'+team+' von '+zielText+' Kilometern" max="'+ziel*1000+'" value="'+Math.min(r.team,ziel*1000)+'"></progress>'+(r.team>0?'<button type="button" class="jr-share" aria-pressed="false" aria-label="Mein Anteil am Teamstand">Du · '+km(summe)+' km</button>':'<span>Du · '+km(summe)+' km</span>')+'</div>'+
     (r.gestartet?'<div><label for="jr696-km">Heute insgesamt in km</label><div class="jr-input"><input id="jr696-km" type="text" inputmode="decimal" value="'+(heute?km(heute.meter):'')+'" placeholder="3,5">'+btn('lauf',heute?'Ändern':'Speichern')+'</div><small role="status">'+(a==='lauf'?'Tagesstrecke gespeichert.':'')+'</small></div>':'<p>Am 28.12. geht’s los.</p>')+
     '<button type="button" class="jr-locker">Meine Kabine <span aria-hidden="true">↗</span></button>'+(karten?'<div class="jr-stack">'+karten+'</div>':'')+'<details><summary>Mehr</summary>'+btn('stand','Aktualisieren')+(r.karte?btn('karte_aus','Meine Karte deaktivieren'):'')+'<details><summary>Teilnahme beenden</summary><p>Deine Strecken und Packs werden entfernt. Du kannst dieser Runde nicht erneut beitreten.</p>'+btn('austreten','Austreten und löschen')+'</details></details>';
+   const anteil=out.querySelector('.jr-share');
+   if(anteil)anteil.onclick=()=>{
+    if(!valid())return;
+    const prozent=anteil.getAttribute('aria-pressed')!=='true';
+    anteil.setAttribute('aria-pressed',String(prozent));
+    anteil.textContent='Du · '+(prozent?(summe/r.team).toLocaleString('de-DE',{style:'percent',maximumFractionDigits:1}):km(summe)+' km');
+    anteil.setAttribute('aria-label',anteil.textContent+' · Einheit wechseln');
+   };
    out.querySelector('.jr-locker').onclick=()=>kabine(r,teile,motive,summe);
    if(a==='pack'&&tag&&r.bomber_unikat)window.sv696Packfund?.(r.bomber_unikat,()=>valid()&&box.open);
    const frisch=out.querySelector('.jr-fresh');if(frisch)frisch.parentElement.scrollLeft=frisch.offsetLeft-frisch.parentElement.offsetLeft;

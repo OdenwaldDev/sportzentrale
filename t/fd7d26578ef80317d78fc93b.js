@@ -476,39 +476,147 @@ function pushBereit(){
     document.getElementById('panel-home')?.getClientRects().length;
 }
 let pushDialog=null,pushPrueft=false;
-const sportEinstiegGesehen=new Set();
-function sportEinstieg(id,lernen){
-  if(SVU.jugend_spieler||!window.Capacitor?.isNativePlatform?.()||sportEinstiegGesehen.has(id))return false;
-  const key='sv_sport_einstieg:'+id;
-  let local=false;
-  try{local=localStorage.getItem(key)==='1'}catch{}
-  if(lernen['sport:einstieg']===true||local){
-    sportEinstiegGesehen.add(id);pushMerken(id);
-    if(local&&!lernen['sport:einstieg'])void pushHinweisSpeichern(id,true);
-    return true;
+
+// Ein Aufschub ist keine Einwilligung. Getrennte Lernschlüssel verhindern, dass
+// ein verspäteter Schreibzugriff den Abschluss oder andere Wochen überschreibt.
+const sportWoche=7*86400000,sportArchiv=new Map(),sportSync=new Map();
+function sportAktuell(id){
+  return !!id&&pushKonto()===id&&(!window.__SVBC_USER?.id||window.__SVBC_USER.id===id)&&!SVU.jugend_spieler;
+}
+function sportStand(id,lernen){
+  let lokal;
+  try{lokal=JSON.parse(localStorage.getItem('sv_sport_guide:'+id))}catch{}
+  const stand={};
+  for(const quelle of [lernen,sportArchiv.get(id),lokal]){
+    if(quelle?.['sport:fertig']===true)stand['sport:fertig']=true;
+    for(let i=1;i<=5;i++){
+      const k='sport:spaeter:'+i,t=quelle?.[k];
+      if(Number.isSafeInteger(t)&&t>0)stand[k]=Math.max(stand[k]||0,t);
+    }
   }
+  sportArchiv.set(id,stand);
+  return stand;
+}
+async function sportAbgleich(id,stand,lernen){
+  if(!sportAktuell(id)||typeof SVB==='undefined')return;
+  const p=Object.fromEntries(Object.entries(stand).filter(([k,v])=>v===true?lernen?.[k]!==true:!(lernen?.[k]>=v)));
+  if(!Object.keys(p).length)return;
+  const key=id+':'+JSON.stringify(p);
+  if(sportSync.get(key)>Date.now()-60000)return;
+  sportSync.set(key,Date.now());
+  try{
+    const sb=SVB.sb;
+    const session=(await sb.auth.getSession()).data?.session;
+    if(!sportAktuell(id)||session?.user?.id!==id||!session.access_token)return;
+    const {data,error}=await sb.rpc('lernen_setzen',{p}).setHeader('Authorization','Bearer '+session.access_token);
+    if(error||!data||!sportAktuell(id))return;
+    const neu=sportStand(id,data);
+    if(typeof N2!=='undefined'&&N2.requestUid===id&&N2.me){
+      const bestaetigt=Object.entries(neu).filter(([k,v])=>data[k]===v);
+      N2.me.lernen={...N2.me.lernen,...Object.fromEntries(bestaetigt)};
+    }
+    try{localStorage.setItem('sv_sport_guide:'+id,JSON.stringify(neu))}catch{}
+  }catch{} // Beim nächsten Abgleich mit dem Konto erneut versuchen.
+}
+function sportFaellig(id,lernen,now=Date.now()){
+  if(!sportAktuell(id))return false;
+  const stand=sportStand(id,lernen);
+  void sportAbgleich(id,stand,lernen);
+  return !stand['sport:fertig']&&!stand['sport:spaeter:5']&&
+    Object.values(stand).every(t=>now-t>=sportWoche);
+}
+async function sportMerken(id,done){
+  if(!sportAktuell(id))return;
+  const lernen=typeof N2!=='undefined'&&N2.requestUid===id?N2.me?.lernen:null;
+  const stand=sportStand(id,lernen),now=Date.now();
+  if(done===true)stand['sport:fertig']=true;
+  else if(done===false&&!stand['sport:fertig']&&Object.values(stand).every(t=>now-t>=sportWoche)){
+    for(let i=1;i<=5;i++)if(!stand['sport:spaeter:'+i]){stand['sport:spaeter:'+i]=now;break}
+  }else return;
+  try{localStorage.setItem('sv_sport_guide:'+id,JSON.stringify(stand))}catch{}
+  await sportAbgleich(id,stand,lernen);
+}
+function sportEinstieg(id,lernen,manual=false){
+  if(SVU.jugend_spieler||!window.Capacitor?.isNativePlatform?.()||pushDialog?.el?.open)return false;
   const box=document.querySelector('#panel-home[data-bereich="gesundheit"] .hz-form');
-  if(!box?.sportSetup?.(id))return false;
+  const setup=box?.sportSetup?.(id,manual);
+  if(!setup)return false;
+  if(!manual&&!sportFaellig(id,lernen))return true;
   const el=document.createElement('dialog');
   el.className='sv-push-week sv-sport-start';
   el.setAttribute('aria-labelledby','sportSetupTitle');
-  el.innerHTML='<header><small>SV/BSC · HEALTH</small><h2 tabindex="-1" autofocus id="sportSetupTitle">Dein<br>Training</h2></header>'+
-   '<section><p>Verbinde deine Uhr und wähle, welche Daten du teilen möchtest.</p>'+
-   '<button type="button" class="sport-go">Einrichten</button><button type="button" class="sport-skip">Überspringen</button></section>';
-  const [start,skip]=el.querySelectorAll('button');
-  start.onclick=()=>{
-    if(!el.open||pushKonto()!==id){el.close();return}
-    el.close();
-    if(pushBereit())document.querySelector('#panel-home[data-bereich="gesundheit"] .hz-form')?.sportSetup?.(id)?.();
+  el.innerHTML='<header><small></small><h2 tabindex="-1" autofocus id="sportSetupTitle"></h2></header>'+
+   '<section><p></p><div class="sport-status" role="status"></div><button type="button" class="sport-go"></button><button type="button" class="sport-skip"></button></section>';
+  const [go,skip]=el.querySelectorAll('button'),title=el.querySelector('h2'),status=el.querySelector('.sport-status');
+  const source=setup.os==='ios'?'Apple Health':'Health Connect';
+  let rev=0,health=false,index=0;
+  const valid=()=>el.open&&sportAktuell(id)&&box.isConnected&&!SVU.jugend_spieler;
+  const close=done=>{
+   if(valid()&&(!manual||done))void sportMerken(id,done);
+   const refresh=valid()&&health;
+   el.close();
+   if(refresh)setup.refresh?.();
   };
-  skip.onclick=()=>el.close();
-  el.onclose=()=>{el.remove();if(pushDialog?.el===el)pushDialog=null};
+  function show(key,label,heading,info,action,next,later){
+   el.dataset.step=key;rev++;
+   el.querySelector('small').textContent=label;title.textContent=heading;
+   el.querySelector('p').textContent=info;status.textContent='';
+   go.disabled=false;go.textContent=action;skip.hidden=!later;
+   skip.textContent=key==='intro'?'Später einrichten':'Überspringen';
+   go.onclick=()=>{if(valid()&&!go.disabled)next()};
+   skip.onclick=()=>{if(valid()&&later)later()};
+   el.scrollTop=0;if(el.open)title.focus({preventScroll:true});
+  }
+  async function wait(fn){
+   const ticket=++rev;let timer;
+   go.disabled=true;status.textContent='Warte auf dein Gerät …';
+   try{
+    const result=await Promise.race([fn(()=>valid()&&ticket===rev),new Promise((_,reject)=>{timer=setTimeout(reject,120000)})]);
+    if(valid()&&ticket===rev)return {result};
+   }catch{if(valid()&&ticket===rev)status.textContent='Keine Antwort. Versuch es erneut oder überspringe diesen Schritt.'}
+   finally{clearTimeout(timer);if(ticket===rev)go.disabled=false}
+  }
+  async function next(){
+   if(!valid())return;
+   const row=setup.rows[index++];
+   if(!row){
+    show('finish','SV/BSC · TRAINING','Deine Auswahl','Du kannst die Freigaben jederzeit in Health anpassen.','Okay',()=>close(true));return;
+   }
+   const gps=row.done==='granted';
+   show(gps?'gps':'push',gps?'RUN CLUB · GPS':'SV/BSC · TEAM',gps?'Deine Strecke':'Dein Team',
+    gps?'Sieh Strecke, Tempo und Kilometer beim Laufen. Die Aufzeichnung startet erst mit deinem Lauf.':'Erfahre direkt, wenn sich das Training verschiebt oder dein Team eine Antwort braucht.',
+    'Weiter',check,next);
+   async function check(){
+    const reply=await wait(()=>row.check());if(!reply)return;
+    const state=reply.result;
+    if(state===row.done)return next();
+    status.textContent='';
+    if(!row.prompt.includes(state)){status.textContent=row.hint;go.textContent='Erneut prüfen';return}
+    go.textContent=gps?'Standort erlauben':'Mitteilungen erlauben';
+    go.onclick=async()=>{
+     if(!valid()||go.disabled)return;
+     const reply=await wait(()=>row.request());if(!reply)return;
+     go.onclick=()=>{if(valid())check()};go.textContent='Erneut prüfen';await check();
+    };
+   }
+   await check();
+  }
+  function connect(){
+   show('health','01 · '+source,'Deine Uhr',
+    'Sieh Schlaf, Puls und Aktivenergie auf einen Blick. Wähle in '+source+', welche Werte die App lesen darf.',
+    'Freigaben auswählen',async()=>{
+     const reply=await wait(setup.health);if(!reply)return;
+     health=true;
+     status.textContent=setup.os==='ios'?'Apple zeigt nur erlaubte Werte.':reply.result?.granted?.length?'Auswahl übernommen.':'Keine Werte freigegeben.';
+     go.textContent='Weiter';go.onclick=()=>{if(valid())next()};skip.hidden=true;
+    },next);
+  }
+  show('intro','696 · HEALTH','Dein Training','Verbinde deine Uhr und richte Läufe und Teamnachrichten ein. Du entscheidest bei jedem Schritt.','Uhr synchronisieren',connect,()=>close(false));
+  el.oncancel=e=>{e.preventDefault();close(false)};
+  el.onclose=()=>{rev++;el.remove();if(pushDialog?.el===el)pushDialog=null};
   document.body.append(el);
   try{el.showModal()}catch{el.remove();return false}
-  pushDialog={el,id,check:()=>{if(!box.isConnected||!box.sportSetup?.(id))el.close()}};
-  sportEinstiegGesehen.add(id);pushMerken(id);
-  try{localStorage.setItem(key,'1')}catch{}
-  void pushHinweisSpeichern(id,true);
+  pushDialog={el,id,check:()=>{if(!valid())el.close()}};
   return true;
 }
 async function pushStart(){
@@ -518,7 +626,7 @@ async function pushStart(){
     else if(document.visibilityState==='visible')await pushDialog.check(false);
     return;
   }
-  if(pushPrueft||!pushBereit()||sportEinstiegGesehen.has(pushKonto()))return;
+  if(pushPrueft||!pushBereit())return;
   const id=pushKonto();
   pushPrueft=true;
   try{
@@ -641,7 +749,7 @@ function i1Pruefen(){ if(I1.offen||I1.gezeigt)return; i1Zeigen().catch(()=>{}); 
 setTimeout(()=>{ i1Pruefen(); I1.timer=setInterval(i1Pruefen,120000); },20000);   // 0.74: frühestens nach 20 Sekunden, nicht über den ersten Bildschirm
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ I1.gezeigt=false; setTimeout(i1Pruefen,6000); } });
 
-(function(){ try{ const s=document.createElement('style'); s.id='svm50css'; s.textContent="/* Beta 0.53 · Blatt „Als App installieren“ / „Mitteilungen einschalten“: dezent von unten, wegwischbar */\n.i1-blatt{position:fixed;left:50%;bottom:0;z-index:9000;width:min(520px,100%);box-sizing:border-box;transform:translate(-50%,110%);\n  transition:transform .32s cubic-bezier(.2,.8,.2,1);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-bottom:0;\n  border-radius:20px 20px 0 0;box-shadow:0 -12px 40px -16px rgba(0,0,0,.45);padding:10px 16px calc(14px + env(safe-area-inset-bottom,0px));}\n.i1-blatt.auf{transform:translate(-50%,0);}\n.i1-griff{width:40px;height:5px;border-radius:3px;background:var(--line2);margin:0 auto 10px;}\n.i1-x{position:absolute;top:8px;right:10px;width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:var(--ink3);font-size:22px;line-height:1;cursor:pointer;}\n.i1-x:focus-visible{outline:2px solid var(--brand2);}\n.i1-kopf{display:flex;gap:12px;align-items:center;padding-right:30px;}\n.i1-kopf b{display:block;font-size:15.5px;color:var(--ink);}\n.i1-kopf small{display:block;font-size:13px;color:var(--ink2);line-height:1.35;margin-top:2px;}\n.i1-ic{flex:0 0 44px;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--surface2);overflow:hidden;}\n.i1-ic img{width:40px;height:40px;border-radius:10px;}\n.i1-vt{list-style:none;margin:10px 0 4px;padding:0;display:flex;flex-direction:column;gap:5px;}\n.i1-vt li{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink2);}\n.i1-vt li svg{width:16px;height:16px;flex:0 0 16px;color:var(--brand2);}\n.i1-schritte{margin:8px 0 4px;padding-left:20px;font-size:13.5px;color:var(--ink2);line-height:1.5;}\n.i1-teilen{display:inline-flex;vertical-align:middle;color:var(--brand2);}\n.i1-knoepfe{display:flex;gap:8px;margin-top:10px;}\n.i1-knoepfe .btn{flex:1 1 0;justify-content:center;min-height:42px;}\n@media (min-width:821px){.i1-blatt{bottom:16px;border-radius:18px;border-bottom:1px solid var(--line);}}\n@media (prefers-reduced-motion:reduce){.i1-blatt{transition:none;}}\n\ndialog.sv-push-week{width:min(410px,92vw);max-height:88dvh;overflow:auto;box-sizing:border-box;padding:0;border:1px solid #ffffff24;border-radius:22px;background:#1b2221;color:#f6faf8;margin:auto;box-shadow:0 20px 70px #0008}\n.sv-push-week::backdrop{background:#050a0bd6;backdrop-filter:blur(5px)}\n.sv-push-week header{position:static;display:block;padding:72px 22px 18px;background:linear-gradient(transparent,#101715ed),url(\"./plakat/foto/ball-flutlicht.webp\") center 48%/cover}\n.sv-push-week small{font:bold 11px/1.5 system-ui;letter-spacing:.14em;color:#d4fcba}\n.sv-push-week h2{margin:4px 0 0;font-size:clamp(28px,8vw,38px);line-height:1.04;letter-spacing:-.04em}\n.sv-push-week section{padding:18px 22px 12px}\n.sv-push-week p{margin:0 0 14px;font-size:16px;line-height:1.45}\n.sv-push-week [role=status]{font-size:14px;color:#c0ccc7}\n.sv-push-week button.btn{width:100%;min-height:48px;justify-content:center}\n.sv-push-week button.btn:first-of-type{background:#26312e;color:#cef1bf;border:1px solid #8ebb84}\n.sv-push-week button.ghost{color:#dce5df;background:transparent;border:0;margin-top:4px}\n\ndialog.sv-sport-start{background:#121719;border:0;border-radius:20px;overflow-x:hidden}\n.sv-sport-start header{padding:24px 22px 18px;background:linear-gradient(0deg,#121719,transparent 35%),url(\"./partner/sport-uhr.webp\") 66% center/cover}\n.sv-sport-start header small{font-size:11px;color:#a6e8d2}\n.sv-sport-start header h2{margin:10px 0 0;font:800 clamp(32px,9vw,40px)/.98 InterV,system-ui;letter-spacing:-.05em}\n.sv-sport-start section{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:6px 22px 14px;gap:0 6px}\n.sv-sport-start section p{flex:1 0 100%;font:450 15px/1.45 InterV,system-ui;color:#d2dadb;text-wrap:pretty;margin:0 0 10px}\n.sv-sport-start section button{min-height:48px;background:none;border:0;box-shadow:none;padding:0;border-radius:0;font:600 14px/1.2 InterV,system-ui;color:#adb6b8}\n.sv-sport-start section .sport-go{display:inline-flex;align-items:center;gap:8px;font-size:16px;color:#a6e8d2}\n.sport-go::after{content:'';width:9px;height:9px;transform:rotate(45deg);border:solid currentColor;border-width:2px 2px 0 0}\n\n.sv-sport-start #sportSetupTitle:focus{outline:none}\n.sv-sport-start button:focus-visible{outline:2px solid #a6e8d2;outline-offset:3px}\n"; document.head.appendChild(s); }catch(e){} })();
+(function(){ try{ const s=document.createElement('style'); s.id='svm50css'; s.textContent="/* Beta 0.53 · Blatt „Als App installieren“ / „Mitteilungen einschalten“: dezent von unten, wegwischbar */\n.i1-blatt{position:fixed;left:50%;bottom:0;z-index:9000;width:min(520px,100%);box-sizing:border-box;transform:translate(-50%,110%);\n  transition:transform .32s cubic-bezier(.2,.8,.2,1);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-bottom:0;\n  border-radius:20px 20px 0 0;box-shadow:0 -12px 40px -16px rgba(0,0,0,.45);padding:10px 16px calc(14px + env(safe-area-inset-bottom,0px));}\n.i1-blatt.auf{transform:translate(-50%,0);}\n.i1-griff{width:40px;height:5px;border-radius:3px;background:var(--line2);margin:0 auto 10px;}\n.i1-x{position:absolute;top:8px;right:10px;width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:var(--ink3);font-size:22px;line-height:1;cursor:pointer;}\n.i1-x:focus-visible{outline:2px solid var(--brand2);}\n.i1-kopf{display:flex;gap:12px;align-items:center;padding-right:30px;}\n.i1-kopf b{display:block;font-size:15.5px;color:var(--ink);}\n.i1-kopf small{display:block;font-size:13px;color:var(--ink2);line-height:1.35;margin-top:2px;}\n.i1-ic{flex:0 0 44px;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--surface2);overflow:hidden;}\n.i1-ic img{width:40px;height:40px;border-radius:10px;}\n.i1-vt{list-style:none;margin:10px 0 4px;padding:0;display:flex;flex-direction:column;gap:5px;}\n.i1-vt li{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink2);}\n.i1-vt li svg{width:16px;height:16px;flex:0 0 16px;color:var(--brand2);}\n.i1-schritte{margin:8px 0 4px;padding-left:20px;font-size:13.5px;color:var(--ink2);line-height:1.5;}\n.i1-teilen{display:inline-flex;vertical-align:middle;color:var(--brand2);}\n.i1-knoepfe{display:flex;gap:8px;margin-top:10px;}\n.i1-knoepfe .btn{flex:1 1 0;justify-content:center;min-height:42px;}\n@media (min-width:821px){.i1-blatt{bottom:16px;border-radius:18px;border-bottom:1px solid var(--line);}}\n@media (prefers-reduced-motion:reduce){.i1-blatt{transition:none;}}\n\ndialog.sv-push-week{width:min(410px,92vw);max-height:88dvh;overflow:auto;box-sizing:border-box;padding:0;border:1px solid #ffffff24;border-radius:22px;background:#1b2221;color:#f6faf8;margin:auto;box-shadow:0 20px 70px #0008}\n.sv-push-week::backdrop{background:#050a0bd6;backdrop-filter:blur(5px)}\n.sv-push-week header{position:static;display:block;padding:72px 22px 18px;background:linear-gradient(transparent,#101715ed),url(\"./plakat/foto/ball-flutlicht.webp\") center 48%/cover}\n.sv-push-week small{font:bold 11px/1.5 system-ui;letter-spacing:.14em;color:#d4fcba}\n.sv-push-week h2{margin:4px 0 0;font-size:clamp(28px,8vw,38px);line-height:1.04;letter-spacing:-.04em}\n.sv-push-week section{padding:18px 22px 12px}\n.sv-push-week p{margin:0 0 14px;font-size:16px;line-height:1.45}\n.sv-push-week [role=status]{font-size:14px;color:#c0ccc7}\n.sv-push-week button.btn{width:100%;min-height:48px;justify-content:center}\n.sv-push-week button.btn:first-of-type{background:#26312e;color:#cef1bf;border:1px solid #8ebb84}\n.sv-push-week button.ghost{color:#dce5df;background:transparent;border:0;margin-top:4px}\n\ndialog.sv-sport-start{background:#121719;border:0;border-radius:20px;overflow-x:hidden}\n.sv-sport-start header{padding:24px 22px 18px;background:linear-gradient(0deg,#121719,transparent 35%),url(\"./partner/sport-uhr.webp\") 66% center/cover}\n.sv-sport-start header small{font-size:11px;color:#a6e8d2}\n.sv-sport-start header h2{margin:10px 0 0;font:800 clamp(32px,9vw,40px)/.98 InterV,system-ui;letter-spacing:-.05em}\n.sv-sport-start section{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:6px 22px 14px;gap:0 6px}\n.sv-sport-start section p{flex:1 0 100%;font:450 15px/1.45 InterV,system-ui;color:#d2dadb;text-wrap:pretty;margin:0 0 10px}\n.sv-sport-start section button{min-height:48px;background:none;border:0;box-shadow:none;padding:0;border-radius:0;font:600 14px/1.2 InterV,system-ui;color:#adb6b8}\n.sv-sport-start section .sport-go{display:inline-flex;align-items:center;gap:8px;font-size:16px;color:#a6e8d2}\n.sport-go::after{content:'';width:9px;height:9px;transform:rotate(45deg);border:solid currentColor;border-width:2px 2px 0 0}\n\n.sv-sport-start #sportSetupTitle:focus{outline:none}\n.sv-sport-start button:focus-visible{outline:2px solid #a6e8d2;outline-offset:3px}\n/* Sporteinrichtung: ein Bild je Freigabe. Bei vergrößerter Schrift bleibt der Dialog scrollbar. */\ndialog.sv-sport-start[data-step]{\n --sport-bg:#141919;--sport-ink:#f4f7f5;--sport-accent:#c9e6bb;\n --sport-photo:url(\"./partner/sport-uhr.webp\");--sport-crop:94% 48%;\n --sport-edge:max(22px,6.4vw);--sport-gutter:max(var(--sport-edge),calc(50vw - 270px));\n position:fixed;inset:0;margin:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;\n border-radius:0;padding:0;overscroll-behavior:contain;background:var(--sport-bg);color:var(--sport-ink);\n font:500 16px/1.45 InterV,system-ui;color-scheme:dark;isolation:isolate\n}\ndialog.sv-sport-start[data-step][open]{display:flex;flex-direction:column}\ndialog.sv-sport-start[data-step]::backdrop{background:#141919}\ndialog.sv-sport-start[data-step=health]{--sport-photo:url(\"./partner/health-nacht.webp\");--sport-crop:64% 48%}\ndialog.sv-sport-start[data-step=gps]{--sport-photo:url(\"./project696/media/696-strecke.webp\");--sport-crop:66% 53%}\ndialog.sv-sport-start[data-step=push]{--sport-photo:url(\"./plakat/foto/ball-flutlicht.webp\");--sport-crop:55% 52%}\ndialog.sv-sport-start[data-step=finish]{--sport-photo:url(\"./partner/stadion-abend.webp\");--sport-crop:54% 46%}\n.sv-sport-start[data-step] :is(header,section){\n box-sizing:border-box;width:100%;max-width:none;margin:0;\n padding-inline:max(var(--sport-gutter),env(safe-area-inset-left)) max(var(--sport-gutter),env(safe-area-inset-right))\n}\n.sv-sport-start[data-step] header{\n display:flex;flex:1 0 auto;flex-direction:column;justify-content:flex-end;align-items:flex-start;\n min-height:36dvh;height:auto;padding-top:calc(10dvh + env(safe-area-inset-top));padding-bottom:12px;\n background:linear-gradient(0deg,var(--sport-bg),#141919cc 17%,#0a111542 55%,#0a11150a),var(--sport-photo) var(--sport-crop)/cover no-repeat\n}\n.sv-sport-start[data-step] header small{display:flex;align-items:center;gap:10px;font:750 11px/1.45 InterV,system-ui;color:var(--sport-accent);letter-spacing:.13em;text-transform:uppercase}\n.sv-sport-start[data-step] header small::before{content:'';flex:none;width:18px;height:12px;transform:skewX(-24deg);background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 7px)}\n.sv-sport-start[data-step] header h2{color:var(--sport-ink);font:800 clamp(38px,11vw,66px)/1.01 Heim,InterV,system-ui;letter-spacing:-.018em;text-wrap:balance;max-width:100%;overflow-wrap:break-word}\n.sv-sport-start[data-step] section{\n flex:0 0 auto;display:flex;align-items:stretch;flex-direction:column;justify-content:flex-start;flex-wrap:nowrap;\n padding-top:0;padding-bottom:max(12px,env(safe-area-inset-bottom));gap:4px;background:none\n}\n.sv-sport-start[data-step] section p{flex:none;font:480 clamp(15px,4.2vw,18px)/1.48 InterV,system-ui;color:#d7e0dd;margin:0;text-wrap:pretty}\n.sv-sport-start[data-step] .sport-status:not(:empty){font:520 14px/1.45 InterV,system-ui;margin-top:8px;color:#ffca98;overflow-wrap:anywhere}\n.sv-sport-start[data-step] section button{min-height:48px;box-sizing:border-box;width:100%;font:650 15px/1.28 InterV,system-ui;padding:10px 12px;color:#c3cecb;touch-action:manipulation;cursor:pointer}\n.sv-sport-start[data-step] section .sport-go{\n justify-content:center;gap:14px;min-height:54px;padding:12px 18px;margin-top:clamp(16px,5dvh,44px);\n background:var(--sport-accent);color:#15221a;border-radius:16px;font-weight:760;font-size:16px;text-wrap:balance\n}\n.sv-sport-start[data-step] .sport-go::after{flex:none;width:8px;height:8px}\n.sv-sport-start[data-step] button[hidden],.sv-sport-start[data-step=finish] .sport-go::after{display:none}\n.sv-sport-start[data-step] button:disabled{opacity:.68;cursor:progress}\n@media(min-width:760px) and (orientation:landscape),(min-width:500px) and (max-height:490px){\n dialog.sv-sport-start[data-step]{--sport-gutter:clamp(18px,4vw,70px)}\n dialog.sv-sport-start[data-step][open]{display:grid;grid-template-columns:1fr 1fr;align-items:stretch}\n .sv-sport-start[data-step] header{background:linear-gradient(90deg,transparent 70%,var(--sport-bg)),linear-gradient(0deg,#101515ed,transparent 68%),var(--sport-photo) var(--sport-crop)/cover no-repeat;padding-bottom:max(10dvh,env(safe-area-inset-bottom));padding-right:10px}\n .sv-sport-start[data-step] header h2{font-size:clamp(30px,5vw,70px)}\n .sv-sport-start[data-step] section{justify-content:center;padding-top:max(12px,env(safe-area-inset-top));max-width:620px}\n .sv-sport-start[data-step] section p{font-size:clamp(14px,1.8vw,19px)}\n}\n@media(prefers-reduced-motion:no-preference){\n .sv-sport-start[data-step] header h2,.sv-sport-start[data-step] section p{animation:svSportEnter .28s cubic-bezier(.22,.7,.25,1) both}\n .sv-sport-start:is([data-step=health],[data-step=push]) :is(header h2,section p){animation-name:svSportNext}\n @keyframes svSportNext{from{opacity:.3;transform:translateX(12px)}to{opacity:1;transform:none}}\n .sv-sport-start[data-step] section button{transition:transform .16s ease}\n .sv-sport-start[data-step] section button:active{transform:scale(.98)}\n @keyframes svSportEnter{from{opacity:.3;transform:translateY(9px)}to{opacity:1;transform:none}}\n}\n"; document.head.appendChild(s); }catch(e){} })();
 /* =====================================================================
    Sportzentrale Beta 0.54 · Nutzung verstehen (Wunsch Albert, 23.10.2026)
    1) Protokoll: welche Seiten und Unterseiten, wie lange (aktive Zeit bis 30 Sekunden nach Bedienung), welche Aktionen (nur der Name der Aktion,

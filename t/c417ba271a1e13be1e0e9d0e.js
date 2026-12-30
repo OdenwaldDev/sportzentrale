@@ -856,6 +856,7 @@ function hzSportZugriff(group,os,valid){
    if(!current())return;
   }
  });
+ return rows;
 }
 function hzHealthTour(demo,connect,source,active,live,setup){
  const link=document.createElement('button');

@@ -424,7 +424,7 @@
    }catch(e){if(valid())note.textContent=fwZugriffHinweis(os,e,'Gesundheitsdaten')}
    finally{clearTimeout(waiting);pending=false;allow.disabled=false;allow.textContent='Freigaben auswählen'}
   };
-  if(typeof hzSportZugriff==='function')hzSportZugriff(group,os,()=>active()&&group.open&&box.dataset.view==='werte'&&!SVU.jugend_spieler&&SVU.id===uid);
+  if(typeof hzSportZugriff==='function')group.sportRows=hzSportZugriff(group,os,()=>active()&&group.open&&box.dataset.view==='werte'&&!SVU.jugend_spieler&&SVU.id===uid);
   menu.append(group);
  }
  reset();
@@ -474,15 +474,18 @@
   if(group){group.open=true;group.querySelector('button').focus()}else menu.querySelector('button')?.focus();
  }
  if(menu.querySelector('.hz-access')&&native){
-  box.sportSetup=owner=>{
-   if(owner!==uid||!active()||!['start','menü'].includes(box.dataset.view)||connect.disabled||
+  const access=menu.querySelector('.hz-access');
+  box.sportSetup=(owner,manual=false)=>{
+   if(owner!==uid||!active()||(!manual&&!['start','menü'].includes(box.dataset.view))||connect.disabled||
       (typeof min153Kind==='function'&&min153Kind())||(typeof jkIstKind==='function'&&jkIstKind()))return null;
-   return ()=>{
-    if(!box.sportSetup(owner))return;
-    showAccess();
-    menu.querySelector('.hz-access').scrollIntoView({block:'start',behavior:'instant'});
-   };
+   return {os,rows:access.sportRows||[],health:valid=>fwGeraeteLesen(uid,valid,()=>api.requestFitnessAccess({account:uid})),
+    refresh:()=>{if(active()){access.open=false;screen('menü');loadOverview(canResume,false,true)}}};
   };
+  if(typeof sportEinstieg==='function'){
+   const guide=document.createElement('button');guide.type='button';guide.textContent='Schritt für Schritt einrichten';
+   guide.onclick=()=>{if(box.sportSetup(uid,true))sportEinstieg(uid,{},true)};
+   access.querySelector('summary').after(guide);
+  }
  }
  function idleConnection(){connection(known?'Werte anzeigen':'Jetzt freischalten')}
  idleConnection();
