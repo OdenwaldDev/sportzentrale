@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1027',v:'0.99.1027',datum:'2026-12-30',titel:'Mein Spieltag',kurz:'Die Checkliste erscheint bei der Spieltagsleitung.',punkte:[{t:'Die Startseite zeigt nur deinen eigenen Spieltag. Die Verwaltung bleibt im Menü erreichbar.'}]},
   {id:'0.99.1026',v:'0.99.1026',datum:'2026-12-30',titel:'Spieleranfragen',kurz:'Offene Anfrage bei Kontowechsel schließen.',punkte:[{t:'Wenn deine Berechtigung entfällt, schließt sich auch eine bereits geöffnete Anfrage.'}]},
   {id:'0.99.1025',v:'0.99.1025',datum:'2026-12-30',titel:'Uhr einrichten',kurz:'Bei einer langsamen Verbindung sicher neu versuchen.',punkte:[{t:'Nach einer Zeitüberschreitung öffnet eine verspätete Kontoprüfung keine Freigabe mehr.'}]},
   {id:'0.99.1024',v:'0.99.1024',datum:'2026-12-30',titel:'Uhr direkt einrichten',kurz:'Freigaben direkt in Health prüfen.',punkte:[{t:'Die Einrichtung startet bei deiner Uhr. Danach kommst du zurück zur offenen Health-Seite.'}]},

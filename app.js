@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1026', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1027', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20859,6 +20859,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1027',v:'0.99.1027',datum:'2026-12-30',titel:'Mein Spieltag',kurz:'Die Checkliste erscheint bei der Spieltagsleitung.',punkte:[{t:'Die Startseite zeigt nur deinen eigenen Spieltag. Die Verwaltung bleibt im Menü erreichbar.'}]},
   {id:'0.99.1026',v:'0.99.1026',datum:'2026-12-30',titel:'Spieleranfragen',kurz:'Offene Anfrage bei Kontowechsel schließen.',punkte:[{t:'Wenn deine Berechtigung entfällt, schließt sich auch eine bereits geöffnete Anfrage.'}]},
   {id:'0.99.1025',v:'0.99.1025',datum:'2026-12-30',titel:'Uhr einrichten',kurz:'Bei einer langsamen Verbindung sicher neu versuchen.',punkte:[{t:'Nach einer Zeitüberschreitung öffnet eine verspätete Kontoprüfung keine Freigabe mehr.'}]},
   {id:'0.99.1024',v:'0.99.1024',datum:'2026-12-30',titel:'Uhr direkt einrichten',kurz:'Freigaben direkt in Health prüfen.',punkte:[{t:'Die Einrichtung startet bei deiner Uhr. Danach kommst du zurück zur offenen Health-Seite.'}]},
@@ -23894,23 +23895,49 @@ function sptMicUnter(vn){ return SPT.modus?SPT.modus.frage+(SPT.an?' Tippen, wen
 
 /* ---------- Laden ---------- */
 async function sptLaden(still){
-  if(SPT.laedt)return SPT.C; SPT.laedt=true;
-  try{ const C=await sptRpc('spieltag_cockpit'); SPT.C=C; const war=SPT.darf; SPT.darf=true; try{ localStorage.setItem('svbc-spt-darf','1'); }catch(e){}
-    if(war===false){ try{ sv4NavVis(); }catch(e){} }
-    sptEigen(C.ich&&(C.ich.spieltag||C.ich.admin)); if(C.ich?.spieltag)sptTabbar(); return C; }
-  catch(e){ if(/Berechtigung|Could not find the function|schema cache|PGRST202/i.test(e.message)){ SPT.darf=false; SPT.eigen=false; try{ localStorage.setItem('svbc-spt-darf','0'); }catch(x){} try{ sv4NavVis(); }catch(x){} } if(!still)throw e; return null; }
-  finally{ SPT.laedt=false; }
+  const owner=SVU?.id;
+  if(!owner||window.__svbcOut)return null;
+  if(SPT.C&&SPT.C.ich?.id!==owner){
+    SPT.C=null;SPT.eigen=false;SPT.darf=undefined;
+    document.getElementById('sptHome')?.remove();
+    document.getElementById('panel-sptag')?.replaceChildren();
+  }
+  // Startseite und Detailseite warten auf dieselbe Antwort für dieses Konto.
+  const ticket=SPT.laedt?.owner===owner?SPT.laedt:{owner,mark:Symbol(),job:sptRpc('spieltag_cockpit')};
+  SPT.laedt=ticket;SPT.ladestand=ticket.mark;
+  const current=()=>SVU?.id===owner&&!window.__svbcOut&&SPT.ladestand===ticket.mark;
+  try{
+    const C=await ticket.job;
+    if(!current())return null;
+    if(C?.ich?.id!==owner)throw Error('Berechtigung konnte nicht geprüft werden.');
+    if(SPT.C===C)return C;
+    SPT.C=C;const war=SPT.darf;SPT.darf=true;
+    if(war===false){try{sv4NavVis()}catch{}}
+    sptEigen(C.ich.spieltag||C.ich.admin);
+    if(C.ich.spieltag)sptTabbar();
+    return C;
+  }catch(e){
+    if(!current())return null;
+    if(/Berechtigung|Could not find the function|schema cache|PGRST202/i.test(e.message)){
+      SPT.C=null;SPT.darf=false;SPT.eigen=false;
+      document.getElementById('sptHome')?.remove();
+      document.getElementById('panel-sptag')?.replaceChildren();
+      try{sv4NavVis()}catch{}
+    }
+    if(!still)throw e;
+    return null;
+  }finally{if(SPT.laedt===ticket)SPT.laedt=null}
 }
-try{ if(localStorage.getItem('svbc-spt-darf')==='0')SPT.darf=false; }catch(e){}
 // Für die Spieltag-Verantwortung steht „Mein Spieltag“ unten in der Leiste
 function sptTabbar(){ try{ const r=svRole(), L=SV_TABBAR[r]; if(!Array.isArray(L)||L.includes('sptag'))return; L.splice(1,0,'sptag'); if(L.length>4)L.length=4; svBuildTabbar(); }catch(e){} }
 
 /* ---------- Seite ---------- */
 async function sptRender(neu){
   const P=sptPanel(); if(!P)return;
+  if(SPT.C?.ich?.id!==SVU?.id||window.__svbcOut){P.replaceChildren();SPT.C=null}
   if(!SPT.C||neu){ if(!SPT.C)P.innerHTML='<div class="card"><div class="empty">Lade deinen Spieltag …</div></div>';
     try{ await sptLaden(); }catch(e){ P.innerHTML=`<div class="card"><div class="empty">${/Could not find the function|schema cache|PGRST202/i.test(e.message)?'Dieser Bereich ist auf dem Server noch nicht freigeschaltet. Bitte etwas später nochmal.':sptE(e.message)}</div></div>`; try{ sv4NavVis(); svBuildTabbar(); }catch(x){} return; } }
-  if(svCurTab()!=='sptag')return;
+  if(!SPT.C||SPT.C.ich.id!==SVU?.id||window.__svbcOut||svCurTab()!=='sptag')return;
   const C=SPT.C, vn=C.ich.vorname||'du', N=C.naechste, L=C.letzte, W=C.wissen||[], K=(C.kommende||[]).filter(k=>!N||k.liste!==N.id).slice(0,4);
   const offen=N?N.punkte.filter(p=>!p.e):[], fertig=N?N.punkte.length-offen.length:0;
   const termin=N||K[0], datum=termin&&(N?N.datum:termin.d), zeit=termin&&(N?N.zeit:termin.z);
@@ -24141,7 +24168,11 @@ async function sptUebergabe(){
 async function sptHome(){
   const home=document.getElementById('panel-home'); if(!home)return;
   // auch wenn zuletzt gesperrt: der Server entscheidet (Freischaltung kommt so von selbst an)
-  const C=await sptLaden(true); if(!C||!(C.ich.spieltag||C.ich.admin)){ const b=document.getElementById('sptHome'); if(b)b.remove(); return; }
+  const owner=SVU?.id;
+  const job=sptLaden(true),mark=SPT.ladestand;
+  const C=await job;
+  if(!owner||owner!==SVU?.id||window.__svbcOut||mark!==SPT.ladestand)return;
+  if(!C||C.ich.id!==owner||!C.ich.spieltag){ const b=document.getElementById('sptHome'); if(b)b.remove(); return; }
   let box=document.getElementById('sptHome');
   if(!box){ box=document.createElement('div'); box.id='sptHome'; box.className='card spt-home'; const k=document.getElementById('svCockpit')||document.getElementById('svrMeine'); if(k)k.after(box); else home.prepend(box); }
   const N=C.naechste, K=(C.kommende||[])[0], offen=N?N.punkte.filter(p=>!p.e).length:0;
