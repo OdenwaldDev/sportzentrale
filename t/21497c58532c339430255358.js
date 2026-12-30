@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1005',v:'0.99.1005',datum:'2026-12-30',titel:'Run Club',kurz:'GPS-Lücken beim Laufende',punkte:[{t:'Eine Empfangslücke allein kürzt deinen Lauf nicht mehr. Die Stoppzeit wird zusammen mit der Strecke gesichert.'}]},
   {id:'0.99.1004',v:'0.99.1004',datum:'2026-12-30',titel:'Run Club',kurz:'Läufe auf dem iPhone abschließen',punkte:[{t:'Die letzten GPS-Punkte und das Laufende werden gemeinsam gesichert, bevor das iPhone den Puffer freigibt.'}]},
   {id:'0.99.1003',v:'0.99.1003',datum:'2026-12-30',titel:'Live-Puls',kurz:'Frische Messwerte nach der Rückkehr',punkte:[{t:'Nach dem Ausblenden der Seite wartet die Anzeige auf einen neuen Puls. Ein laufendes Training hat beim Sensor Vorrang.'}]},
   {id:'0.99.1002',v:'0.99.1002',datum:'2026-12-30',titel:'Kabine',kurz:'Aktuelle Freigaben',punkte:[{t:'Bei einer Änderung deiner Rechte aktualisiert sich auch die geöffnete Kabine.'}]},

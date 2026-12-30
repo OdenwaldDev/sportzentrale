@@ -376,12 +376,21 @@ const P696Tracker = (() => {
     batch.copy=copy;batch.points=punkte;batch.count=punkte.length;
     return batch.promise;
   }
+  // Nur die Aufnahme, deren vollständiger Stand gesichert wurde, darf ihren
+  // nativen Puffer freigeben. Bei Schreibfehler bleibt die Zusage für den nächsten Versuch.
+  const pendingRelease=new WeakMap();
+  function releaseSaved(row,release){
+    if(release&&pendingRelease.get(row)===release){
+      pendingRelease.delete(row);release();
+    }
+  }
   function save(phase) {
     if(!run)return Promise.resolve();
     // IDB snapshots are serialized. A pause or stop cannot be overwritten by an older point.
-    const copy=structuredClone(run);
+    const row=run,release=pendingRelease.get(row);
+    const copy=structuredClone(row);
     if(phase)copy.phase=phase;
-    writing=writing.catch(()=>{}).then(()=>E.put(copy));return writing;
+    writing=writing.catch(()=>{}).then(()=>E.put(copy)).then(()=>releaseSaved(row,release));return writing;
   }
   async function lock(user) {
     if(!navigator.locks)return;
@@ -445,18 +454,20 @@ const P696Tracker = (() => {
     }finally{notify();}
   }
   // fertig: der Lauf ist zu Ende. In Spielrunden bleibt er sonst offen und die Messung startet von selbst wieder (weiter).
-  async function pause(reason='Lauf pausiert.',fertig=false){
+  async function pause(reason='Lauf pausiert.',fertig=false,stoppzeit=null){
     const paused=run;
     if(!paused)return;
     if(pausing)return pausing;
     pausing=(async()=>{
       const release=await cleanup(true);if(run!==paused)return;
+      if(release)pendingRelease.set(paused,release);
       paused.phase=spielt(paused)&&!fertig&&paused.phase==='recording'?'recording':'paused';paused.part++;signal=reason;
-      if(spielt(paused)&&fertig&&!paused.data.ende&&paused.data.punkte.length){
+      if(stoppzeit!=null)abschluss(paused,stoppzeit);
+      else if(spielt(paused)&&fertig&&!paused.data.ende&&paused.data.punkte.length){
         paused.data.ende=new Date(Math.round(paused.data.punkte.at(-1)[0]*1000)).toISOString();
         const b=bilanz(paused);paused.preview=b.m;paused.moving=b.sec;
       }
-      await save();release?.();notify();
+      await save();notify();
     })().finally(()=>{pausing=null;});
     return pausing;
   }
@@ -844,17 +855,19 @@ const P696Tracker = (() => {
       if(run!==r||r.phase!=='recording')return;
       if(pos)record(E.point(pos.coords.latitude,pos.coords.longitude,pos.coords.accuracy,pos.timestamp,r.part),true);
     }
-    await pausing;await pause('Lauf beendet.',true);
-    if(run!==r||r.owner!==owner())return;
+    await pausing;
+    if(run!==r||r.owner!==owner()||r.phase!=='recording')return;
+    await pause('Lauf beendet.',true,tipp);
+  }
+  function abschluss(r,tipp){
     const letzt=r.data.punkte.at(-1)?.[0]||0;
     r.gesamt=Math.round(tipp/1000-beginnS(r));
     if(r.data.punkte.length){
       r.data.ende=new Date(Math.min(Math.max(tipp,Math.ceil(letzt*1000)),r.until||Infinity)).toISOString();
       // Vergessen zu beenden: Wer seit 15 Minuten steht, bekommt die Standzeit nicht angerechnet
-      if(stillSeit(tipp/1000)>=STILL_S)kuerzen(r);
+      if(standZuLang(tipp/1000))kuerzen(r);
       const b=bilanz(r);r.preview=b.m;r.moving=b.sec;
     }
-    await save();notify();
   }
   async function finish(onStored){
     const r=run;if(!r||r.owner!==owner())return;await pause(undefined,true);if(run!==r||r.owner!==owner())return;
@@ -885,6 +898,7 @@ const P696Tracker = (() => {
       }
     }
     if(!valid())return;
+    releaseSaved(r,pendingRelease.get(r));
     run=null;unlock();notify();
   }
   function uploadData(row,challengeEnd){
