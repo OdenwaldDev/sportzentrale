@@ -720,7 +720,7 @@ function handyStoreWeg(os,d){
   if(os==='android'&&d?.android==='offen'&&d.gruppe)return 'android';
   return '';
 }
-function handyLink(weg){if(weg==='ios-pwa'||weg==='android-hilfe')return 'test.html?geraet='+(weg==='ios-pwa'?'ios':'android')+'&direkt=1&installation=pwa';return weg==='ios-store'?handyStoreLink:'test.html?geraet='+encodeURIComponent(weg)+'&direkt=1';}
+function handyLink(weg){if(weg==='ios-pwa'||weg==='android-hilfe')return 'https://svbsc.kaderwerk.pro/start?geraet='+(weg==='ios-pwa'?'ios':'android')+'&direkt=1&installation=pwa';return weg==='ios-store'?handyStoreLink:'https://svbsc.kaderwerk.pro/start?geraet='+encodeURIComponent(weg)+'&direkt=1';}
 let handyStand=null, handyStandAm=0, handyLauf=null;
 function handyStatus(){
   if(handyStand&&Date.now()-handyStandAm<600000)return Promise.resolve(handyStand);

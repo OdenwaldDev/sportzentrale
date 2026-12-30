@@ -247,7 +247,7 @@ async function at93Links(k){
       if(z.dataset.text){ if(!(await at93Teilen(z.dataset.text))) kToast('Link steht unten zum Kopieren'); return; }   // zweiter Tipp: sofort teilen, ohne Wartezeit dazwischen
       b.disabled = true;
       try{ const { data:r, error:e } = await SVB.sb.rpc('app_tester_link', { p_user:z.dataset.atl, p_geraet:sel.value || null }); if(e) throw e;
-        const url = basis + 'test.html?k=' + r.token;
+        const url = basis + 'start?k=' + r.token;
         z.dataset.text = `Hi ${r.vorname || ''}, hier ist dein persönlicher Link zum Test der SVBSC-App. Am Handy öffnen, die Seite führt dich Schritt für Schritt: ${url}`.replace('Hi ,', 'Hi,');
         u.value = url; u.hidden = false; b.disabled = false; b.textContent = 'Jetzt teilen';
         if(!(await at93Teilen(z.dataset.text))) kToast('Link ist da. Noch einmal tippen zum Teilen oder unten kopieren.'); }

@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1047', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1048', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20864,6 +20864,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1048',v:'0.99.1048',datum:'2026-12-30',titel:'Dein Verein. Deine App.',kurz:'Neuer Einstieg für iPhone und Android.',punkte:[{t:'Über svbsc.kaderwerk.pro/start kommst du Schritt für Schritt zur App. Wähle dort „Als Spieler anmelden“ und dein Team.'}]},
   {id:'0.99.1047',v:'0.99.1047',datum:'2026-12-30',titel:'Health',kurz:'Hintergrundabgleich einrichten.',punkte:[{t:'Kommt die Freigabe erst nach dem Schließen des Verlaufs an, nimmt die App sie wieder zurück. Eine neuere Freigabe bleibt erhalten.'}]},
   {id:'0.99.1046',v:'0.99.1046',datum:'2026-12-30',titel:'SVBSC für Android',kurz:'Vom Browser zur App.',punkte:[{t:'Unter Mehr findest du „App installieren“. Die Anleitung merkt sich deinen Schritt.'}]},
   {id:'0.99.1045',v:'0.99.1045',datum:'2026-12-30',titel:'Run Club',kurz:'Live-Strecke nach dem Neustart.',punkte:[{t:'Mit dem neuen Android-Build knüpft die Anzeige beim Fortsetzen an den letzten genauen GPS-Punkt an.'}]},
@@ -40071,7 +40072,7 @@ async function at93Links(k){
       if(z.dataset.text){ if(!(await at93Teilen(z.dataset.text))) kToast('Link steht unten zum Kopieren'); return; }   // zweiter Tipp: sofort teilen, ohne Wartezeit dazwischen
       b.disabled = true;
       try{ const { data:r, error:e } = await SVB.sb.rpc('app_tester_link', { p_user:z.dataset.atl, p_geraet:sel.value || null }); if(e) throw e;
-        const url = basis + 'test.html?k=' + r.token;
+        const url = basis + 'start?k=' + r.token;
         z.dataset.text = `Hi ${r.vorname || ''}, hier ist dein persönlicher Link zum Test der SVBSC-App. Am Handy öffnen, die Seite führt dich Schritt für Schritt: ${url}`.replace('Hi ,', 'Hi,');
         u.value = url; u.hidden = false; b.disabled = false; b.textContent = 'Jetzt teilen';
         if(!(await at93Teilen(z.dataset.text))) kToast('Link ist da. Noch einmal tippen zum Teilen oder unten kopieren.'); }
@@ -50527,7 +50528,7 @@ async function s114Offen(){
   if(g === 'ios') return '';
   return (d.android === 'offen' && d.gruppe) ? 'android' : '';
 }
-function s114Link(g){ if(typeof SVB!=='undefined'&&SVB.handy)return SVB.handy.link(g);if(g==='android-hilfe')return 'test.html?geraet=android&direkt=1';if(g==='ios-pwa')return 'test.html?geraet=ios&direkt=1&installation=pwa';if(g==='ios-store')return S114_APPLE;return 'test.html?geraet=' + encodeURIComponent(g) + '&direkt=1'; }
+function s114Link(g){ if(typeof SVB!=='undefined'&&SVB.handy)return SVB.handy.link(g);if(g==='android-hilfe')return 'https://svbsc.kaderwerk.pro/start?geraet=android&direkt=1';if(g==='ios-pwa')return 'https://svbsc.kaderwerk.pro/start?geraet=ios&direkt=1&installation=pwa';if(g==='ios-store')return S114_APPLE;return 'https://svbsc.kaderwerk.pro/start?geraet=' + encodeURIComponent(g) + '&direkt=1'; }
 function s114Zu(g){ try{ const t = +localStorage.getItem('sv_store_zu:' + g) || 0; return Date.now() < t; }catch(e){ return false; } }
 function s114Merk(g, tage){ try{ localStorage.setItem('sv_store_zu:' + g, String(Date.now() + tage * 864e5)); }catch(e){} }
 async function s114Karte(){

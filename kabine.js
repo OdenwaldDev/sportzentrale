@@ -194,14 +194,13 @@ function nameAusMerk(){
 function tuerAuf(){
   if (body.classList.contains('tuer-auf')) return;
   body.classList.add('tuer-auf'); bg('bank');
-  if (!ruhig) { body.classList.add('kb-flacker'); setTimeout(() => body.classList.remove('kb-flacker'), 1400); }
-  try { if (navigator.vibrate) navigator.vibrate([12, 60, 8]); } catch (e) {}
+  try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
   setTimeout(() => {
     body.classList.add('tuer-weg');
     const sicht = ['warten','installation'].find(id => $(id) && !$(id).hidden);
     if (sicht) { body.dataset.ansicht = 'tuer-offen'; ansichtLesen(); return; }
     body.dataset.ansicht = 'antrag'; zeige(0);
-  }, ruhig ? 0 : 1250);
+  }, ruhig ? 0 : 280);
 }
 
 function start(){
