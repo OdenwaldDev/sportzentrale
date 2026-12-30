@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1044',v:'0.99.1044',datum:'2026-12-30',titel:'Live-Puls',kurz:'Einheitliche Anzeige beim Training.',punkte:[{t:'Fit-Inn und Run Club prüfen den Uhrenpuls jetzt mit denselben Grenzwerten.'}]},
   {id:'0.99.1043',v:'0.99.1043',datum:'2026-12-30',titel:'Spielermarkt',kurz:'Klarere Tabellenansicht.',punkte:[{t:'Die Tabelle erscheint, sobald Spieler in deiner Auswahl sind.'}]},
   {id:'0.99.1042',v:'0.99.1042',datum:'2026-12-30',titel:'Fehlerberichte',kurz:'Aktuelle Vorschau beim Senden.',punkte:[{t:'Ist der Verlauf abgelaufen, bleibt dein Text zum Prüfen erhalten.'}]},
   {id:'0.99.1041',v:'0.99.1041',datum:'2026-12-30',titel:'Fehler melden',kurz:'Technischen Verlauf freiwillig mitschicken.',punkte:[{t:'Unter Mehr kannst du vor dem Senden die letzten technischen Schritte prüfen. Eingaben, Standorte und Messwerte bleiben aus dem Verlauf heraus.'}]},

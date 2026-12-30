@@ -77,8 +77,8 @@ function fwWatchToggle(){
    if(!valid()){stop();return}
    watch.hint='';
    const sample={time,tick,age:r?.ageMillis,bpm:r?.bpm};
-   if(unwatch.suspended()||!Number.isInteger(sample.bpm)||sample.bpm<=30||sample.bpm>=240||
-      !Number.isFinite(sample.age)||sample.age<0||elapsed(sample)>=15000){watch.missing=true;clear();return}
+   if(unwatch.suspended()||!Number.isInteger(sample.bpm)||sample.bpm<25||sample.bpm>250||
+      !Number.isInteger(sample.age)||sample.age<0||elapsed(sample)>=15000){watch.missing=true;clear();return}
    // Auch die neueste Abfrage kann eine ältere Messung aus dem Uhrenspeicher liefern.
    if(point&&sample.age>elapsed(point))return;
    if(source.apple)svWatchTraining(uid,time-sample.age);

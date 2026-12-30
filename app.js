@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1043', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1044', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20864,6 +20864,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1044',v:'0.99.1044',datum:'2026-12-30',titel:'Live-Puls',kurz:'Einheitliche Anzeige beim Training.',punkte:[{t:'Fit-Inn und Run Club prüfen den Uhrenpuls jetzt mit denselben Grenzwerten.'}]},
   {id:'0.99.1043',v:'0.99.1043',datum:'2026-12-30',titel:'Spielermarkt',kurz:'Klarere Tabellenansicht.',punkte:[{t:'Die Tabelle erscheint, sobald Spieler in deiner Auswahl sind.'}]},
   {id:'0.99.1042',v:'0.99.1042',datum:'2026-12-30',titel:'Fehlerberichte',kurz:'Aktuelle Vorschau beim Senden.',punkte:[{t:'Ist der Verlauf abgelaufen, bleibt dein Text zum Prüfen erhalten.'}]},
   {id:'0.99.1041',v:'0.99.1041',datum:'2026-12-30',titel:'Fehler melden',kurz:'Technischen Verlauf freiwillig mitschicken.',punkte:[{t:'Unter Mehr kannst du vor dem Senden die letzten technischen Schritte prüfen. Eingaben, Standorte und Messwerte bleiben aus dem Verlauf heraus.'}]},
@@ -73881,8 +73882,8 @@ function fwWatchToggle(){
    if(!valid()){stop();return}
    watch.hint='';
    const sample={time,tick,age:r?.ageMillis,bpm:r?.bpm};
-   if(unwatch.suspended()||!Number.isInteger(sample.bpm)||sample.bpm<=30||sample.bpm>=240||
-      !Number.isFinite(sample.age)||sample.age<0||elapsed(sample)>=15000){watch.missing=true;clear();return}
+   if(unwatch.suspended()||!Number.isInteger(sample.bpm)||sample.bpm<25||sample.bpm>250||
+      !Number.isInteger(sample.age)||sample.age<0||elapsed(sample)>=15000){watch.missing=true;clear();return}
    // Auch die neueste Abfrage kann eine ältere Messung aus dem Uhrenspeicher liefern.
    if(point&&sample.age>elapsed(point))return;
    if(source.apple)svWatchTraining(uid,time-sample.age);
