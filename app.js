@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1009', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1010', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20818,6 +20818,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1010',v:'0.99.1010',datum:'2026-12-30',titel:'GPS und Kontowechsel',kurz:'Sicher entsperren',punkte:[{t:'Bei einem Profilwechsel während der Bildschirmsperre stoppt die bisherige GPS-Verbindung.'}]},
   {id:'0.99.1009',v:'0.99.1009',datum:'2026-12-30',titel:'Live-Puls',kurz:'Kontowechsel',punkte:[{t:'Beim Wechsel des Profils werden verspätete Pulswerte verworfen.'}]},
   {id:'0.99.1008',v:'0.99.1008',datum:'2026-12-30',titel:'Training und Kabine',kurz:'Passende Menüpunkte',punkte:[{t:'Beim Kontowechsel schließt sich eine Trainingsansicht ohne Freigabe. Kontakte und Kasse sind auch ohne Abstimmungen erreichbar.'}]},
   {id:'0.99.1007',v:'0.99.1007',datum:'2026-12-30',titel:'Heute',kurz:'Aktuelle Zuständigkeiten',punkte:[{t:'Bei einem Rollenwechsel passt sich die Startseite direkt an. Freigaben und Neuigkeiten des bisherigen Kontos verschwinden.'}]},
@@ -79934,7 +79935,14 @@ const P696Tracker = (() => {
     return Math.min(seasonEnd,Date.parse(row.data.beginn)+86400000);
   }
   let fixTimeout, watchStarted=0, signal='', lastFeedback=0, releaseLock, generation=0, hear=false, vibrate=false;
-  const owner=()=>window.__svbcOut ? null : (window.__SVBC_USER?.id||window.SVBC?.user?.id);
+  const owner=()=>{
+    if(window.__svbcOut)return null;
+    const uid=window.__SVBC_USER?.id||window.SVBC?.user?.id;
+    const boot=window.SVBC?.profile?.id;
+    const visible=typeof SVU==='undefined'?null:SVU?.id;
+    if((boot&&boot!==uid)||(visible&&visible!==uid))return null;
+    return uid;
+  };
   let session=0;
   const memberships=new Map();
   const membershipKey=(uid,c)=>uid+'/'+c;
@@ -80026,7 +80034,7 @@ const P696Tracker = (() => {
   // falls es nicht geklappt hat (Stromsparmodus, Seite noch nicht ganz im Vordergrund). state().wach sagt der Laufseite, ob es gerade gilt.
   let wake=null,wakeFragt=false;
   async function wakeOn(){
-    if(!active||wake&&!wake.released||document.hidden||!navigator.wakeLock?.request)return;
+    if(!active||!ownRun()||wake&&!wake.released||document.hidden||!navigator.wakeLock?.request)return;
     // Eine hängende Systemanfrage darf den nächsten 30-Sekunden-Takt nicht blockieren.
     const now=globalThis.performance?.now?.()??Date.now();
     if(wakeFragt&&now-wakeFragt.at<29000)return;
@@ -80653,6 +80661,10 @@ const P696Tracker = (() => {
   document.addEventListener('visibilitychange',()=>{if(document.hidden)wakeOff();else if(active)void wakeOn();});
   for(const e of ['focus','pageshow'])window.addEventListener(e,()=>{if(active)void wakeOn();});
   document.addEventListener('visibilitychange',()=>{
+    if(run&&!ownRun()){
+      if(active)void pause('Konto gewechselt.');
+      return;
+    }
     if(spielt(run)){
       if(document.hidden){hiddenAt ||= Date.now();return;}
       const seit=hiddenAt,weg=seit?Date.now()-seit:0;hiddenAt=0;

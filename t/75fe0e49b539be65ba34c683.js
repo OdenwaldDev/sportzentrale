@@ -314,7 +314,14 @@ const P696Tracker = (() => {
     return Math.min(seasonEnd,Date.parse(row.data.beginn)+86400000);
   }
   let fixTimeout, watchStarted=0, signal='', lastFeedback=0, releaseLock, generation=0, hear=false, vibrate=false;
-  const owner=()=>window.__svbcOut ? null : (window.__SVBC_USER?.id||window.SVBC?.user?.id);
+  const owner=()=>{
+    if(window.__svbcOut)return null;
+    const uid=window.__SVBC_USER?.id||window.SVBC?.user?.id;
+    const boot=window.SVBC?.profile?.id;
+    const visible=typeof SVU==='undefined'?null:SVU?.id;
+    if((boot&&boot!==uid)||(visible&&visible!==uid))return null;
+    return uid;
+  };
   let session=0;
   const memberships=new Map();
   const membershipKey=(uid,c)=>uid+'/'+c;
@@ -406,7 +413,7 @@ const P696Tracker = (() => {
   // falls es nicht geklappt hat (Stromsparmodus, Seite noch nicht ganz im Vordergrund). state().wach sagt der Laufseite, ob es gerade gilt.
   let wake=null,wakeFragt=false;
   async function wakeOn(){
-    if(!active||wake&&!wake.released||document.hidden||!navigator.wakeLock?.request)return;
+    if(!active||!ownRun()||wake&&!wake.released||document.hidden||!navigator.wakeLock?.request)return;
     // Eine hängende Systemanfrage darf den nächsten 30-Sekunden-Takt nicht blockieren.
     const now=globalThis.performance?.now?.()??Date.now();
     if(wakeFragt&&now-wakeFragt.at<29000)return;
@@ -1033,6 +1040,10 @@ const P696Tracker = (() => {
   document.addEventListener('visibilitychange',()=>{if(document.hidden)wakeOff();else if(active)void wakeOn();});
   for(const e of ['focus','pageshow'])window.addEventListener(e,()=>{if(active)void wakeOn();});
   document.addEventListener('visibilitychange',()=>{
+    if(run&&!ownRun()){
+      if(active)void pause('Konto gewechselt.');
+      return;
+    }
     if(spielt(run)){
       if(document.hidden){hiddenAt ||= Date.now();return;}
       const seit=hiddenAt,weg=seit?Date.now()-seit:0;hiddenAt=0;
