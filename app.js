@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1012', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1013', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20818,6 +20818,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1013',v:'0.99.1013',datum:'2026-12-30',titel:'Galaxy Watch',kurz:'Aktueller Puls',punkte:[{t:'Beim Laufen und im Fit-Inn bleibt die jüngere Pulsmessung sichtbar, wenn die Uhr ältere Werte nachliefert.'}]},
   {id:'0.99.1012',v:'0.99.1012',datum:'2026-12-30',titel:'Fit-Inn',kurz:'Puls im Blick',punkte:[{t:'Dein Puls steht über der Trenntaste. Bei großer Schrift bekommen die Verbindungstasten mehr Platz.'}]},
   {id:'0.99.1011',v:'0.99.1011',datum:'2026-12-30',titel:'Laufabschluss',kurz:'Exakter Stopp',punkte:[{t:'Die Zeit endet beim Tippen. Alte Kilometerhinweise bleiben beim Nachladen stumm.'}]},
   {id:'0.99.1010',v:'0.99.1010',datum:'2026-12-30',titel:'GPS und Kontowechsel',kurz:'Sicher entsperren',punkte:[{t:'Bei einem Profilwechsel während der Bildschirmsperre stoppt die bisherige GPS-Verbindung.'}]},
@@ -47684,6 +47685,9 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
      const {ageMillis,bpm}=sample;
      const age=ageMillis+elapsed();
      if(!Number.isInteger(ageMillis)||ageMillis<0||age>=15000||Date.now()<link.sent||!Number.isInteger(bpm)||bpm<25||bpm>250)throw Error();
+     // Eine ältere Messung darf weder die Anzeige ersetzen noch deren Ablauf verschieben.
+     if(!value.hidden&&link.lastWatch&&ageMillis>link.lastWatch.age+Math.max(Date.now()-link.lastWatch.time,performance.now()-link.lastWatch.tick))return;
+     link.lastWatch={time:link.sent,tick:link.tick,age:ageMillis};
      clearTimeout(link.expiry);
      link.seen=true;link.retryUntil=0;
      link.expiry=setTimeout(gap,15000-age);
@@ -73260,6 +73264,8 @@ function fwWatchToggle(){
    const sample={time,tick,age:r?.ageMillis,bpm:r?.bpm};
    if(unwatch.suspended()||!Number.isInteger(sample.bpm)||sample.bpm<=30||sample.bpm>=240||
       !Number.isFinite(sample.age)||sample.age<0||elapsed(sample)>=15000){watch.missing=true;clear();return}
+   // Auch die neueste Abfrage kann eine ältere Messung aus dem Uhrenspeicher liefern.
+   if(point&&sample.age>elapsed(point))return;
    watch.missing=false;point=sample;clearTimeout(expiry);
    expiry=setTimeout(()=>{if(point===sample)clear()},Math.max(1,15000-elapsed(sample)));
    render();

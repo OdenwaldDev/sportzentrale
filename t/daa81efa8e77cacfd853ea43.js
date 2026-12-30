@@ -83,6 +83,8 @@ function fwWatchToggle(){
    const sample={time,tick,age:r?.ageMillis,bpm:r?.bpm};
    if(unwatch.suspended()||!Number.isInteger(sample.bpm)||sample.bpm<=30||sample.bpm>=240||
       !Number.isFinite(sample.age)||sample.age<0||elapsed(sample)>=15000){watch.missing=true;clear();return}
+   // Auch die neueste Abfrage kann eine ältere Messung aus dem Uhrenspeicher liefern.
+   if(point&&sample.age>elapsed(point))return;
    watch.missing=false;point=sample;clearTimeout(expiry);
    expiry=setTimeout(()=>{if(point===sample)clear()},Math.max(1,15000-elapsed(sample)));
    render();

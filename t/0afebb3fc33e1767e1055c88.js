@@ -989,6 +989,9 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
      const {ageMillis,bpm}=sample;
      const age=ageMillis+elapsed();
      if(!Number.isInteger(ageMillis)||ageMillis<0||age>=15000||Date.now()<link.sent||!Number.isInteger(bpm)||bpm<25||bpm>250)throw Error();
+     // Eine ältere Messung darf weder die Anzeige ersetzen noch deren Ablauf verschieben.
+     if(!value.hidden&&link.lastWatch&&ageMillis>link.lastWatch.age+Math.max(Date.now()-link.lastWatch.time,performance.now()-link.lastWatch.tick))return;
+     link.lastWatch={time:link.sent,tick:link.tick,age:ageMillis};
      clearTimeout(link.expiry);
      link.seen=true;link.retryUntil=0;
      link.expiry=setTimeout(gap,15000-age);
