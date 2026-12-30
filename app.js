@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1025', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1026', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20859,6 +20859,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1026',v:'0.99.1026',datum:'2026-12-30',titel:'Spieleranfragen',kurz:'Offene Anfrage bei Kontowechsel schließen.',punkte:[{t:'Wenn deine Berechtigung entfällt, schließt sich auch eine bereits geöffnete Anfrage.'}]},
   {id:'0.99.1025',v:'0.99.1025',datum:'2026-12-30',titel:'Uhr einrichten',kurz:'Bei einer langsamen Verbindung sicher neu versuchen.',punkte:[{t:'Nach einer Zeitüberschreitung öffnet eine verspätete Kontoprüfung keine Freigabe mehr.'}]},
   {id:'0.99.1024',v:'0.99.1024',datum:'2026-12-30',titel:'Uhr direkt einrichten',kurz:'Freigaben direkt in Health prüfen.',punkte:[{t:'Die Einrichtung startet bei deiner Uhr. Danach kommst du zurück zur offenen Health-Seite.'}]},
   {id:'0.99.1023',v:'0.99.1023',datum:'2026-12-30',titel:'Direkt weiter',kurz:'Nach der Rückkehr aus den Einstellungen prüft die App GPS und Mitteilungen erneut.',punkte:[{t:'Bei einer fehlenden Verbindung kannst du den Status erneut prüfen.'}]},
@@ -39451,6 +39452,19 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswa
   if(!aktuell()||!auswahlOffen())return;
   if(!nachpflege && K?.frei){if(!zgEntschieden(id))kToast(zgEntschiedenText);return;}
   const P = K.person || {}, rollen = K.rollen || ['viewer'], plus = {}; (K.plus || []).forEach(x => { plus[x.key] = x.grund; });
+  // Auch ohne Klick schließen. Ein inzwischen geöffnetes anderes Fenster bleibt erhalten.
+  function schuetzeAnfrage(form){
+    const events=new AbortController();
+    const pruefen=()=>{
+      const offen=form.isConnected&&document.querySelector('#zk')===form;
+      if(offen&&SVU?.id===konto&&!window.__svbcOut&&canManage())return;
+      clearInterval(timer);events.abort();
+      if(offen)closeOverlay();
+    };
+    const timer=setInterval(pruefen,500);
+    window.addEventListener('focus',pruefen,{signal:events.signal});
+    document.addEventListener('visibilitychange',pruefen,{signal:events.signal});
+  }
   // Alte Push-Links dürfen die Jugendfreigabe nicht als Gast öffnen.
   if(!K.frei && P.art==='sonstiges' && P.team==='b'){
     const M=svModal(`<div class="zk" id="zk"><p class="zk-auge">B-Jugend</p>
@@ -39458,6 +39472,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswa
       <p class="zk-hinweis">Spieler · B-Jugend</p>
       <p>Der B-Jugend-Trainer bestätigt die Zuordnung. Erst mit der Unterschrift eines Elternteils wird der Zugang aktiv.</p>
       <div class="zk-akt"><button type="button" class="btn" id="zkAb">Schließen</button></div></div>`);
+    schuetzeAnfrage(M.querySelector('#zk'));
     M.querySelector('#zkAb').onclick=()=>closeOverlay();
     return;
   }
@@ -39529,6 +39544,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswa
   const extra=M.querySelector('#zkTeile'), klaeren=M.querySelector('#zkKlaeren'), vergleich=M.querySelector('#zkVergleich');
   const ok=M.querySelector('#zkOk');
   const formular=M.querySelector('#zk');
+  schuetzeAnfrage(formular);
   const nochOffen=()=>{
     if(!formular.isConnected)return false;
     if(aktuell()&&(nachpflege||!zgErledigt.has(id)))return true;
