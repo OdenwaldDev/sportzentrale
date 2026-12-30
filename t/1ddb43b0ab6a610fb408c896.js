@@ -67,11 +67,34 @@ function ogFeier(el){ try{ if(typeof sv43Reduced==='function'&&sv43Reduced())ret
   document.body.appendChild(box); setTimeout(()=>box.remove(),1400); }catch(e){} }
 
 /* ---------- Übersicht ---------- */
+function ogUebersichtKonto(){
+  const id=typeof SVU==='undefined'?null:SVU?.id;
+  if(!id||window.__svbcOut||!svTabAllowed('orga')||
+    (window.__SVBC_USER?.id&&window.__SVBC_USER.id!==id)||
+    (window.SVBC?.profile?.id&&window.SVBC.profile.id!==id))return null;
+  return id;
+}
+function ogUebersichtAnfrage(typ){
+  const id=ogUebersichtKonto();
+  if(!id||OG.ueKonto!==id){
+    OG.ue=null;OG.L=null;ogStop();OG.ueKonto=id;
+    document.getElementById('ogHome')?.remove();
+    document.getElementById('panel-orga')?.replaceChildren();
+  }
+  const ticket=OG[typ]=Symbol();
+  return id?()=>OG[typ]===ticket&&OG.ueKonto===id&&ogUebersichtKonto()===id:null;
+}
 async function ogRender(){
+  const aktuell=ogUebersichtAnfrage('ueTicket');if(!aktuell)return;
   const P=ogPanel(); if(!P)return;
   if(OG.L){ ogListeZeigen(); return; }
   if(!OG.ue){ P.innerHTML='<div class="card"><div class="empty">Lade Checklisten …</div></div>'; }
-  try{ OG.ue=await ogRpc('orga_uebersicht',{p_tage:120}); }catch(e){ if(!OG.ue){ P.innerHTML=`<div class="card"><div class="empty">Checklisten konnten nicht geladen werden. ${ogE(e.message)}</div></div>`; return; } }
+  try{
+    const data=await ogRpc('orga_uebersicht',{p_tage:120});
+    if(!aktuell())return;
+    if(!Array.isArray(data?.listen))throw Error('Bitte erneut versuchen.');
+    OG.ue=data;
+  }catch(e){ if(!aktuell())return; if(!OG.ue){ P.innerHTML=`<div class="card"><div class="empty">Checklisten konnten nicht geladen werden. ${ogE(e.message)}</div></div>`; return; } }
   if(OG.L||svCurTab()!=='orga')return;
   const U=OG.ue, h=ogHeute(), L=U.listen||[], kommend=L.filter(l=>l.datum>=h), vorbei=L.filter(l=>l.datum<h).reverse(), meine=L.reduce((a,l)=>a+(l.meine||0),0);
   const karte=l=>{ const a=OG_ART[l.art]||OG_ART.sonstiges;
@@ -97,14 +120,20 @@ async function ogRender(){
 function ogDriveBanner(){ return `<div class="og-dban"><div><b>Noch ein Schritt: Vereins-Drive verbinden</b>
     <p>Fotos und Belege automatisch im Vereinsordner ablegen. Einmalig mit dem Vereinskonto einrichten, am besten am Computer.</p></div>
     <button type="button" class="btn" data-ogdrive="1">${SVI('upload')} Jetzt verbinden</button></div>`; }
-async function ogOeffnen(id,filter){ if(filter)OG.filter=filter; if(svCurTab()!=='orga'){ ogPanel(); goTab('orga'); }
+async function ogOeffnen(id,filter){ if(!ogUebersichtAnfrage('openTicket'))return; if(filter)OG.filter=filter; if(svCurTab()!=='orga'){ ogPanel(); goTab('orga'); }
   const P=ogPanel(); OG.L={id,laedt:true}; P.innerHTML='<div class="card"><div class="empty">Lade Checkliste …</div></div>';
   await ogLaden(id); window.scrollTo(0,0); }
 async function ogLaden(id,still){
-  try{ const L=await ogRpc('orga_liste',{p_id:id}); const alt=OG.L&&OG.L.id===id?OG.L:null; OG.L=L;
+  const aktuell=ogUebersichtAnfrage('detailTicket');
+  const passt=()=>aktuell&&aktuell()&&OG.L?.id===id&&svCurTab()==='orga';
+  if(!passt())return;
+  try{ const L=await ogRpc('orga_liste',{p_id:id});
+    if(!passt())return;
+    if(!L||L.id!==id)throw Error('Checkliste nicht verfügbar.');
+    const alt=OG.L&&OG.L.id===id?OG.L:null; OG.L=L;
     if(still&&alt&&JSON.stringify(alt.punkte)===JSON.stringify(L.punkte)&&(alt.chat||[]).length===(L.chat||[]).length&&(alt.dateien||[]).length===(L.dateien||[]).length)return;
     ogListeZeigen(); if(!OG.t)ogStart(); }
-  catch(e){ if(!still){ OG.L=null; kToast('⚠️ '+e.message); ogRender(); } } }
+  catch(e){ if(passt()&&!still){ OG.L=null; kToast('⚠️ '+e.message); ogRender(); } } }
 
 /* ---------- Eine Checkliste ---------- */
 function ogPunktHtml(p,L){ const done=!!p.e, ich=(OG.ue&&OG.ue.ich)||'', meins=p.wu&&p.wu===ich, jetzt=Date.now(), ueber=!done&&p.f&&new Date(p.f).getTime()<jetzt;
@@ -469,8 +498,11 @@ async function ogRollen(){ let R; try{ R=await ogRpc('orga_rollen'); }catch(e){ 
 
 /* ---------- Start: Übersicht-Karte, Termine, Meldungen ---------- */
 async function ogHome(){
-  const home=document.getElementById('panel-home'); if(!home||!svTabAllowed('orga'))return;
-  let U; try{ U=await ogRpc('orga_uebersicht',{p_tage:10}); }catch(e){ return; } OG.ue=OG.ue||U;
+  const home=document.getElementById('panel-home');if(!home)return;
+  const aktuell=ogUebersichtAnfrage('homeTicket');if(!aktuell)return;
+  let U; try{ U=await ogRpc('orga_uebersicht',{p_tage:10}); }catch(e){ return; }
+  if(!aktuell()||!Array.isArray(U?.listen))return;
+  OG.ue=OG.ue||U;
   const h=ogHeute(), L=(U.listen||[]).filter(l=>l.datum>=h).slice(0,3), meine=(U.listen||[]).reduce((a,l)=>a+(l.meine||0),0);
   let box=document.getElementById('ogHome');
   if(!L.length){ if(box)box.remove(); return; }

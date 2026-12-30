@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1013', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1014', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19788,11 +19788,34 @@ function ogFeier(el){ try{ if(typeof sv43Reduced==='function'&&sv43Reduced())ret
   document.body.appendChild(box); setTimeout(()=>box.remove(),1400); }catch(e){} }
 
 /* ---------- Übersicht ---------- */
+function ogUebersichtKonto(){
+  const id=typeof SVU==='undefined'?null:SVU?.id;
+  if(!id||window.__svbcOut||!svTabAllowed('orga')||
+    (window.__SVBC_USER?.id&&window.__SVBC_USER.id!==id)||
+    (window.SVBC?.profile?.id&&window.SVBC.profile.id!==id))return null;
+  return id;
+}
+function ogUebersichtAnfrage(typ){
+  const id=ogUebersichtKonto();
+  if(!id||OG.ueKonto!==id){
+    OG.ue=null;OG.L=null;ogStop();OG.ueKonto=id;
+    document.getElementById('ogHome')?.remove();
+    document.getElementById('panel-orga')?.replaceChildren();
+  }
+  const ticket=OG[typ]=Symbol();
+  return id?()=>OG[typ]===ticket&&OG.ueKonto===id&&ogUebersichtKonto()===id:null;
+}
 async function ogRender(){
+  const aktuell=ogUebersichtAnfrage('ueTicket');if(!aktuell)return;
   const P=ogPanel(); if(!P)return;
   if(OG.L){ ogListeZeigen(); return; }
   if(!OG.ue){ P.innerHTML='<div class="card"><div class="empty">Lade Checklisten …</div></div>'; }
-  try{ OG.ue=await ogRpc('orga_uebersicht',{p_tage:120}); }catch(e){ if(!OG.ue){ P.innerHTML=`<div class="card"><div class="empty">Checklisten konnten nicht geladen werden. ${ogE(e.message)}</div></div>`; return; } }
+  try{
+    const data=await ogRpc('orga_uebersicht',{p_tage:120});
+    if(!aktuell())return;
+    if(!Array.isArray(data?.listen))throw Error('Bitte erneut versuchen.');
+    OG.ue=data;
+  }catch(e){ if(!aktuell())return; if(!OG.ue){ P.innerHTML=`<div class="card"><div class="empty">Checklisten konnten nicht geladen werden. ${ogE(e.message)}</div></div>`; return; } }
   if(OG.L||svCurTab()!=='orga')return;
   const U=OG.ue, h=ogHeute(), L=U.listen||[], kommend=L.filter(l=>l.datum>=h), vorbei=L.filter(l=>l.datum<h).reverse(), meine=L.reduce((a,l)=>a+(l.meine||0),0);
   const karte=l=>{ const a=OG_ART[l.art]||OG_ART.sonstiges;
@@ -19818,14 +19841,20 @@ async function ogRender(){
 function ogDriveBanner(){ return `<div class="og-dban"><div><b>Noch ein Schritt: Vereins-Drive verbinden</b>
     <p>Fotos und Belege automatisch im Vereinsordner ablegen. Einmalig mit dem Vereinskonto einrichten, am besten am Computer.</p></div>
     <button type="button" class="btn" data-ogdrive="1">${SVI('upload')} Jetzt verbinden</button></div>`; }
-async function ogOeffnen(id,filter){ if(filter)OG.filter=filter; if(svCurTab()!=='orga'){ ogPanel(); goTab('orga'); }
+async function ogOeffnen(id,filter){ if(!ogUebersichtAnfrage('openTicket'))return; if(filter)OG.filter=filter; if(svCurTab()!=='orga'){ ogPanel(); goTab('orga'); }
   const P=ogPanel(); OG.L={id,laedt:true}; P.innerHTML='<div class="card"><div class="empty">Lade Checkliste …</div></div>';
   await ogLaden(id); window.scrollTo(0,0); }
 async function ogLaden(id,still){
-  try{ const L=await ogRpc('orga_liste',{p_id:id}); const alt=OG.L&&OG.L.id===id?OG.L:null; OG.L=L;
+  const aktuell=ogUebersichtAnfrage('detailTicket');
+  const passt=()=>aktuell&&aktuell()&&OG.L?.id===id&&svCurTab()==='orga';
+  if(!passt())return;
+  try{ const L=await ogRpc('orga_liste',{p_id:id});
+    if(!passt())return;
+    if(!L||L.id!==id)throw Error('Checkliste nicht verfügbar.');
+    const alt=OG.L&&OG.L.id===id?OG.L:null; OG.L=L;
     if(still&&alt&&JSON.stringify(alt.punkte)===JSON.stringify(L.punkte)&&(alt.chat||[]).length===(L.chat||[]).length&&(alt.dateien||[]).length===(L.dateien||[]).length)return;
     ogListeZeigen(); if(!OG.t)ogStart(); }
-  catch(e){ if(!still){ OG.L=null; kToast('⚠️ '+e.message); ogRender(); } } }
+  catch(e){ if(passt()&&!still){ OG.L=null; kToast('⚠️ '+e.message); ogRender(); } } }
 
 /* ---------- Eine Checkliste ---------- */
 function ogPunktHtml(p,L){ const done=!!p.e, ich=(OG.ue&&OG.ue.ich)||'', meins=p.wu&&p.wu===ich, jetzt=Date.now(), ueber=!done&&p.f&&new Date(p.f).getTime()<jetzt;
@@ -20190,8 +20219,11 @@ async function ogRollen(){ let R; try{ R=await ogRpc('orga_rollen'); }catch(e){ 
 
 /* ---------- Start: Übersicht-Karte, Termine, Meldungen ---------- */
 async function ogHome(){
-  const home=document.getElementById('panel-home'); if(!home||!svTabAllowed('orga'))return;
-  let U; try{ U=await ogRpc('orga_uebersicht',{p_tage:10}); }catch(e){ return; } OG.ue=OG.ue||U;
+  const home=document.getElementById('panel-home');if(!home)return;
+  const aktuell=ogUebersichtAnfrage('homeTicket');if(!aktuell)return;
+  let U; try{ U=await ogRpc('orga_uebersicht',{p_tage:10}); }catch(e){ return; }
+  if(!aktuell()||!Array.isArray(U?.listen))return;
+  OG.ue=OG.ue||U;
   const h=ogHeute(), L=(U.listen||[]).filter(l=>l.datum>=h).slice(0,3), meine=(U.listen||[]).reduce((a,l)=>a+(l.meine||0),0);
   let box=document.getElementById('ogHome');
   if(!L.length){ if(box)box.remove(); return; }
@@ -20818,6 +20850,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1014',v:'0.99.1014',datum:'2026-12-30',titel:'Aufgaben',kurz:'Checklisten',punkte:[{t:'Die Aufgabenübersicht fängt fehlende Antworten ab. Späte Antworten öffnen keine verlassene Checkliste.'}]},
   {id:'0.99.1013',v:'0.99.1013',datum:'2026-12-30',titel:'Galaxy Watch',kurz:'Aktueller Puls',punkte:[{t:'Beim Laufen und im Fit-Inn bleibt die jüngere Pulsmessung sichtbar, wenn die Uhr ältere Werte nachliefert.'}]},
   {id:'0.99.1012',v:'0.99.1012',datum:'2026-12-30',titel:'Fit-Inn',kurz:'Puls im Blick',punkte:[{t:'Dein Puls steht über der Trenntaste. Bei großer Schrift bekommen die Verbindungstasten mehr Platz.'}]},
   {id:'0.99.1011',v:'0.99.1011',datum:'2026-12-30',titel:'Laufabschluss',kurz:'Exakter Stopp',punkte:[{t:'Die Zeit endet beim Tippen. Alte Kilometerhinweise bleiben beim Nachladen stumm.'}]},
