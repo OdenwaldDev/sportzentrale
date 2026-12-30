@@ -316,8 +316,8 @@ function hzOrgaBanner(kinder,folge,A,B,D,fremd,orga){
 function hzKontoGesperrt(){
   const uid=typeof SVU!=='undefined'&&SVU?.id;
   return !!(window.__svbcOut||(window.__SVBC_USER?.id&&window.__SVBC_USER.id!==uid)||
-    (typeof SVR!=='undefined'&&SVR.konto&&
-      (SVR.konto!=='svbc-rechte-'+uid||SVR.inaktiv)));
+    (typeof SVR!=='undefined'&&(SVR.inaktiv||
+      (SVR.konto&&SVR.konto!=='svbc-rechte-'+uid))));
 }
 function hzNeuigkeiten(home,hello){
  const uid=typeof SVU!=='undefined'&&SVU?.id;

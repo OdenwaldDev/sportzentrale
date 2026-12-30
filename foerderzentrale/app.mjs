@@ -1,8 +1,8 @@
 import { blankCase, caseDecisionText, categories, euro, evaluate, instruments, isOriginal, makeLetter, offerRequestStatuses, requiredChecks,
-  results, routeStatuses, sourceRegister, sourceUrl, states } from "./domain.mjs?v=beta-0.99.1017";
-import { embeddedApi, outlookOutcome } from "./sportzentrale.mjs?v=beta-0.99.1017";
-import { loadMeeting, mountMeeting } from "./meeting.mjs?v=beta-0.99.1017";
-import { mountOpportunities, departments, departmentOf } from "./opportunities.mjs?v=beta-0.99.1017";
+  results, routeStatuses, sourceRegister, sourceUrl, states } from "./domain.mjs?v=beta-0.99.1018";
+import { embeddedApi, outlookOutcome } from "./sportzentrale.mjs?v=beta-0.99.1018";
+import { loadMeeting, mountMeeting } from "./meeting.mjs?v=beta-0.99.1018";
+import { mountOpportunities, departments, departmentOf } from "./opportunities.mjs?v=beta-0.99.1018";
 
 const root = document.querySelector("#app"), notice = document.querySelector("#notice");
 const steps = ["Projekt", "Angebot und Quellen", "Förderprüfung", "Entscheidung", "Anschreiben"];

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1017', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1018', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20850,6 +20850,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1018',v:'0.99.1018',datum:'2026-12-30',titel:'Kontowechsel',kurz:'Hinweise auf der Startseite abgesichert.',punkte:[{t:'Bei deaktiviertem Konto verschwinden alte Hinweise auch ohne gespeicherte Rechte.'}]},
   {id:'0.99.1017',v:'0.99.1017',datum:'2026-12-30',titel:'Training speichern',kurz:'Doppelte Einträge vermeiden',punkte:[{t:'Wenn die Apple Watch mitgemessen hat, erinnert dich die App vor dem Speichern an den Abgleich. Ein laufender Export ist auch in anderen Ansichten gesperrt.'}]},
   {id:'0.99.1016',v:'0.99.1016',datum:'2026-12-30',titel:'Live-Puls',kurz:'Apple Watch im Training',punkte:[{t:'Mit der passenden iPhone-Version kannst du im Training die Apple Watch als Pulsquelle wählen. Starte 696 auf der Uhr und tippe dort auf „Teilen“.'}]},
   {id:'0.99.1015',v:'0.99.1015',datum:'2026-12-30',titel:'Textwart',kurz:'Zurück in die App',punkte:[{t:'Zurück führt zum vorherigen App-Bereich oder bei direktem Einstieg zu Heute.'}]},
@@ -48385,8 +48386,8 @@ function hzOrgaBanner(kinder,folge,A,B,D,fremd,orga){
 function hzKontoGesperrt(){
   const uid=typeof SVU!=='undefined'&&SVU?.id;
   return !!(window.__svbcOut||(window.__SVBC_USER?.id&&window.__SVBC_USER.id!==uid)||
-    (typeof SVR!=='undefined'&&SVR.konto&&
-      (SVR.konto!=='svbc-rechte-'+uid||SVR.inaktiv)));
+    (typeof SVR!=='undefined'&&(SVR.inaktiv||
+      (SVR.konto&&SVR.konto!=='svbc-rechte-'+uid))));
 }
 function hzNeuigkeiten(home,hello){
  const uid=typeof SVU!=='undefined'&&SVU?.id;
