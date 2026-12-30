@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1046', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1047', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20864,6 +20864,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1047',v:'0.99.1047',datum:'2026-12-30',titel:'Health',kurz:'Hintergrundabgleich einrichten.',punkte:[{t:'Kommt die Freigabe erst nach dem Schließen des Verlaufs an, nimmt die App sie wieder zurück. Eine neuere Freigabe bleibt erhalten.'}]},
   {id:'0.99.1046',v:'0.99.1046',datum:'2026-12-30',titel:'SVBSC für Android',kurz:'Vom Browser zur App.',punkte:[{t:'Unter Mehr findest du „App installieren“. Die Anleitung merkt sich deinen Schritt.'}]},
   {id:'0.99.1045',v:'0.99.1045',datum:'2026-12-30',titel:'Run Club',kurz:'Live-Strecke nach dem Neustart.',punkte:[{t:'Mit dem neuen Android-Build knüpft die Anzeige beim Fortsetzen an den letzten genauen GPS-Punkt an.'}]},
   {id:'0.99.1044',v:'0.99.1044',datum:'2026-12-30',titel:'Live-Puls',kurz:'Einheitliche Anzeige beim Training.',punkte:[{t:'Fit-Inn und Run Club prüfen den Uhrenpuls jetzt mit denselben Grenzwerten.'}]},
@@ -47644,11 +47645,23 @@ function hzVerlauf(uid,active,canStart=true){
     })]);
    }finally{clearTimeout(timeout)}
   }
+  const rollback=async result=>{
+   if(!result?.vorgang)return;
+   // Only the originating session and this exact setup may be revoked.
+   await bounded(()=>fwSb().rpc('health_hintergrund_freigabe',{p_aktion:'abbrechen',p_konto:uid,p_token:result.vorgang}));
+  };
   const rpc=async action=>{
    if(!current())throw Error();
-   const r=await bounded(()=>fwSb().rpc('health_hintergrund_freigabe',{p_aktion:action,p_konto:uid,p_token:token}));
-   if(!current()||r.error||!r.data)throw Error();
-   return r.data;
+   const request=Promise.resolve(fwSb().rpc('health_hintergrund_freigabe',{p_aktion:action,p_konto:uid,p_token:token}));
+   try{
+    const r=await bounded(()=>request);
+    if(!current()||r.error||!r.data)throw Error();
+    return r.data;
+   }catch(error){
+    // A timeout ends the wait, but the server may still commit the grant.
+    if(action==='einwilligen-B1')void request.then(r=>rollback(r?.data)).catch(()=>{});
+    throw error;
+   }
   };
   let busy=false;
   async function check(){
@@ -47705,12 +47718,12 @@ function hzVerlauf(uid,active,canStart=true){
      if(!current())return;
      if(!allowed.permission){msg.textContent='Hintergrundzugriff nicht freigegeben.';return}
      const result=await rpc('einwilligen-B1');
-     if(!current()||!result.schluessel)throw Error();
      try{
+      if(!current()||!result.schluessel)throw Error();
       const started=await api.daySync({account:uid,action:'enable',grant:result.schluessel,api:window.SVBC_CFG.anon});
       if(!started.active)throw Error();
      }catch(e){
-      if(result.vorgang)await fwSb().rpc('health_hintergrund_freigabe',{p_aktion:'abbrechen',p_konto:uid,p_token:result.vorgang});
+      await rollback(result);
       throw e
      }
     }

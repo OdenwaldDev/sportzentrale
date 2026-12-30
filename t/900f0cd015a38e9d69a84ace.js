@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1047',v:'0.99.1047',datum:'2026-12-30',titel:'Health',kurz:'Hintergrundabgleich einrichten.',punkte:[{t:'Kommt die Freigabe erst nach dem Schließen des Verlaufs an, nimmt die App sie wieder zurück. Eine neuere Freigabe bleibt erhalten.'}]},
   {id:'0.99.1046',v:'0.99.1046',datum:'2026-12-30',titel:'SVBSC für Android',kurz:'Vom Browser zur App.',punkte:[{t:'Unter Mehr findest du „App installieren“. Die Anleitung merkt sich deinen Schritt.'}]},
   {id:'0.99.1045',v:'0.99.1045',datum:'2026-12-30',titel:'Run Club',kurz:'Live-Strecke nach dem Neustart.',punkte:[{t:'Mit dem neuen Android-Build knüpft die Anzeige beim Fortsetzen an den letzten genauen GPS-Punkt an.'}]},
   {id:'0.99.1044',v:'0.99.1044',datum:'2026-12-30',titel:'Live-Puls',kurz:'Einheitliche Anzeige beim Training.',punkte:[{t:'Fit-Inn und Run Club prüfen den Uhrenpuls jetzt mit denselben Grenzwerten.'}]},

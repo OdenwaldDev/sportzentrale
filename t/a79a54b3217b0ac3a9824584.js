@@ -632,11 +632,23 @@ function hzVerlauf(uid,active,canStart=true){
     })]);
    }finally{clearTimeout(timeout)}
   }
+  const rollback=async result=>{
+   if(!result?.vorgang)return;
+   // Only the originating session and this exact setup may be revoked.
+   await bounded(()=>fwSb().rpc('health_hintergrund_freigabe',{p_aktion:'abbrechen',p_konto:uid,p_token:result.vorgang}));
+  };
   const rpc=async action=>{
    if(!current())throw Error();
-   const r=await bounded(()=>fwSb().rpc('health_hintergrund_freigabe',{p_aktion:action,p_konto:uid,p_token:token}));
-   if(!current()||r.error||!r.data)throw Error();
-   return r.data;
+   const request=Promise.resolve(fwSb().rpc('health_hintergrund_freigabe',{p_aktion:action,p_konto:uid,p_token:token}));
+   try{
+    const r=await bounded(()=>request);
+    if(!current()||r.error||!r.data)throw Error();
+    return r.data;
+   }catch(error){
+    // A timeout ends the wait, but the server may still commit the grant.
+    if(action==='einwilligen-B1')void request.then(r=>rollback(r?.data)).catch(()=>{});
+    throw error;
+   }
   };
   let busy=false;
   async function check(){
@@ -693,12 +705,12 @@ function hzVerlauf(uid,active,canStart=true){
      if(!current())return;
      if(!allowed.permission){msg.textContent='Hintergrundzugriff nicht freigegeben.';return}
      const result=await rpc('einwilligen-B1');
-     if(!current()||!result.schluessel)throw Error();
      try{
+      if(!current()||!result.schluessel)throw Error();
       const started=await api.daySync({account:uid,action:'enable',grant:result.schluessel,api:window.SVBC_CFG.anon});
       if(!started.active)throw Error();
      }catch(e){
-      if(result.vorgang)await fwSb().rpc('health_hintergrund_freigabe',{p_aktion:'abbrechen',p_konto:uid,p_token:result.vorgang});
+      await rollback(result);
       throw e
      }
     }
