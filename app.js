@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1003', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1004', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20785,6 +20785,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1004',v:'0.99.1004',datum:'2026-12-30',titel:'Run Club',kurz:'Läufe auf dem iPhone abschließen',punkte:[{t:'Die letzten GPS-Punkte und das Laufende werden gemeinsam gesichert, bevor das iPhone den Puffer freigibt.'}]},
   {id:'0.99.1003',v:'0.99.1003',datum:'2026-12-30',titel:'Live-Puls',kurz:'Frische Messwerte nach der Rückkehr',punkte:[{t:'Nach dem Ausblenden der Seite wartet die Anzeige auf einen neuen Puls. Ein laufendes Training hat beim Sensor Vorrang.'}]},
   {id:'0.99.1002',v:'0.99.1002',datum:'2026-12-30',titel:'Kabine',kurz:'Aktuelle Freigaben',punkte:[{t:'Bei einer Änderung deiner Rechte aktualisiert sich auch die geöffnete Kabine.'}]},
   {id:'0.99.1001',v:'0.99.1001',datum:'2026-12-30',titel:'App-Start',kurz:'Updates in der richtigen Reihenfolge',punkte:[{t:'Auch nach vielen kleinen Updates erkennt die App die neuere Version zuverlässig.'}]},
@@ -79990,7 +79991,7 @@ const P696Tracker = (() => {
     }
     return [...byTime.values()].sort((a,b)=>a[0]-b[0]);
   }
-  async function cleanup(){
+  async function cleanup(deferCommit=false){
     // Messzeit entscheidet. Die native Stoppbestätigung kann deutlich später eintreffen.
     const stoppedAt=Date.now()/1000;
     generation++;iosResume=null;active=false;wakeOff();clearTimeout(fixTimeout);clearTimeout(limitTimer);clearInterval(stillTimer);rewatch=null;hiddenAt=0;const stop=stopWatch,ending=run;stopWatch=null;
@@ -80002,8 +80003,12 @@ const P696Tracker = (() => {
           record(point,true);
         }
         if(rest?.commitBuffer){
+          // Der Recorder prüft Konto, Lauf und Aufnahmetoken. Eine ausbleibende
+          // Bridge-Antwort darf den bereits gespeicherten Lauf nicht blockieren.
+          const release=()=>{void Promise.resolve().then(rest.commitBuffer).catch(()=>{});};
+          if(deferCommit)return release;
           await save();
-          await rest.commitBuffer().catch(()=>{});
+          release();
         }
       }
     }finally{notify();}
@@ -80014,13 +80019,13 @@ const P696Tracker = (() => {
     if(!paused)return;
     if(pausing)return pausing;
     pausing=(async()=>{
-      await cleanup();if(run!==paused)return;
+      const release=await cleanup(true);if(run!==paused)return;
       paused.phase=spielt(paused)&&!fertig&&paused.phase==='recording'?'recording':'paused';paused.part++;signal=reason;
       if(spielt(paused)&&fertig&&!paused.data.ende&&paused.data.punkte.length){
         paused.data.ende=new Date(Math.round(paused.data.punkte.at(-1)[0]*1000)).toISOString();
         const b=bilanz(paused);paused.preview=b.m;paused.moving=b.sec;
       }
-      await save();notify();
+      await save();release?.();notify();
     })().finally(()=>{pausing=null;});
     return pausing;
   }

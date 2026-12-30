@@ -422,7 +422,7 @@ const P696Tracker = (() => {
     }
     return [...byTime.values()].sort((a,b)=>a[0]-b[0]);
   }
-  async function cleanup(){
+  async function cleanup(deferCommit=false){
     // Messzeit entscheidet. Die native Stoppbestätigung kann deutlich später eintreffen.
     const stoppedAt=Date.now()/1000;
     generation++;iosResume=null;active=false;wakeOff();clearTimeout(fixTimeout);clearTimeout(limitTimer);clearInterval(stillTimer);rewatch=null;hiddenAt=0;const stop=stopWatch,ending=run;stopWatch=null;
@@ -434,8 +434,12 @@ const P696Tracker = (() => {
           record(point,true);
         }
         if(rest?.commitBuffer){
+          // Der Recorder prüft Konto, Lauf und Aufnahmetoken. Eine ausbleibende
+          // Bridge-Antwort darf den bereits gespeicherten Lauf nicht blockieren.
+          const release=()=>{void Promise.resolve().then(rest.commitBuffer).catch(()=>{});};
+          if(deferCommit)return release;
           await save();
-          await rest.commitBuffer().catch(()=>{});
+          release();
         }
       }
     }finally{notify();}
@@ -446,13 +450,13 @@ const P696Tracker = (() => {
     if(!paused)return;
     if(pausing)return pausing;
     pausing=(async()=>{
-      await cleanup();if(run!==paused)return;
+      const release=await cleanup(true);if(run!==paused)return;
       paused.phase=spielt(paused)&&!fertig&&paused.phase==='recording'?'recording':'paused';paused.part++;signal=reason;
       if(spielt(paused)&&fertig&&!paused.data.ende&&paused.data.punkte.length){
         paused.data.ende=new Date(Math.round(paused.data.punkte.at(-1)[0]*1000)).toISOString();
         const b=bilanz(paused);paused.preview=b.m;paused.moving=b.sec;
       }
-      await save();notify();
+      await save();release?.();notify();
     })().finally(()=>{pausing=null;});
     return pausing;
   }
