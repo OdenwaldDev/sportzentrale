@@ -353,6 +353,10 @@ const DB_COLS=[
 function renderDB(){
   const head=document.getElementById('dbhead');
   if(!head)return;
+  const empty=players.length===0;
+  document.getElementById('dbSummary').parentElement.hidden=empty;
+  document.getElementById('dbEmpty').hidden=!empty;
+  head.closest('.dbwrap').hidden=empty;
   {const dc=document.getElementById('dbCount'); if(dc)dc.textContent=players.length.toLocaleString('de-DE');}
   head.innerHTML='<tr>'+DB_COLS.map(c=>`<th class="${c.num?'num':''} ${dbSort.k===c.k?'on':''}" data-k="${c.k}">${c.l}${dbSort.k===c.k?(dbSort.dir<0?' ↓':' ↑'):''}</th>`).join('')+'</tr>';
   head.querySelectorAll('th').forEach(th=>{th.onclick=()=>{

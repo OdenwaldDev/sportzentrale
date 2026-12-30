@@ -353,6 +353,10 @@ const DB_COLS=[
 function renderDB(){
   const head=document.getElementById('dbhead');
   if(!head)return;
+  const empty=players.length===0;
+  document.getElementById('dbSummary').parentElement.hidden=empty;
+  document.getElementById('dbEmpty').hidden=!empty;
+  head.closest('.dbwrap').hidden=empty;
   {const dc=document.getElementById('dbCount'); if(dc)dc.textContent=players.length.toLocaleString('de-DE');}
   head.innerHTML='<tr>'+DB_COLS.map(c=>`<th class="${c.num?'num':''} ${dbSort.k===c.k?'on':''}" data-k="${c.k}">${c.l}${dbSort.k===c.k?(dbSort.dir<0?' ↓':' ↑'):''}</th>`).join('')+'</tr>';
   head.querySelectorAll('th').forEach(th=>{th.onclick=()=>{
@@ -2099,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1042', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1043', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20860,6 +20864,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1043',v:'0.99.1043',datum:'2026-12-30',titel:'Spielermarkt',kurz:'Klarere Tabellenansicht.',punkte:[{t:'Die Tabelle erscheint, sobald Spieler in deiner Auswahl sind.'}]},
   {id:'0.99.1042',v:'0.99.1042',datum:'2026-12-30',titel:'Fehlerberichte',kurz:'Aktuelle Vorschau beim Senden.',punkte:[{t:'Ist der Verlauf abgelaufen, bleibt dein Text zum Prüfen erhalten.'}]},
   {id:'0.99.1041',v:'0.99.1041',datum:'2026-12-30',titel:'Fehler melden',kurz:'Technischen Verlauf freiwillig mitschicken.',punkte:[{t:'Unter Mehr kannst du vor dem Senden die letzten technischen Schritte prüfen. Eingaben, Standorte und Messwerte bleiben aus dem Verlauf heraus.'}]},
   {id:'0.99.1040',v:'0.99.1040',datum:'2026-12-30',titel:'Training von der Uhr',kurz:'Private Vorschau für Wear OS.',punkte:[{t:'Mit den passenden Android- und Uhrversionen können Erwachsene einzelne Einheiten in Health übernehmen. Vor dem Speichern siehst du die Werte und dein Konto.'}]},
