@@ -136,11 +136,11 @@ function fwTrennen(info=''){
 }
 async function fwPulsVerbinden(){
  const owner=document.getElementById('fwHub'),uid=FW.owner;
- if(window.__svbcOut||!owner||FW.wahl?.art!=='coach'||!uid||uid!==SVU?.id||FW.koppelt||
+ if(!fwPulsKonto()||!owner||FW.wahl?.art!=='coach'||FW.koppelt||
     ['rest','stop'].includes(FW.modus)||owner.querySelector('#fwFertig')?.disabled)return;
  if(FW.gurt){fwTrennen();return}
  fwTrennen();const token=FW.kopplung;
- const valid=()=>!window.__svbcOut&&token===FW.kopplung&&owner.isConnected&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach';
+ const valid=()=>fwPulsKonto()&&token===FW.kopplung&&owner.isConnected&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach';
  FW.koppelt=true;FW.gurtInfo='Gurt auswählen';fwGurtZeigen();
  try{
   const plugin=fwGurtPlugin();
@@ -193,13 +193,18 @@ async function fwPulsVerbinden(){
 // Die Live-Anzeige endet an derselben Messlücke wie die Satzkurve.
 // Beim Ansichtswechsel kann der WebView-Timer noch pausiert sein.
 function fwPulsAktuell(){
- if(!FW.owner||FW.owner!==SVU?.id||globalThis.window?.__svbcOut)return false;
+ if(!fwPulsKonto())return false;
  const age=fwSignalAlter();
  return age>=0&&age<=3000;
 }
+function fwPulsKonto(){
+ const app=globalThis.window;
+ return !!FW.owner&&FW.owner===SVU?.id&&!app?.__svbcOut&&
+  (!app?.__SVBC_USER?.id||app.__SVBC_USER.id===FW.owner);
+}
 function fwPulsVeraltet(){
  if(!FW.puls)return;
- if(!FW.owner||FW.owner!==SVU?.id||globalThis.window?.__svbcOut)return fwTrennen();
+ if(!fwPulsKonto())return fwTrennen();
  const age=fwSignalAlter();
  if(!Number.isFinite(age)||age<0||age>=10000)return fwPulsSetzen(null);
  if(age<=3000){
@@ -218,7 +223,7 @@ function fwSignalAlter(time=Date.now(),tick=globalThis.performance?.now?.()){
  return tick<last.tick?-1:Math.max(wall,tick-last.tick);
 }
 function fwPulsSetzen(w,info='Kein Signal · Sitz prüfen'){
- if(w!=null&&(!FW.owner||FW.owner!==SVU?.id||globalThis.window?.__svbcOut))return fwTrennen();
+ if(w!=null&&!fwPulsKonto())return fwTrennen();
  clearTimeout(FW.signal);FW.signal=null;
  FW.puls=Number.isInteger(w)&&w>30&&w<240?w:null;
  FW.gurtInfo=FW.puls?'Puls live':info;

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.995', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.996', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20720,6 +20720,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.996',v:'0.99.996',datum:'2026-12-30',titel:'Fit-Inn',kurz:'Live-Puls beim Kontowechsel',punkte:[{t:'Beim Wechsel des Kontos werden verspätete Pulswerte vom Bluetooth-Gurt verworfen. Erst wenn das neue Konto geladen ist, kannst du den Gurt erneut verbinden.'}]},
   {id:'0.99.995',v:'0.99.995',datum:'2026-12-30',titel:'Run Club',kurz:'Laufdaten beim Kontowechsel schützen',punkte:[{t:'Laufzeit und Auswertung gehören zum angemeldeten Konto. Beim Wechsel werden sie sofort ausgeblendet.'}]},
   {id:'0.99.993',v:'0.99.993',datum:'2026-12-30',titel:'Vereinsverwaltung',kurz:'Verträge und Finanzen im Blick',punkte:[{t:'Die Vertragsliste zeigt offene Schritte passend zu deinen Rechten. Im Finanzplan siehst du den Abstand zum Puffer direkt.'},{t:'Beim Export siehst du vor dem Download, welche Daten die Datei enthält.'}]},
   {id:'0.99.992',v:'0.99.992',datum:'2026-12-30',titel:'Run Club & Fit-Inn',kurz:'Verlässlicher stoppen und koppeln',punkte:[{t:'Wenn du während des Speicherns stoppst, bleibt die Ortung aus. Nach einer Sperre beim Koppeln zählt erst wieder ein frischer Puls.'},{t:'Beim Kontowechsel werden ausstehende Exportdateien zurückgehalten.'}]},
@@ -73157,11 +73158,11 @@ function fwTrennen(info=''){
 }
 async function fwPulsVerbinden(){
  const owner=document.getElementById('fwHub'),uid=FW.owner;
- if(window.__svbcOut||!owner||FW.wahl?.art!=='coach'||!uid||uid!==SVU?.id||FW.koppelt||
+ if(!fwPulsKonto()||!owner||FW.wahl?.art!=='coach'||FW.koppelt||
     ['rest','stop'].includes(FW.modus)||owner.querySelector('#fwFertig')?.disabled)return;
  if(FW.gurt){fwTrennen();return}
  fwTrennen();const token=FW.kopplung;
- const valid=()=>!window.__svbcOut&&token===FW.kopplung&&owner.isConnected&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach';
+ const valid=()=>fwPulsKonto()&&token===FW.kopplung&&owner.isConnected&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach';
  FW.koppelt=true;FW.gurtInfo='Gurt auswählen';fwGurtZeigen();
  try{
   const plugin=fwGurtPlugin();
@@ -73214,13 +73215,18 @@ async function fwPulsVerbinden(){
 // Die Live-Anzeige endet an derselben Messlücke wie die Satzkurve.
 // Beim Ansichtswechsel kann der WebView-Timer noch pausiert sein.
 function fwPulsAktuell(){
- if(!FW.owner||FW.owner!==SVU?.id||globalThis.window?.__svbcOut)return false;
+ if(!fwPulsKonto())return false;
  const age=fwSignalAlter();
  return age>=0&&age<=3000;
 }
+function fwPulsKonto(){
+ const app=globalThis.window;
+ return !!FW.owner&&FW.owner===SVU?.id&&!app?.__svbcOut&&
+  (!app?.__SVBC_USER?.id||app.__SVBC_USER.id===FW.owner);
+}
 function fwPulsVeraltet(){
  if(!FW.puls)return;
- if(!FW.owner||FW.owner!==SVU?.id||globalThis.window?.__svbcOut)return fwTrennen();
+ if(!fwPulsKonto())return fwTrennen();
  const age=fwSignalAlter();
  if(!Number.isFinite(age)||age<0||age>=10000)return fwPulsSetzen(null);
  if(age<=3000){
@@ -73239,7 +73245,7 @@ function fwSignalAlter(time=Date.now(),tick=globalThis.performance?.now?.()){
  return tick<last.tick?-1:Math.max(wall,tick-last.tick);
 }
 function fwPulsSetzen(w,info='Kein Signal · Sitz prüfen'){
- if(w!=null&&(!FW.owner||FW.owner!==SVU?.id||globalThis.window?.__svbcOut))return fwTrennen();
+ if(w!=null&&!fwPulsKonto())return fwTrennen();
  clearTimeout(FW.signal);FW.signal=null;
  FW.puls=Number.isInteger(w)&&w>30&&w<240?w:null;
  FW.gurtInfo=FW.puls?'Puls live':info;
