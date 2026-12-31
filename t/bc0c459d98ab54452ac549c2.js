@@ -607,6 +607,7 @@ function jkBewegung(k,d){
   badge.innerHTML='<strong>Dein Lauf · Drangeblieben</strong>';
   run.append(badge);
   const [start,end]=run.querySelectorAll('button'),km=run.querySelector('input'),resultText=run.querySelector('[aria-live]');
+  const focusRun=document.createElement('button');
   const phase=run.querySelector('.jk-phase');
   const breaks=run.querySelector('.jk-pausenzeit');
   let since=null,total=0,timer,done=false,away=null,restMs=0,pausedAt=null;
@@ -867,7 +868,7 @@ function jkBewegung(k,d){
     breaks.textContent=breaks.hidden?'':clock(Math.floor(restMs/1000))+' Pause zwischen den Laufabschnitten';
     if(done||recent.length&&compare.hidden)comparison(seconds);
     undoLap.hidden=done||since!==null||!marks.length;
-    backup.hidden=hint.hidden=done;end.hidden=done;lap.hidden=since===null||done||marks.length>=99;
+    focusRun.hidden=done;backup.hidden=hint.hidden=done;end.hidden=done;lap.hidden=since===null||done||marks.length>=99;
     lap.disabled=seconds<=(marks.at(-1)||0);
     if(done){
       const value=km.value.trim().replace(',','.'),dist=Number(value);
@@ -880,7 +881,7 @@ function jkBewegung(k,d){
     backup.hidden=hint.hidden=false;showBackup(false);
     restMs=0;pausedAt=null;breaks.hidden=true;breaks.textContent='';
     phase.textContent='Bereit';recent=[];historyRows();compare.hidden=true;compare.replaceChildren();
-    end.hidden=false;marks.length=0;list.replaceChildren();list.hidden=lap.hidden=undoLap.hidden=true;badge.hidden=true;clearInterval(timer);since=null;total=0;done=false;end.disabled=true;km.value='';start.textContent='Start';resultText.textContent='';run.querySelector('strong').textContent='00:00';
+    focusRun.hidden=false;end.hidden=false;marks.length=0;list.replaceChildren();list.hidden=lap.hidden=undoLap.hidden=true;badge.hidden=true;clearInterval(timer);since=null;total=0;done=false;end.disabled=true;km.value='';start.textContent='Start';resultText.textContent='';run.querySelector('strong').textContent='00:00';
   }
   box.jkZettelSchliessen=()=>{
     clearTimeout(reviewTimer);learn.open=false;sheet.replaceChildren();loadId++;rueckweg=null;
@@ -945,6 +946,45 @@ function jkBewegung(k,d){
     if(aktuell&&aktuell.grund!=='fehler'&&(!aktuell.ok||aktuell.mannschaft?.id!==runTeam))return false;
     neuZeichnen=true;return true;
   };
+  // Fokusansicht: dieselbe Uhr und dieselben geschützten Aktionen.
+
+  focusRun.type='button';focusRun.className='jk-focus-open';focusRun.textContent='Vollbild';
+  phase.before(focusRun);
+  const team=d.mannschaft.id;
+  focusRun.onclick=()=>{
+    const valid=()=>box.isConnected&&box.open&&run.open&&!run.hidden&&uid===SVU?.id&&jkIstKind()&&!window.__svbcOut&&JK.d?.ok&&JK.d.mannschaft?.id===team;
+    if(!valid()||done||run.querySelector('.jk-focus'))return;
+    const view=document.createElement('dialog');
+    view.className='jk-focus';view.setAttribute('aria-label','Laufuhr');
+    view.innerHTML=`<header><span>Mein Lauf</span><button type="button" aria-label="Vollbild schließen">×</button></header>
+      <section><span></span><b role="timer"></b><div></div></section>
+      <footer><button type="button"></button><button type="button"></button><button type="button"></button></footer>`;
+    const actions=[start,end,lap],buttons=[...view.querySelectorAll('footer button')];
+    const update=()=>{
+      if(!valid()||done){view.close();return}
+      view.querySelector('section span').textContent=phase.textContent;
+      view.querySelector('b').textContent=run.querySelector('strong').textContent;
+      const note=resultText.textContent==='Lauf pausiert.'?'':resultText.textContent;
+      view.querySelector('div').textContent=note||(marks.length?'Zwischenzeit '+marks.length+' · '+clock(marks.at(-1)):breaks.hidden?'':breaks.textContent);
+      actions.forEach((a,i)=>{
+        buttons[i].disabled=a.disabled||(a===end&&elapsed()<1000);buttons[i].hidden=a.hidden;
+        if(buttons[i].textContent!==a.textContent)buttons[i].textContent=a.textContent;
+      });
+    };
+    buttons.forEach((b,i)=>b.onclick=()=>{
+      if(valid()&&!done&&!actions[i].hidden)actions[i].click();
+      update();
+    });
+    view.querySelector('header button').onclick=()=>view.close();
+    run.append(view);view.showModal();update();
+    const observer=new MutationObserver(update);
+    for(const node of [phase,breaks,resultText,run.querySelector('strong'),...actions])
+      observer.observe(node,{attributes:true,childList:true,subtree:true,characterData:true});
+    const guard=setInterval(()=>{if(!valid()){cleanup();view.remove()}},500);
+    function cleanup(){clearInterval(guard);observer.disconnect()}
+    view.onclose=()=>{cleanup();view.remove()};
+  };
+
   run.ontoggle=()=>{
     if(!run.open){
       clearRun();
