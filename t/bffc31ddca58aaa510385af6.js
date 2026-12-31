@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1111',v:'0.99.1111',datum:'2026-12-31',titel:'Laufen unterwegs',kurz:'Deine Karte lädt nach',punkte:[{t:'Wenn du eine Region in der Laufchallenge anforderst, erscheint die fertige Karte direkt in der geöffneten Ansicht. Deine GPS-Spur bleibt erhalten.',r:'team'}]},
   {id:'0.99.1109',v:'0.99.1109',datum:'2026-12-31',titel:'GPS nach dem Entsperren',kurz:'Erneute Suche bei ausbleibendem Signal',punkte:[{t:'Auf älteren iPhone-Versionen der App prüft der Run Club jetzt auch nach kurzer Bildschirmsperre, ob wieder GPS-Daten ankommen.',r:'team'}]},
   {id:'0.99.1108',v:'0.99.1108',datum:'2026-12-31',titel:'Neues im Feed',kurz:'Roter Zähler am Feed',punkte:[{t:'Im Pump Club siehst du neue Beiträge. In der Laufchallenge zählen auch neue Kommentare. Eigene Beiträge zählen nicht mit.',r:'team'}]},
   {id:'0.99.1107',v:'0.99.1107',datum:'2026-12-31',titel:'Gemeinsamer Lauf',kurz:'Fehlende Startzeit ergänzen',punkte:[{t:'Unter „Gemeinsamer Lauf“ kannst du die fehlende Uhrzeit eines bestätigten Screenshot-Laufs einmal ergänzen. Gemeinsame Fotos zeigen die Laufgruppe. Mit @ verlinkst du Teammitglieder.',r:'team'}]},

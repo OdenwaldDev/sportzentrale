@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1109', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1111', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20887,6 +20887,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1111',v:'0.99.1111',datum:'2026-12-31',titel:'Laufen unterwegs',kurz:'Deine Karte lädt nach',punkte:[{t:'Wenn du eine Region in der Laufchallenge anforderst, erscheint die fertige Karte direkt in der geöffneten Ansicht. Deine GPS-Spur bleibt erhalten.',r:'team'}]},
   {id:'0.99.1109',v:'0.99.1109',datum:'2026-12-31',titel:'GPS nach dem Entsperren',kurz:'Erneute Suche bei ausbleibendem Signal',punkte:[{t:'Auf älteren iPhone-Versionen der App prüft der Run Club jetzt auch nach kurzer Bildschirmsperre, ob wieder GPS-Daten ankommen.',r:'team'}]},
   {id:'0.99.1108',v:'0.99.1108',datum:'2026-12-31',titel:'Neues im Feed',kurz:'Roter Zähler am Feed',punkte:[{t:'Im Pump Club siehst du neue Beiträge. In der Laufchallenge zählen auch neue Kommentare. Eigene Beiträge zählen nicht mit.',r:'team'}]},
   {id:'0.99.1107',v:'0.99.1107',datum:'2026-12-31',titel:'Gemeinsamer Lauf',kurz:'Fehlende Startzeit ergänzen',punkte:[{t:'Unter „Gemeinsamer Lauf“ kannst du die fehlende Uhrzeit eines bestätigten Screenshot-Laufs einmal ergänzen. Gemeinsame Fotos zeigen die Laufgruppe. Mit @ verlinkst du Teammitglieder.',r:'team'}]},
@@ -82912,16 +82913,37 @@ const P696Laufkarte = (() => {
     laden.catch(() => { laden = null; });
     return laden;
   }
-  let pendingRegions=null;
+  let pendingRegions=null, regionOwner, requested=null;
+  const owner=()=>P696Tracker.owner?.()??null;
+  function resetRegions(uid){
+    regionOwner=uid;pendingRegions=null;regionen=null;regionenAm=0;requested=null;
+  }
   async function liste(neu) {
-    if (!neu && regionen && Date.now() - regionenAm < 600000) return regionen;
+    const uid=owner();
+    if(regionOwner!==uid)resetRegions(uid);
+    const ttl=requested&&requested.until>Date.now()?30000:600000;
+    if (!neu && regionen && Date.now() - regionenAm < ttl) return regionen;
     if (!neu && pendingRegions && performance.now()-pendingRegions.at<10000) return pendingRegions.promise;
     const job=pendingRegions={at:performance.now()};
-    job.promise=Promise.resolve().then(()=>P696Tracker.rpc('p696_karten', {})).then(rows=>{
-      if(pendingRegions===job){regionen=rows||[];regionenAm=Date.now()}
+    job.promise=Promise.resolve().then(()=>uid===owner()?P696Tracker.rpc('p696_karten', {}):[]).then(rows=>{
+      if(uid!==owner())return [];
+      if(pendingRegions===job&&Array.isArray(rows)){
+        regionen=rows;regionenAm=Date.now();
+        const pending=rows.find(r=>r.meine&&['offen','laeuft'].includes(r.stand)&&r.bbox?.length===4);
+        if(!requested&&pending)requested={id:pending.id,lat:(pending.bbox[1]+pending.bbox[3])/2,lon:(pending.bbox[0]+pending.bbox[2])/2,until:Date.now()+900000};
+        const match=requested&&rows.find(r=>r.id===requested.id);
+        if(match?.stand==='fertig'||match?.stand==='fehler')requested=null;
+      }
       return regionen||[];
-    }).catch(()=>regionen||[]).finally(()=>{if(pendingRegions===job)pendingRegions=null});
+    }).catch(()=>uid===owner()?regionen||[]:[]).finally(()=>{if(pendingRegions===job)pendingRegions=null});
     return job.promise;
+  }
+  function status(lat,lon){
+    if(regionOwner!==owner())return null;
+    const here=r=>r.bbox&&lon>=r.bbox[0]&&lon<=r.bbox[2]&&lat>=r.bbox[1]&&lat<=r.bbox[3];
+    if(regionen?.some(r=>here(r)&&r.stand==='fertig'))return 'fertig';
+    if(requested&&requested.until>Date.now()&&Math.abs(requested.lat-lat)<.13&&Math.abs(requested.lon-lon)<.14)return 'offen';
+    return regionen?.find(r=>r.meine&&here(r)&&r.stand==='fehler')?'fehler':null;
   }
   const drin = (r, lat, lon) => r.stand === 'fertig' && r.pfad && lon >= r.bbox[0] && lon <= r.bbox[2] && lat >= r.bbox[1] && lat <= r.bbox[3];
   async function region(lat, lon) { return (await liste()).find((r) => drin(r, lat, lon)) || null; }
@@ -82934,13 +82956,14 @@ const P696Laufkarte = (() => {
     if (!host) return false;
     const alle = (o.segmente || []).flat(), ref = o.punkt || alle[alle.length - 1] || alle[0];
     if (!ref) return false;
-    const ticket=host.__rcMapTicket={};
+    const uid=owner(),ticket=host.__rcMapTicket={};
     const r = await region(ref[0], ref[1]);
+    if(owner()!==uid)return false;
     if (ticket!==host.__rcMapTicket||!host.isConnected) return true;
     if (!r) return false;
     if (!window.WebGLRenderingContext) return false;
     await bibliothek();
-    if (!host.isConnected) return false;
+    if (uid!==owner()||!host.isConnected) return false;
     if (ticket!==host.__rcMapTicket) return true;
     let k = host.__laufkarte;
     if (!k || k.region !== r.id || !host.contains(k.map.getContainer())) {
@@ -83087,8 +83110,15 @@ const P696Laufkarte = (() => {
     }else if(k.mode==='all'||o.folgen!==false)k.frame(k.reduced()||k.mode==='all'?0:550);
     return true;
   }
-  async function anfragen(lat, lon) { const r = await P696Tracker.rpc('p696_karte_anfragen', { lat, lon }); regionenAm = 0; return r; }
-  return { zeigen, region, liste, anfragen, bibliothek };
+  async function anfragen(lat,lon){
+    const uid=owner();
+    const r=await P696Tracker.rpc('p696_karte_anfragen',{lat,lon});
+    if(uid!==owner())return null;
+    resetRegions(uid);
+    if(r?.id&&r.stand!=='fertig')requested={id:r.id,lat,lon,until:Date.now()+900000};
+    return r;
+  }
+  return { zeigen, region, liste, anfragen, status, bibliothek };
 })();
 window.P696Laufkarte = P696Laufkarte;
 
@@ -89617,18 +89647,33 @@ const P696 = (() => {
     const pz=dlg.querySelector('#p696pack'),neu=packZeile(m,s);if(pz&&pz.dataset.stand!==neu){pz.dataset.stand=neu;pz.innerHTML=neu;}
   }
   // Nach der Anfrage steht hier kein Knopf mehr, sonst fragt man dieselbe Gegend noch einmal an
-  let karteAngefragt=null;
+  function kartenStand(p){
+    return typeof P696Laufkarte==='undefined'?null:P696Laufkarte.status?.(p[0],p[1]);
+  }
+  function kartenNachladen(host,uid){
+    if(!host||host.__rcRegionTimer)return;
+    host.__rcRegionTimer=setTimeout(()=>{
+      host.__rcRegionTimer=null;
+      if(!host.isConnected||!uid||uid!==me()||!dlg?.open||!dlg.contains(host))return;
+      if(document.hidden){kartenNachladen(host,uid);return;}
+      if(host.__rcLastMap?.uid!==uid)return;
+      host.__rcRetryAt=0;
+      void karteZeigen(host,host.__rcLastMap.o);
+    },31000);
+  }
   function karteFehlt(p){
-    const da=karteAngefragt&&Math.abs(karteAngefragt[0]-p[0])<.1&&Math.abs(karteAngefragt[1]-p[1])<.15;
+    const state=kartenStand(p),da=state==='offen';
+    if(state==='fertig')return '<p class="p696sp-hinweis" role="status">Karte verfügbar. Verbindung und Kartenanzeige prüfen.</p>';
     return da?'<p class="p696sp-hinweis" role="status">Karte angefragt. Sie kommt meist in wenigen Minuten.</p>':
-      '<button type="button" class="p696sp-zeilenknopf" data-go="karteanfragen" data-lat="'+p[0].toFixed(3)+'" data-lon="'+p[1].toFixed(3)+'"><span><b>Karte für deine Gegend anfordern</b><small>Regionalkarte aktuell nicht verfügbar.</small></span><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>';
+      '<button type="button" class="p696sp-zeilenknopf" data-go="karteanfragen" data-lat="'+p[0].toFixed(3)+'" data-lon="'+p[1].toFixed(3)+'"><span><b>Karte für deine Gegend anfordern</b><small>'+(state==='fehler'?'Erstellung fehlgeschlagen. Erneut versuchen.':'Regionalkarte aktuell nicht verfügbar.')+'</small></span><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>';
   }
   // Karte zeigen: eigene Laufkarte, wenn es für den Ort eine Region gibt, sonst die Ortskarte mit Spur und „Karte anfragen“
   async function karteZeigen(host,o){
     if(!host)return;
     const p=o.punkt||o.segmente?.flat().at(-1);
     if(!p)return;
-    const request=host.__rcDrawRequest={};
+    const uid=me(),request=host.__rcDrawRequest={};
+    host.__rcLastMap={uid,o};
     let ok=false;
     if(typeof P696Laufkarte!=='undefined'&&!(host.__rcRetryAt>Date.now())){
       // Neue GPS-Punkte dürfen die Wartezeit einer hängenden Karte nicht verlängern.
@@ -89644,7 +89689,7 @@ const P696 = (() => {
         if(request===host.__rcDrawRequest)delete host.__rcMapDeadline;
       }
     }
-    if(!host.isConnected||request!==host.__rcDrawRequest)return;
+    if(!host.isConnected||uid!==me()||request!==host.__rcDrawRequest)return;
     if(!ok){
       if(!(host.__rcRetryAt>Date.now()))host.__rcRetryAt=Date.now()+30000;
       host.__rcMapTicket=null;
@@ -89666,9 +89711,18 @@ const P696 = (() => {
         // Die lokale Ortskarte kann den ganzen Lauf auch ohne Regionalkacheln abdecken.
         const covered=spur&&host.querySelector('.run-map[data-coverage="full"]');
         if(covered)fehlt.hidden=true;
-        else if(fehlt.hidden){fehlt.hidden=false;fehlt.innerHTML=karteFehlt(p);}
+        else {
+          fehlt.hidden=false;
+          const state=kartenStand(p);
+          if(state==='offen')kartenNachladen(host,uid);
+          if(!fehlt.firstChild||fehlt.dataset.region!==String(state)||fehlt.__uid!==uid){
+            fehlt.innerHTML=karteFehlt(p);fehlt.dataset.region=String(state);fehlt.__uid=uid;
+          }
+          fehlt.__host=host;
+        }
       }
     }else{
+      clearTimeout(host.__rcRegionTimer);host.__rcRegionTimer=null;
       host.__rcRetryAt=0;
       const fehlt=host.parentElement?.querySelector('[data-karte-fehlt]');
       if(fehlt)fehlt.hidden=true;
@@ -89678,12 +89732,14 @@ const P696 = (() => {
   let hierLetzt=null;
   async function standortZeigen(){
     const host=dlg?.querySelector('[data-hier]');if(!host)return;
-    if(hierLetzt&&Date.now()-hierLetzt.t<120000){void karteZeigen(host,{punkt:hierLetzt.p});return;}
+    const uid=me();if(!uid)return;
+    if(hierLetzt?.uid===uid&&Date.now()-hierLetzt.t<120000){void karteZeigen(host,{punkt:hierLetzt.p});return;}
     try{
       const st=await navigator.permissions?.query({name:'geolocation'});
-      if(st?.state!=='granted'||!navigator.geolocation)return;
+      if(st?.state!=='granted'||!navigator.geolocation||uid!==me()||!host.isConnected)return;
       const pos=await new Promise((ok,nein)=>navigator.geolocation.getCurrentPosition(ok,nein,{maximumAge:60000,timeout:8000,enableHighAccuracy:false}));
-      hierLetzt={t:Date.now(),p:[pos.coords.latitude,pos.coords.longitude]};
+      if(uid!==me()||!host.isConnected)return;
+      hierLetzt={uid,t:Date.now(),p:[pos.coords.latitude,pos.coords.longitude]};
       const h=dlg?.querySelector('[data-hier]');if(h)void karteZeigen(h,{punkt:hierLetzt.p});
     }catch(_){}
   }
@@ -89715,7 +89771,7 @@ const P696 = (() => {
     if(host&&host.dataset.count!==String(points.length)){
       const segments=laufSegmente(run,points);
       host.dataset.count=String(points.length);
-      if(spielRunde()){const letzt=segments.at(-1)?.at(-1)??hierLetzt?.p??null;void karteZeigen(host,{segmente:segments,punkt:host.classList.contains('ganz')?null:letzt,ganz:host.classList.contains('ganz')});}
+      if(spielRunde()){const letzt=segments.at(-1)?.at(-1)??(hierLetzt?.uid===me()&&Date.now()-hierLetzt.t<120000?hierLetzt.p:null);void karteZeigen(host,{segmente:segments,punkt:host.classList.contains('ganz')?null:letzt,ganz:host.classList.contains('ganz')});}
       else host.innerHTML=runMap([],{segments,live:true})||'<p>Deine Laufspur erscheint mit dem ersten Standort.</p>';
     }
   }
@@ -91132,8 +91188,18 @@ const P696 = (() => {
       if(cmd==='leer'){await T.discard();render();return;}
       if(cmd==='karteanfragen'){
         const lat=Number(btn.dataset.lat),lon=Number(btn.dataset.lon);if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
+        const uid=me(),box=btn.closest('[data-karte-fehlt]'),host=box?.__host;
         sheet('Karte für deine Gegend','<p>Wir legen eine Karte für rund 30 × 30 km um diesen Ort an. Dafür speichern wir den Ort auf etwa 2 km gerundet und sieben Tage lang, wer angefragt hat. Meist ist sie nach wenigen Minuten da.</p>',async()=>{
-          const r=await P696Laufkarte.anfragen(lat,lon);karteAngefragt=[lat,lon];dlg.querySelectorAll('[data-karte-fehlt]').forEach(x=>{x.innerHTML=karteFehlt([lat,lon]);});msg(r?.schon?(r.stand==='fertig'?'Für diese Gegend gibt es schon eine Karte.':'Die Karte für diese Gegend ist schon unterwegs.'):'Danke. Die Karte ist angefragt und kommt meist in wenigen Minuten.');
+          if(!uid||uid!==me()||!box?.isConnected||box.__uid!==uid)return;
+          const r=await P696Laufkarte.anfragen(lat,lon);
+          if(!r||uid!==me()||!box.isConnected)return;
+          if(r.stand==='fertig'&&host?.__rcLastMap?.uid===uid){
+            host.__rcRetryAt=0;void karteZeigen(host,host.__rcLastMap.o);
+          }else{
+            box.innerHTML=karteFehlt([lat,lon]);box.dataset.region='offen';
+            kartenNachladen(host,uid);
+          }
+          msg(r?.schon?(r.stand==='fertig'?'Für diese Gegend gibt es schon eine Karte.':'Die Karte für diese Gegend ist schon unterwegs.'):'Danke. Die Karte ist angefragt und kommt meist in wenigen Minuten.');
         },'Karte anfordern');return;
       }
       if(cmd==='pausieren')await T.pause();

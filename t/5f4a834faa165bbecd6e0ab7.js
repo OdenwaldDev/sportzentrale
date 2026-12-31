@@ -316,18 +316,33 @@
     const pz=dlg.querySelector('#p696pack'),neu=packZeile(m,s);if(pz&&pz.dataset.stand!==neu){pz.dataset.stand=neu;pz.innerHTML=neu;}
   }
   // Nach der Anfrage steht hier kein Knopf mehr, sonst fragt man dieselbe Gegend noch einmal an
-  let karteAngefragt=null;
+  function kartenStand(p){
+    return typeof P696Laufkarte==='undefined'?null:P696Laufkarte.status?.(p[0],p[1]);
+  }
+  function kartenNachladen(host,uid){
+    if(!host||host.__rcRegionTimer)return;
+    host.__rcRegionTimer=setTimeout(()=>{
+      host.__rcRegionTimer=null;
+      if(!host.isConnected||!uid||uid!==me()||!dlg?.open||!dlg.contains(host))return;
+      if(document.hidden){kartenNachladen(host,uid);return;}
+      if(host.__rcLastMap?.uid!==uid)return;
+      host.__rcRetryAt=0;
+      void karteZeigen(host,host.__rcLastMap.o);
+    },31000);
+  }
   function karteFehlt(p){
-    const da=karteAngefragt&&Math.abs(karteAngefragt[0]-p[0])<.1&&Math.abs(karteAngefragt[1]-p[1])<.15;
+    const state=kartenStand(p),da=state==='offen';
+    if(state==='fertig')return '<p class="p696sp-hinweis" role="status">Karte verfügbar. Verbindung und Kartenanzeige prüfen.</p>';
     return da?'<p class="p696sp-hinweis" role="status">Karte angefragt. Sie kommt meist in wenigen Minuten.</p>':
-      '<button type="button" class="p696sp-zeilenknopf" data-go="karteanfragen" data-lat="'+p[0].toFixed(3)+'" data-lon="'+p[1].toFixed(3)+'"><span><b>Karte für deine Gegend anfordern</b><small>Regionalkarte aktuell nicht verfügbar.</small></span><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>';
+      '<button type="button" class="p696sp-zeilenknopf" data-go="karteanfragen" data-lat="'+p[0].toFixed(3)+'" data-lon="'+p[1].toFixed(3)+'"><span><b>Karte für deine Gegend anfordern</b><small>'+(state==='fehler'?'Erstellung fehlgeschlagen. Erneut versuchen.':'Regionalkarte aktuell nicht verfügbar.')+'</small></span><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>';
   }
   // Karte zeigen: eigene Laufkarte, wenn es für den Ort eine Region gibt, sonst die Ortskarte mit Spur und „Karte anfragen“
   async function karteZeigen(host,o){
     if(!host)return;
     const p=o.punkt||o.segmente?.flat().at(-1);
     if(!p)return;
-    const request=host.__rcDrawRequest={};
+    const uid=me(),request=host.__rcDrawRequest={};
+    host.__rcLastMap={uid,o};
     let ok=false;
     if(typeof P696Laufkarte!=='undefined'&&!(host.__rcRetryAt>Date.now())){
       // Neue GPS-Punkte dürfen die Wartezeit einer hängenden Karte nicht verlängern.
@@ -343,7 +358,7 @@
         if(request===host.__rcDrawRequest)delete host.__rcMapDeadline;
       }
     }
-    if(!host.isConnected||request!==host.__rcDrawRequest)return;
+    if(!host.isConnected||uid!==me()||request!==host.__rcDrawRequest)return;
     if(!ok){
       if(!(host.__rcRetryAt>Date.now()))host.__rcRetryAt=Date.now()+30000;
       host.__rcMapTicket=null;
@@ -365,9 +380,18 @@
         // Die lokale Ortskarte kann den ganzen Lauf auch ohne Regionalkacheln abdecken.
         const covered=spur&&host.querySelector('.run-map[data-coverage="full"]');
         if(covered)fehlt.hidden=true;
-        else if(fehlt.hidden){fehlt.hidden=false;fehlt.innerHTML=karteFehlt(p);}
+        else {
+          fehlt.hidden=false;
+          const state=kartenStand(p);
+          if(state==='offen')kartenNachladen(host,uid);
+          if(!fehlt.firstChild||fehlt.dataset.region!==String(state)||fehlt.__uid!==uid){
+            fehlt.innerHTML=karteFehlt(p);fehlt.dataset.region=String(state);fehlt.__uid=uid;
+          }
+          fehlt.__host=host;
+        }
       }
     }else{
+      clearTimeout(host.__rcRegionTimer);host.__rcRegionTimer=null;
       host.__rcRetryAt=0;
       const fehlt=host.parentElement?.querySelector('[data-karte-fehlt]');
       if(fehlt)fehlt.hidden=true;
@@ -377,12 +401,14 @@
   let hierLetzt=null;
   async function standortZeigen(){
     const host=dlg?.querySelector('[data-hier]');if(!host)return;
-    if(hierLetzt&&Date.now()-hierLetzt.t<120000){void karteZeigen(host,{punkt:hierLetzt.p});return;}
+    const uid=me();if(!uid)return;
+    if(hierLetzt?.uid===uid&&Date.now()-hierLetzt.t<120000){void karteZeigen(host,{punkt:hierLetzt.p});return;}
     try{
       const st=await navigator.permissions?.query({name:'geolocation'});
-      if(st?.state!=='granted'||!navigator.geolocation)return;
+      if(st?.state!=='granted'||!navigator.geolocation||uid!==me()||!host.isConnected)return;
       const pos=await new Promise((ok,nein)=>navigator.geolocation.getCurrentPosition(ok,nein,{maximumAge:60000,timeout:8000,enableHighAccuracy:false}));
-      hierLetzt={t:Date.now(),p:[pos.coords.latitude,pos.coords.longitude]};
+      if(uid!==me()||!host.isConnected)return;
+      hierLetzt={uid,t:Date.now(),p:[pos.coords.latitude,pos.coords.longitude]};
       const h=dlg?.querySelector('[data-hier]');if(h)void karteZeigen(h,{punkt:hierLetzt.p});
     }catch(_){}
   }
@@ -414,7 +440,7 @@
     if(host&&host.dataset.count!==String(points.length)){
       const segments=laufSegmente(run,points);
       host.dataset.count=String(points.length);
-      if(spielRunde()){const letzt=segments.at(-1)?.at(-1)??hierLetzt?.p??null;void karteZeigen(host,{segmente:segments,punkt:host.classList.contains('ganz')?null:letzt,ganz:host.classList.contains('ganz')});}
+      if(spielRunde()){const letzt=segments.at(-1)?.at(-1)??(hierLetzt?.uid===me()&&Date.now()-hierLetzt.t<120000?hierLetzt.p:null);void karteZeigen(host,{segmente:segments,punkt:host.classList.contains('ganz')?null:letzt,ganz:host.classList.contains('ganz')});}
       else host.innerHTML=runMap([],{segments,live:true})||'<p>Deine Laufspur erscheint mit dem ersten Standort.</p>';
     }
   }

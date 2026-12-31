@@ -1723,16 +1723,37 @@ const P696Laufkarte = (() => {
     laden.catch(() => { laden = null; });
     return laden;
   }
-  let pendingRegions=null;
+  let pendingRegions=null, regionOwner, requested=null;
+  const owner=()=>P696Tracker.owner?.()??null;
+  function resetRegions(uid){
+    regionOwner=uid;pendingRegions=null;regionen=null;regionenAm=0;requested=null;
+  }
   async function liste(neu) {
-    if (!neu && regionen && Date.now() - regionenAm < 600000) return regionen;
+    const uid=owner();
+    if(regionOwner!==uid)resetRegions(uid);
+    const ttl=requested&&requested.until>Date.now()?30000:600000;
+    if (!neu && regionen && Date.now() - regionenAm < ttl) return regionen;
     if (!neu && pendingRegions && performance.now()-pendingRegions.at<10000) return pendingRegions.promise;
     const job=pendingRegions={at:performance.now()};
-    job.promise=Promise.resolve().then(()=>P696Tracker.rpc('p696_karten', {})).then(rows=>{
-      if(pendingRegions===job){regionen=rows||[];regionenAm=Date.now()}
+    job.promise=Promise.resolve().then(()=>uid===owner()?P696Tracker.rpc('p696_karten', {}):[]).then(rows=>{
+      if(uid!==owner())return [];
+      if(pendingRegions===job&&Array.isArray(rows)){
+        regionen=rows;regionenAm=Date.now();
+        const pending=rows.find(r=>r.meine&&['offen','laeuft'].includes(r.stand)&&r.bbox?.length===4);
+        if(!requested&&pending)requested={id:pending.id,lat:(pending.bbox[1]+pending.bbox[3])/2,lon:(pending.bbox[0]+pending.bbox[2])/2,until:Date.now()+900000};
+        const match=requested&&rows.find(r=>r.id===requested.id);
+        if(match?.stand==='fertig'||match?.stand==='fehler')requested=null;
+      }
       return regionen||[];
-    }).catch(()=>regionen||[]).finally(()=>{if(pendingRegions===job)pendingRegions=null});
+    }).catch(()=>uid===owner()?regionen||[]:[]).finally(()=>{if(pendingRegions===job)pendingRegions=null});
     return job.promise;
+  }
+  function status(lat,lon){
+    if(regionOwner!==owner())return null;
+    const here=r=>r.bbox&&lon>=r.bbox[0]&&lon<=r.bbox[2]&&lat>=r.bbox[1]&&lat<=r.bbox[3];
+    if(regionen?.some(r=>here(r)&&r.stand==='fertig'))return 'fertig';
+    if(requested&&requested.until>Date.now()&&Math.abs(requested.lat-lat)<.13&&Math.abs(requested.lon-lon)<.14)return 'offen';
+    return regionen?.find(r=>r.meine&&here(r)&&r.stand==='fehler')?'fehler':null;
   }
   const drin = (r, lat, lon) => r.stand === 'fertig' && r.pfad && lon >= r.bbox[0] && lon <= r.bbox[2] && lat >= r.bbox[1] && lat <= r.bbox[3];
   async function region(lat, lon) { return (await liste()).find((r) => drin(r, lat, lon)) || null; }
@@ -1745,13 +1766,14 @@ const P696Laufkarte = (() => {
     if (!host) return false;
     const alle = (o.segmente || []).flat(), ref = o.punkt || alle[alle.length - 1] || alle[0];
     if (!ref) return false;
-    const ticket=host.__rcMapTicket={};
+    const uid=owner(),ticket=host.__rcMapTicket={};
     const r = await region(ref[0], ref[1]);
+    if(owner()!==uid)return false;
     if (ticket!==host.__rcMapTicket||!host.isConnected) return true;
     if (!r) return false;
     if (!window.WebGLRenderingContext) return false;
     await bibliothek();
-    if (!host.isConnected) return false;
+    if (uid!==owner()||!host.isConnected) return false;
     if (ticket!==host.__rcMapTicket) return true;
     let k = host.__laufkarte;
     if (!k || k.region !== r.id || !host.contains(k.map.getContainer())) {
@@ -1898,8 +1920,15 @@ const P696Laufkarte = (() => {
     }else if(k.mode==='all'||o.folgen!==false)k.frame(k.reduced()||k.mode==='all'?0:550);
     return true;
   }
-  async function anfragen(lat, lon) { const r = await P696Tracker.rpc('p696_karte_anfragen', { lat, lon }); regionenAm = 0; return r; }
-  return { zeigen, region, liste, anfragen, bibliothek };
+  async function anfragen(lat,lon){
+    const uid=owner();
+    const r=await P696Tracker.rpc('p696_karte_anfragen',{lat,lon});
+    if(uid!==owner())return null;
+    resetRegions(uid);
+    if(r?.id&&r.stand!=='fertig')requested={id:r.id,lat,lon,until:Date.now()+900000};
+    return r;
+  }
+  return { zeigen, region, liste, anfragen, status, bibliothek };
 })();
 window.P696Laufkarte = P696Laufkarte;
 

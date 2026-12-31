@@ -795,8 +795,18 @@
       if(cmd==='leer'){await T.discard();render();return;}
       if(cmd==='karteanfragen'){
         const lat=Number(btn.dataset.lat),lon=Number(btn.dataset.lon);if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
+        const uid=me(),box=btn.closest('[data-karte-fehlt]'),host=box?.__host;
         sheet('Karte für deine Gegend','<p>Wir legen eine Karte für rund 30 × 30 km um diesen Ort an. Dafür speichern wir den Ort auf etwa 2 km gerundet und sieben Tage lang, wer angefragt hat. Meist ist sie nach wenigen Minuten da.</p>',async()=>{
-          const r=await P696Laufkarte.anfragen(lat,lon);karteAngefragt=[lat,lon];dlg.querySelectorAll('[data-karte-fehlt]').forEach(x=>{x.innerHTML=karteFehlt([lat,lon]);});msg(r?.schon?(r.stand==='fertig'?'Für diese Gegend gibt es schon eine Karte.':'Die Karte für diese Gegend ist schon unterwegs.'):'Danke. Die Karte ist angefragt und kommt meist in wenigen Minuten.');
+          if(!uid||uid!==me()||!box?.isConnected||box.__uid!==uid)return;
+          const r=await P696Laufkarte.anfragen(lat,lon);
+          if(!r||uid!==me()||!box.isConnected)return;
+          if(r.stand==='fertig'&&host?.__rcLastMap?.uid===uid){
+            host.__rcRetryAt=0;void karteZeigen(host,host.__rcLastMap.o);
+          }else{
+            box.innerHTML=karteFehlt([lat,lon]);box.dataset.region='offen';
+            kartenNachladen(host,uid);
+          }
+          msg(r?.schon?(r.stand==='fertig'?'Für diese Gegend gibt es schon eine Karte.':'Die Karte für diese Gegend ist schon unterwegs.'):'Danke. Die Karte ist angefragt und kommt meist in wenigen Minuten.');
         },'Karte anfordern');return;
       }
       if(cmd==='pausieren')await T.pause();
