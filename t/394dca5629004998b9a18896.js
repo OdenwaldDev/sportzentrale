@@ -1108,7 +1108,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null,onWatchSample=n
     if(suspended()){wake();return}
     if(!valid()){stop();return}
     if(error?.code==='account'){stop(source.apple?'Health mit diesem Konto verbinden.':'');return}
-    if(!link.seen&&!source.apple){stop('Auf der Uhr auf den Puls tippen und teilen.');return}
+    if(!link.seen&&!source.apple){stop('696 auf der Uhr starten, Puls erlauben, dann Herz → Teilen. Hier erneut verbinden.');return}
     clearTimeout(link.expiry);
     if(!value.hidden){value.hidden=true;value.textContent='';onGap?.()}
     beginRetry();

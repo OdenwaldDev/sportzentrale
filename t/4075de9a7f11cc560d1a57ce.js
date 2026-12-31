@@ -565,6 +565,7 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
    else if(refresh)setup.refresh?.();
   };
   function show(key,label,heading,info,action,next,later){
+   el.querySelector('.sport-beta')?.remove();
    el.dataset.step=key;rev++;erneut=null;
    el.querySelector('small').textContent=label;title.textContent=heading;
    el.querySelector('p').textContent=info;status.textContent='';
@@ -619,15 +620,72 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
    }
    await check();
   }
+  function betaLink(text,click){
+   const b=document.createElement('button');
+   b.className='sport-beta';b.type='button';b.textContent=text;
+   b.onclick=()=>{if(valid()&&!go.disabled)click()};
+   skip.after(b);
+  }
+  async function beta(back){
+   const ios=setup.os==='ios';
+   show('intro','696 · Beta','Testzugang','Wir prüfen den Zugang für dein Gerät.','Zurück',back);
+   const ticket=rev;
+   let stand;
+   try{stand=await Promise.race([s114Stand(),new Promise(resolve=>setTimeout(resolve,5000))])}catch{}
+   if(!valid()||ticket!==rev)return;
+   const ok=ios?stand?.ios==='offen'&&/^https:\/\/testflight\.apple\.com\/join\/[A-Za-z0-9]{4,20}$/.test(stand.testflight):
+    stand?.android==='offen'&&/^https:\/\/groups\.google\.com\/g\/[a-zA-Z0-9_-]+$/.test(stand.gruppe);
+   if(!ok){
+    show('intro','696 · Beta','Zugang prüfen',ios?'Kein offener Link bestätigt. Falls du intern eingeladen bist, öffne deine Einladung auf diesem iPhone.':'Der Gruppenlink lässt sich gerade nicht bestätigen.','Erneut prüfen',()=>beta(back),back);
+    skip.textContent='Zurück';return;
+   }
+   const pages=ios?[
+    ['TestFlight','Installiere TestFlight auf diesem iPhone. Falls es schon installiert ist, gehe weiter.','Zum App Store','https://apps.apple.com/de/app/testflight/id899247664'],
+    ['SVBSC testen','Nimm die Einladung an und installiere SVBSC. Der öffentliche Test enthält nicht immer die Uhr.','Einladung öffnen',stand.testflight],
+    ['Auf die Watch','In TestFlight unter SVBSC › Informationen die Watch-App installieren. Fehlt sie, ist für dich noch kein passender Build verfügbar.']
+   ]:[
+    ['Testgruppe','Wähle dein Konto aus dem Play Store und bestätige „Gruppe beitreten“.','Google-Gruppe öffnen',stand.gruppe],
+    ['Tester werden','Bestätige die Teilnahme mit demselben Konto. Der Handytest schaltet den internen Uhrentest nicht frei.','Zum Play-Test','https://play.google.com/apps/testing/pro.kaderwerk.svbsc'],
+    ['SVBSC installieren','Aktualisiere SVBSC. Prüfe bei den Geräten, ob die Uhr angeboten wird.','Play Store öffnen','https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc']
+   ];
+   function page(n){
+    const [title,body,label,url]=pages[n];
+    show(['intro','gps','health'][n],(ios?'TestFlight':'Google Play')+' · '+(n+1)+' / 3',title,body,label||'Zurück zur Einrichtung',url?()=>window.open(url,'_blank','noopener,noreferrer'):back,n<2?()=>page(n+1):back);
+    skip.textContent='Weiter';skip.hidden=n===2;
+    betaLink('Zurück',n?()=>page(n-1):back);
+   }
+   page(0);
+  }
+  function uhrHilfe(step=0){
+   if(!valid())return;
+   const watch=typeof fwWatchSource==='function'&&fwWatchSource();
+   if(!watch)return next();
+   const apple=watch.apple;
+   const slides=[
+    ['696 auf der Uhr',apple?'Öffne 696 auf deiner Apple Watch. Fehlt die App? Bei TestFlight findest du die Watch-Installation in den SVBSC-Appdetails unter „Informationen“.':'Öffne 696 auf deiner Galaxy Watch. Fehlt die App? Suche im Play Store der Uhr mit deinem Testkonto nach SVBSC.',
+     '696 ist installiert'],
+    ['Training wählen',apple?'Starte auf der Uhr Lauf oder Kraft. Erlaube den Pulszugriff. Wähle am iPhone im Training unter Live-Puls die Apple Watch.':'Starte auf der Uhr Lauf oder Kraft. Tippe auf „♡ Puls“ und erlaube den Zugriff. Lass das Training auf der Uhr sichtbar.','Weiter'],
+    ['Live-Puls',apple?'Bestätige „Puls ans iPhone?“ auf der Uhr mit dem Haken. Sobald am iPhone ein Wert in bpm erscheint, kommt dein Puls an.':'Tippe auf der Uhr oben aufs Herz und dann auf „Teilen“. Wähle am Handy unter Live-Puls die Galaxy Watch. Ein Wert in bpm bestätigt die Verbindung.','Weiter']
+   ];
+   const [heading,info,action]=slides[step];
+   show(['intro','gps','health'][step],watch.name+' · '+(step+1)+' / 3',heading,info,action,()=>step===2?next():uhrHilfe(step+1),step?()=>uhrHilfe(step-1):next);
+   skip.textContent=step?'Zurück':'Ohne Live-Puls weiter';
+   if(!step)betaLink('696 fehlt auf meiner Uhr',()=>beta(()=>uhrHilfe()));
+  }
   function connect(){
    show('health','01 · '+source,'Deine Uhr',
     'Sieh Schlaf, Puls und Aktivenergie auf einen Blick. Wähle in '+source+', welche Werte die App lesen darf.',
     'Freigaben auswählen',async()=>{
      const reply=await wait(setup.health);if(!reply)return;
+     el.querySelector('.sport-beta')?.remove();
      health=true;
      status.textContent=setup.os==='ios'?'Apple zeigt nur erlaubte Werte.':reply.result?.granted?.length?'Auswahl übernommen.':'Keine Werte freigegeben.';
-     go.textContent='Weiter';go.onclick=()=>{if(valid())next()};skip.hidden=true;
+     const watch=typeof fwWatchSource==='function'&&fwWatchSource();
+     go.textContent=watch?'Live-Puls einrichten':'Weiter';
+     go.onclick=()=>{if(valid())watch?uhrHilfe():next()};skip.hidden=!watch;
+     if(watch)skip.textContent='Ohne Live-Puls weiter';
     },next);
+   betaLink(setup.os==='ios'?'Apple Watch testen':'Galaxy Watch testen',()=>beta(connect));
   }
   if(manual&&direkt)connect();
   else show('intro','696 · HEALTH','Dein Training','Verbinde deine Uhr und richte Läufe und Teamnachrichten ein. Du entscheidest bei jedem Schritt.','Uhr synchronisieren',connect,()=>close(false));

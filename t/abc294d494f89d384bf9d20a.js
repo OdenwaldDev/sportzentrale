@@ -1412,8 +1412,8 @@ function fwWatchSource(){
 }
 function fwAppleWatchHint(code){
  if(code==='waiting')return 'Warte auf Puls …';
- if(code==='pending')return 'Auf der Apple Watch bestätigen.';
- if(code==='unavailable')return 'Apple Watch nicht erreichbar.';
+ if(code==='pending')return '„Puls ans iPhone?“ auf der Apple Watch mit dem Haken bestätigen.';
+ if(code==='unavailable')return 'Apple Watch nicht erreichbar. Starte ein Training in 696 auf der Uhr.';
  return 'Auf der Apple Watch 696 starten und im Training bestätigen.';
 }
 async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){

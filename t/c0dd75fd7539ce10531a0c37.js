@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1098',v:'0.99.1098',datum:'2026-12-31',titel:'Live-Puls',kurz:'Deine Uhr einrichten',punkte:[{t:'Nach der Health-Auswahl führt dich die Anleitung auf unterstützten Geräten durch die Schritte auf deiner Uhr.'}]},
   {id:'0.99.1097',v:'0.99.1097',datum:'2026-12-31',titel:'Run Club und Pump Club',kurz:'Mörlini und Wochenvergleich',punkte:[{t:'Der Wrestling-Link im Laufalbum entfällt.'},{t:'Tippe im Trainingsverlauf auf einen Balken. Du siehst den genauen Zeitraum, Trainingstage und Sätze sowie erfasste Satzzeiten und deine Einschätzungen.'}]},
   {id:'0.99.1096',v:'0.99.1096',datum:'2026-12-31',titel:'Pump Club',kurz:'Deine Entwicklung',punkte:[{t:'Tippe auf die Kurve oder streiche darüber, um Datum und Wert eines Trainingstags zu sehen. Fehlende Gewichte sind als offen markiert.'}]},
   {id:'0.99.1095',v:'0.99.1095',datum:'2026-12-31',titel:'Pump Club',kurz:'Trainingsfeed',punkte:[{t:'Beiträge erscheinen unabhängig von der Rundenauswahl. Ältere Beiträge kannst du nach einer Netzpause direkt noch einmal laden.'}]},
