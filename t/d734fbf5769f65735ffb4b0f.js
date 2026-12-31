@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1073',v:'0.99.1073',datum:'2026-12-31',titel:'696 Run Club',kurz:'Neue Motive im Feed',punkte:[{t:'Challenge und Free Run haben jetzt eigene Titelbilder. Lauf, Kraft und Hallensport erkennst du am Motiv.'}]},
   {id:'0.99.1072',v:'0.99.1072',datum:'2026-12-31',titel:'Orga',kurz:'Neuigkeiten nach Rollenwechsel',punkte:[{t:'Beim Wechsel der Leitungsrolle öffnet sich keine Meldung mehr aus der veralteten Vorschau.'}]},
   {id:'0.99.1071',v:'0.99.1071',datum:'2026-12-31',titel:'B-Jugend',kurz:'Spieleranfragen klarer prüfen.',punkte:[{t:'Die Freigabe hebt die Zuordnung zum Kader hervor. Vor der Entscheidung kannst du die Auswahl noch einmal prüfen.'}]},
   {id:'0.99.1070',v:'0.99.1070',datum:'2026-12-31',titel:'Schlaf im Wochenvergleich',kurz:'Frühere Nächte bleiben abrufbar.',punkte:[{t:'Auch wenn heute noch kein Wert vorliegt, siehst du die Schlafdauer beim Antippen einer früheren Nacht.'}]},
