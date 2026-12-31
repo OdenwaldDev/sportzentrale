@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1079', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1080', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20873,6 +20873,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1080',v:'0.99.1080',datum:'2026-12-31',titel:'Free Run',kurz:'Uhrenpuls nach dem Lauf',punkte:[{t:'Die Auswertung zeigt, wie lange deine Uhr Puls geliefert hat. Mit deiner HFmax siehst du die Zeit pro Zone.'}]},
   {id:'0.99.1079',v:'0.99.1079',datum:'2026-12-31',titel:'Fit-Inn',kurz:'Pulsverlauf mit Uhr',punkte:[{t:'Deine Uhrenmessungen ergänzen die Pulskurve, den Durchschnitt und den Höchstwert im Training. Pausen bleiben in der Kurve sichtbar.'}]},
   {id:'0.99.1078',v:'0.99.1078',datum:'2026-12-31',titel:'Fit-Inn',kurz:'Puls im Krafttraining',punkte:[{t:'Die Uhr steht im Training auch dann zur Auswahl, wenn die App keinen Brustgurt unterstützt. Mit deiner HFmax siehst du die aktuelle Zone.'}]},
   {id:'0.99.1077',v:'0.99.1077',datum:'2026-12-31',titel:'Live-Puls',kurz:'Uhrenwerte beim Sport',punkte:[{t:'Bei schwankender Verbindung bleibt die neuere Pulsmessung sichtbar. Alte Werte verlängern die Anzeige nicht.'}]},
@@ -91386,11 +91387,12 @@ const P696 = (() => {
     let pulseRun=null;
     // Nur im offenen Dialog, ohne Zeitstempel oder Bezug zur Route.
     const pulseTimes=new Float64Array(260);
-    let pulseSession=null;
+    let pulseSession=null,watchFrom=Infinity;
     function bindPulseSession(run){
       const id=run?.free?run.id:null;
       if(id===pulseSession)return;
       pulseSession=id;
+      watchFrom=id?Date.now():Infinity;
       beatMs=beatArea=0;
       pulseTimes.fill(0);
       lastBeat=null;
@@ -91433,20 +91435,24 @@ const P696 = (() => {
         const receiving=()=>valid()&&!area.hidden&&(pulseRun?
           T.state().run===pulseRun&&pulseRun.phase==='recording':
           phase==='ready'&&(!T.state().active||T.state().run?.free&&waiting));
-        pulse=hzDirektPuls(plugin,receiving,n=>{
+        const recordBeat=(n,at,watch)=>{
           if(!pulseRun||!T.state().active||!receiving()||n<=0||n>=260){lastBeat=null;return}
           bindPulseSession(pulseRun);
-          const at=Date.now(),dt=lastBeat?at-lastBeat.at:0;
-          // Nur belegte Zeit zwischen zwei gültigen Bluetooth-Messungen desselben Laufs.
-          if(dt>0&&dt<=3000&&lastBeat.run===pulseRun){
+          if(watch&&(!Number.isFinite(at)||at<watchFrom||at>Date.now()))return;
+          const dt=lastBeat?at-lastBeat.at:0;
+          if(watch&&lastBeat?.watch&&dt<1000)return;
+          // Uhr alle 4 s, Brustgurt meist sekündlich. Keine Brücke über Lücken oder Sensorwechsel.
+          if(dt>0&&dt<=(watch?5000:3000)&&lastBeat.watch===watch&&lastBeat.run===pulseRun){
             beatArea+=dt*(lastBeat.n+n)/2;beatMs+=dt;
             // Jeder Messwert gilt bis zur zeitlichen Mitte zum Nachbarwert.
             // So entsteht beim Zonenwechsel keine ungemessene Zwischenzone.
             pulseTimes[lastBeat.n]+=dt/2;
             pulseTimes[n]+=dt/2;
           }
-          lastBeat={at,n,run:pulseRun};
-        },()=>{lastBeat=null});
+          lastBeat={at,n,run:pulseRun,watch};
+        };
+        pulse=hzDirektPuls(plugin,receiving,n=>recordBeat(n,Date.now(),false),
+          ()=>{lastBeat=null;watchFrom=Date.now()},(n,at)=>recordBeat(n,at,true));
         if(!pulse.querySelector('[data-watch-source]'))pulse.querySelector('summary').textContent='Live-Puls · Bluetooth';
         pulse.querySelector('section>p').hidden=true;
         laufPulsSkala(pulse,run||pulse,uid);

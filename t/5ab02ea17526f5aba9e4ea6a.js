@@ -426,11 +426,12 @@
     let pulseRun=null;
     // Nur im offenen Dialog, ohne Zeitstempel oder Bezug zur Route.
     const pulseTimes=new Float64Array(260);
-    let pulseSession=null;
+    let pulseSession=null,watchFrom=Infinity;
     function bindPulseSession(run){
       const id=run?.free?run.id:null;
       if(id===pulseSession)return;
       pulseSession=id;
+      watchFrom=id?Date.now():Infinity;
       beatMs=beatArea=0;
       pulseTimes.fill(0);
       lastBeat=null;
@@ -473,20 +474,24 @@
         const receiving=()=>valid()&&!area.hidden&&(pulseRun?
           T.state().run===pulseRun&&pulseRun.phase==='recording':
           phase==='ready'&&(!T.state().active||T.state().run?.free&&waiting));
-        pulse=hzDirektPuls(plugin,receiving,n=>{
+        const recordBeat=(n,at,watch)=>{
           if(!pulseRun||!T.state().active||!receiving()||n<=0||n>=260){lastBeat=null;return}
           bindPulseSession(pulseRun);
-          const at=Date.now(),dt=lastBeat?at-lastBeat.at:0;
-          // Nur belegte Zeit zwischen zwei gültigen Bluetooth-Messungen desselben Laufs.
-          if(dt>0&&dt<=3000&&lastBeat.run===pulseRun){
+          if(watch&&(!Number.isFinite(at)||at<watchFrom||at>Date.now()))return;
+          const dt=lastBeat?at-lastBeat.at:0;
+          if(watch&&lastBeat?.watch&&dt<1000)return;
+          // Uhr alle 4 s, Brustgurt meist sekündlich. Keine Brücke über Lücken oder Sensorwechsel.
+          if(dt>0&&dt<=(watch?5000:3000)&&lastBeat.watch===watch&&lastBeat.run===pulseRun){
             beatArea+=dt*(lastBeat.n+n)/2;beatMs+=dt;
             // Jeder Messwert gilt bis zur zeitlichen Mitte zum Nachbarwert.
             // So entsteht beim Zonenwechsel keine ungemessene Zwischenzone.
             pulseTimes[lastBeat.n]+=dt/2;
             pulseTimes[n]+=dt/2;
           }
-          lastBeat={at,n,run:pulseRun};
-        },()=>{lastBeat=null});
+          lastBeat={at,n,run:pulseRun,watch};
+        };
+        pulse=hzDirektPuls(plugin,receiving,n=>recordBeat(n,Date.now(),false),
+          ()=>{lastBeat=null;watchFrom=Date.now()},(n,at)=>recordBeat(n,at,true));
         if(!pulse.querySelector('[data-watch-source]'))pulse.querySelector('summary').textContent='Live-Puls · Bluetooth';
         pulse.querySelector('section>p').hidden=true;
         laufPulsSkala(pulse,run||pulse,uid);
