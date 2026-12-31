@@ -1065,6 +1065,11 @@ const P696Tracker = (() => {
   window.addEventListener('online',event=>{void reconnect(event).catch(()=>{});});
   window.addEventListener('pagehide',()=>{if(run)void pause(spielt(run)?'Die Messung startet wieder …':'Sitzung beendet.');});
   const nochmal=()=>{void (run?weiter():fortsetzen()).catch(()=>{});};
+  // The native shell can resume without a WebView visibility change.
+  // Only the iOS fallback watcher needs the delayed silence check.
+  const checkIosResume=()=>{if(active&&ownRun()&&!document.hidden)iosResume?.()};
+  window.addEventListener('sv-native-resume',checkIosResume);
+  window.addEventListener('sv-app-active',e=>{if(e.detail===true)checkIosResume()});
   window.addEventListener('pageshow',e=>{if(e.persisted&&(!run||spielt(run)))nochmal();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)wakeOff();else if(active)void wakeOn();});
   for(const e of ['focus','pageshow'])window.addEventListener(e,()=>{if(active)void wakeOn();});

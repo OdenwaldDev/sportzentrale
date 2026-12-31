@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1130',v:'0.99.1130',datum:'2026-12-31',titel:'Run Club',kurz:'GPS nach dem Entsperren',punkte:[{t:'Bei laufender Aufzeichnung erkennt die App auf dem iPhone die Rückkehr aus der Bildschirmsperre über weitere Signale.',r:'team'}]},
   {id:'0.99.1129',v:'0.99.1129',datum:'2026-12-31',titel:'Dein Training',kurz:'Free Run, Pump Club und Health',punkte:[{t:'Zurück im Free-Run-Feed führt zum Start. Im Pump Club beginnt beim Gruppenwechsel ein neuer Entwurf. Dein Schlafvergleich kann schon nach der ersten Nacht der Woche erscheinen.',r:'team'}]},
   {id:'0.99.1127',v:'0.99.1127',datum:'2026-12-31',titel:'Neuigkeiten',kurz:'Aktueller Zähler',punkte:[{t:'Die Übersicht der Leitung zählt abgelaufene Hinweise auch bei längeren Listen heraus.',r:'team'}]},
   {id:'0.99.1126',v:'0.99.1126',datum:'2026-12-31',titel:'Mitteilungen',kurz:'Mehrere Anfragen öffnen',punkte:[{t:'Auch längere Sammelmeldungen lassen sich nach einem Neustart öffnen.',r:'team'}]},

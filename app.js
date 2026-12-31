@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1129', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1130', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20915,6 +20915,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1130',v:'0.99.1130',datum:'2026-12-31',titel:'Run Club',kurz:'GPS nach dem Entsperren',punkte:[{t:'Bei laufender Aufzeichnung erkennt die App auf dem iPhone die Rückkehr aus der Bildschirmsperre über weitere Signale.',r:'team'}]},
   {id:'0.99.1129',v:'0.99.1129',datum:'2026-12-31',titel:'Dein Training',kurz:'Free Run, Pump Club und Health',punkte:[{t:'Zurück im Free-Run-Feed führt zum Start. Im Pump Club beginnt beim Gruppenwechsel ein neuer Entwurf. Dein Schlafvergleich kann schon nach der ersten Nacht der Woche erscheinen.',r:'team'}]},
   {id:'0.99.1127',v:'0.99.1127',datum:'2026-12-31',titel:'Neuigkeiten',kurz:'Aktueller Zähler',punkte:[{t:'Die Übersicht der Leitung zählt abgelaufene Hinweise auch bei längeren Listen heraus.',r:'team'}]},
   {id:'0.99.1126',v:'0.99.1126',datum:'2026-12-31',titel:'Mitteilungen',kurz:'Mehrere Anfragen öffnen',punkte:[{t:'Auch längere Sammelmeldungen lassen sich nach einem Neustart öffnen.',r:'team'}]},
@@ -82475,6 +82476,11 @@ const P696Tracker = (() => {
   window.addEventListener('online',event=>{void reconnect(event).catch(()=>{});});
   window.addEventListener('pagehide',()=>{if(run)void pause(spielt(run)?'Die Messung startet wieder …':'Sitzung beendet.');});
   const nochmal=()=>{void (run?weiter():fortsetzen()).catch(()=>{});};
+  // The native shell can resume without a WebView visibility change.
+  // Only the iOS fallback watcher needs the delayed silence check.
+  const checkIosResume=()=>{if(active&&ownRun()&&!document.hidden)iosResume?.()};
+  window.addEventListener('sv-native-resume',checkIosResume);
+  window.addEventListener('sv-app-active',e=>{if(e.detail===true)checkIosResume()});
   window.addEventListener('pageshow',e=>{if(e.persisted&&(!run||spielt(run)))nochmal();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)wakeOff();else if(active)void wakeOn();});
   for(const e of ['focus','pageshow'])window.addEventListener(e,()=>{if(active)void wakeOn();});
