@@ -1217,7 +1217,8 @@ function fwLast(host,valid,minutes=null,effort=null,sessionId=null,kind=null,sta
 function fwSportPuls(owner,valid,running){
  const permitted=()=>!!owner&&owner===SVU?.id&&!SVU.jugend_spieler&&!(typeof fiJugend==='function'&&fiJugend())&&!window.__svbcOut&&!FW.demo;
  if(!permitted()||typeof hzDirektPuls!=='function'||typeof fwGurtPlugin!=='function')return null;
- const plugin=fwGurtPlugin();if(!plugin)return null;
+ const plugin=fwGurtPlugin();
+ if(!plugin&&!(typeof fwWatchSource==='function'&&fwWatchSource()))return null;
  const active=()=>valid()&&permitted();
  const wrap=document.createElement('aside'),stats=document.createElement('span');
  wrap.className='fw-sportpuls';wrap.setAttribute('aria-label','Persönlicher Trainingspuls');
@@ -1252,9 +1253,11 @@ function fwSportPuls(owner,valid,running){
  },()=>{segment++;if(!ended)svg.style.display='none'});
  panel.className='fw-sensor';panel.open=true;panel.querySelector('button').textContent='Puls verbinden';
  const section=panel.querySelector('section');
- const note=section.querySelector('p'),help=section.querySelector('details');
+ const note=section.querySelector('p'),help=section.querySelector('details')||document.createElement('details');
+ if(!help.querySelector('summary'))help.append(document.createElement('summary'));
  note.textContent='Nur für dich. Ø und Maximum basieren auf bis zu einer Messung pro Sekunde im Vordergrund. Keine Speicherung.';
- help.append(note);help.querySelector('summary').textContent='Sensor & Zonen';
+ if(!plugin){help.className='hz-sensor-help fw-watch-zones';note.textContent='Die Zone richtet sich nach deiner maximalen Herzfrequenz.'}
+ help.append(note);help.querySelector('summary').textContent=plugin?'Sensor & Zonen':'Pulszonen';
  const label=document.createElement('label');label.textContent='Eigene HFmax für Zonen (optional)';label.append(limit);help.append(label);
  const value=section.querySelector('strong');
  function updateZone(){
