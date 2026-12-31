@@ -25,6 +25,7 @@
           if(text&&await request('antwort',{text}))sub.querySelector('input').value='';
           return false;
         },'Senden',null);
+        bindKommentare(dlg,d,s,uid,sub.querySelector('form'));
         const panel=sub.querySelector('[data-thread]'),status=sub.querySelector('[role=status]');
         let busy=false;
         async function request(kind,data={}){
@@ -35,7 +36,7 @@
             if(!sub.open||uid!==P696Tracker.owner())return false;
             if(!Array.isArray(r?.kommentare))throw Error();
             status.textContent='';action.textContent='Kommentare · '+r.kommentare.length;
-            panel.innerHTML=r.kommentare.map(k=>'<div data-comment="'+esc(k.id)+'"><p><b>'+esc(k.meins?'Du':k.name||'Team')+'</b> '+esc(k.text)+'</p><div>'+
+            panel.innerHTML=r.kommentare.map(k=>'<div data-comment="'+esc(k.id)+'"><p><b>'+esc(k.meins?'Du':k.name||'Team')+'</b> '+kommentarText(s,k.text)+'</p><div>'+
               ['😂','🔥','👏','❤️','🚀'].map(icon=>'<button type="button" data-emoji="'+icon+'" aria-pressed="'+(k.mein===icon)+'">'+icon+(Number(k.emojis?.[icon])||'')+'</button>').join('')+
               (k.weg?'<button type="button" data-remove aria-label="Kommentar löschen">×</button>':'')+'</div></div>').join('')||'<p>Schreib den ersten Kommentar.</p>';
             if(kind==='antwort'||kind==='diskussion')panel.scrollTop=panel.scrollHeight;
@@ -44,7 +45,7 @@
           finally{busy=false;}
         }
         panel.onclick=ev=>{
-          const btn=ev.target.closest('button');if(!btn)return;
+          const btn=ev.target.closest('button[data-remove],button[data-emoji]');if(!btn)return;
           const kommentar=btn.closest('[data-comment]').dataset.comment;
           if(btn.hasAttribute('data-remove')){
             if(!btn.dataset.sicher){btn.dataset.sicher='1';btn.textContent='Löschen?';return;}
@@ -223,10 +224,11 @@
       '<div class="p696sp-zwei"><button type="button" class="p696sp-knopf an" data-spiel="passt" data-id="'+esc(e.id)+'">Passt</button><button type="button" class="p696sp-knopf streichen" data-spiel="streichen" data-id="'+esc(e.id)+'">Streichen</button></div></li>';
     return '<div class="p696sp p696sp-seite" data-spiel-leitung>'+kopf('Nur für die Spielleitung sichtbar','Spielleitung',zurueck('team'))+
       '<div class="p696sp-drei3"><div class="p696sp-k"><b class="p696sp-heim">'+(z.angemeldet??0)+'</b><span>angemeldet</span></div><div class="p696sp-k"><b class="p696sp-heim">'+(z.heute_aktiv??0)+'</b><span>heute aktiv</span></div><div class="p696sp-k'+(z.zu_pruefen?' warm':'')+'"><b class="p696sp-heim">'+(z.zu_pruefen??0)+'</b><span>zu prüfen</span></div></div>'+
-      '<p class="p696sp-lbl">Zu prüfen</p>'+gemeldeteFotos(l)+(liste.length?'<ul class="p696sp-evliste">'+liste.map(karte).join('')+'</ul><p class="p696sp-leise klein">Läufe ab Gold-Pack und Zeiten unter den ersten drei einer Bestenliste stehen immer hier. Sie zählen schon, „Passt“ nimmt sie aus der Liste. Streichen rechnet Pack, Gold und Squad-Gold komplett zurück.</p>'+
-        (Number(z.zu_pruefen)>liste.length?'<p class="p696sp-leise klein">Gezeigt werden '+liste.length+' von '+esc(z.zu_pruefen)+'. Der Rest rückt nach.</p>':''):(l.fotos||[]).length?'':'<div class="p696sp-k"><p>Gerade ist nichts zu prüfen.</p></div>')+
+      ((liste.length||(l.fotos||[]).length)?'<p class="p696sp-lbl">Zu prüfen</p>':'')+gemeldeteFotos(l)+(liste.length?'<ul class="p696sp-evliste">'+liste.map(karte).join('')+'</ul><details class="rc-check-rules"><summary>Wie wird geprüft?</summary><p class="p696sp-leise klein">Läufe ab Gold-Pack und Zeiten unter den ersten drei einer Bestenliste stehen immer hier. Sie zählen schon, „Passt“ nimmt sie aus der Liste. Streichen rechnet Pack, Gold und Squad-Gold komplett zurück.</p></details>'+
+        (Number(z.zu_pruefen)>liste.length?'<p class="p696sp-leise klein">Gezeigt werden '+liste.length+' von '+esc(z.zu_pruefen)+'. Der Rest rückt nach.</p>':''):(l.fotos||[]).length?'':'<p class="rc-check-clear">Gerade ist nichts zu prüfen.</p>')+
+      aufgabeLeitHtml(s)+
       '<details class="p696sp-adminfold"><summary>Regeln &amp; Werte</summary><div class="p696sp-k p696sp-zeile zwischen"><div><b>Werte der Runde</b><span class="p696sp-leise klein">Anderer Sport ab '+esc(l.werte?.sport_min??s.werte?.sport_min??30)+' Minuten, Tagespack, Schatz, Pack-Limits</span></div><button type="button" class="p696sp-knopf" data-spiel="werte">Ändern</button></div>'+
-      '</details><p class="p696sp-lbl">Diese Woche</p>'+aufgabeLeitHtml(s)+
+      '</details>'+
       '<details class="p696sp-adminfold"><summary>Spielerfotos &amp; Nachträge</summary><div class="p696sp-k p696sp-zeile zwischen"><div><b>Spielerfotos hochladen</b><span class="p696sp-leise klein">Fotos des Vereins für die Spielerkarten</span></div><button type="button" class="p696sp-knopf" data-spiel="spielerfotos">Öffnen</button></div>'+
       '<div class="p696sp-k p696sp-zeile zwischen"><div><b>Einheit nachtragen</b><span class="p696sp-leise klein">nur bei App-Ausfall</span></div><button type="button" class="p696sp-knopf" data-spiel="nachtragen">Öffnen</button></div></details></div>';
   }
@@ -234,10 +236,14 @@
     const au=s.aufgabe;if(!au)return '';
     const f=(au.fotos||[]);
     const wo=aufgabeWochen(au),erste=wo[0],zweite=wo[1],satz=w=>w.titel?esc(w.titel):'noch nichts festgelegt',name=w=>w.nr<1?'Vor dem Start':au.vor_start?'Woche '+esc(w.nr):'Nächste Woche';
-    return '<div class="p696sp-k" data-aufgabe-leit><div class="p696sp-zeile zwischen"><div><b>'+(!erste?'Die Runde ist vorbei':au.vor_start?'Foto-Aufgabe vor dem Start: '+satz(erste):au.aufgabe?'Foto-Aufgabe: '+esc(au.aufgabe.titel):'Diese Woche noch keine Foto-Aufgabe')+'</b>'+
-      (zweite?'<span class="p696sp-leise klein">'+(zweite.titel||au.vor_start?name(zweite)+': '+satz(zweite):'Für nächste Woche noch nichts festgelegt')+'</span>':'')+'</div>'+(erste?'<button type="button" class="p696sp-knopf" data-spiel="aufgabe-setzen">Festlegen</button>':'')+'</div>'+
-      (f.length?'<ul class="p696sp-liste">'+f.map(x=>'<li class="'+(x.gestrichen?'weg':'')+'"><span>'+esc(x.name)+' · '+esc(wann(x.am))+(x.gestrichen?' · gestrichen':'')+'</span>'+
-        (x.gestrichen?'':'<button type="button" class="p696sp-knopf" data-spiel="foto" data-ref="'+esc(x.ref)+'" data-titel="'+esc(x.name)+'">Ansehen</button>')+'</li>').join('')+'</ul>':'')+'</div>';
+    return '<section data-aufgabe-leit><div class="rc-task-photo"><span class="p696sp-lbl">Diese Woche</span><b>'+(!erste?'Die Runde ist vorbei':au.vor_start?'Foto-Aufgabe vor dem Start: '+satz(erste):au.aufgabe?'Foto-Aufgabe: '+esc(au.aufgabe.titel):'Diese Woche noch keine Foto-Aufgabe')+'</b>'+
+      (zweite?'<span class="p696sp-leise klein">'+(zweite.titel||au.vor_start?name(zweite)+': '+satz(zweite):'Für nächste Woche noch nichts festgelegt')+'</span>':'')+(erste?'<button type="button" class="p696sp-knopf" data-spiel="aufgabe-setzen">Festlegen</button>':'')+'</div>'+
+      (f.length?'<details class="rc-entries"><summary><span>Einsendungen</span><b>'+f.length+'</b></summary><ul>'+f.map(x=>{
+        const info='<span><strong>'+esc(x.name)+'</strong><small>'+esc(wann(x.am))+'</small></span>';
+        return x.gestrichen?'<li class="rc-deleted">'+info+'<small>Gestrichen</small></li>':
+          '<li><button type="button" data-spiel="foto" data-ref="'+esc(x.ref)+'" data-titel="'+esc(x.name)+'" aria-label="Foto von '+esc(x.name)+' ansehen">'+info+
+          '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="m5 19 8-8 8 7"/></svg></button></li>';
+      }).join('')+'</ul></details>':'')+'</section>';
   }
   // 28 Eintrag oder Foto gestrichen: einmal zeigen, bis „Verstanden“, danach steht es mit Grund nur noch im Verlauf
   const gesehenKey=(d,id)=>'p696sp-gestrichen:'+(P696Tracker.owner?.()||'')+':'+id;
@@ -1256,6 +1262,7 @@
       finally{clearTimeout(warte);b.removeAttribute('aria-busy');}
     };
     dlg.querySelectorAll('[data-spiel]').forEach(bindSpiel);
+    bindKommentare(dlg,d,s,introOwner);
     // Eingabetaste schickt den Kommentar ab
     dlg.querySelectorAll('[data-fotokommentare] input').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();i.parentElement.querySelector('button').click();}});
     const desk=dlg.querySelector('.rc-objects');

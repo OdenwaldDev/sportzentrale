@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1107',v:'0.99.1107',datum:'2026-12-31',titel:'Gemeinsamer Lauf',kurz:'Fehlende Startzeit ergänzen',punkte:[{t:'Unter „Gemeinsamer Lauf“ kannst du die fehlende Uhrzeit eines bestätigten Screenshot-Laufs einmal ergänzen. Gemeinsame Fotos zeigen die Laufgruppe. Mit @ verlinkst du Teammitglieder.',r:'team'}]},
   {id:'0.99.1106',v:'0.99.1106',datum:'2026-12-31',titel:'Direkt zur Anfrage',kurz:'Deine Nachricht hat Vorrang',punkte:[{t:'Eine verspätete Erinnerung verdeckt die gerade geöffnete Anfrage nicht mehr.',r:'team'}]},
   {id:'0.99.1105',v:'0.99.1105',datum:'2026-12-31',titel:'Mitteilungen',kurz:'Bleib am Ball',punkte:[{t:'Sind Mitteilungen aus, erinnert dich die App frühestens nach sieben Tagen wieder. Beim Training bleibt der Hinweis verborgen.',r:'team'}]},
   {id:'0.99.1104',v:'0.99.1104',datum:'2026-12-31',titel:'Uhr verbinden',kurz:'Mehr Übersicht beim Einrichten',punkte:[{t:'Die Schritte zur Verbindung deiner Uhr sind auf kleinen und großen Bildschirmen klarer gegliedert.',r:'team'}]},

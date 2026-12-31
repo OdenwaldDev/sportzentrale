@@ -398,7 +398,8 @@
     const sub=blatt(dlg,'Gemeinsamer Lauf','<p>Mit wem bist du gelaufen? Jeder trägt seinen Lauf selbst ein, das Foto reicht einmal.'+(min?' Es zählt für alle, die zur selben Zeit gelaufen sind. Zwischen euren Starts liegen höchstens '+esc(min)+' Minuten.':'')+'</p>'+
       '<p class="p696sp-leise">'+gemSatz(g)+'</p>'+
       (gemZahl(g)?'<p class="p696sp-gemzahl" data-gemzahl><b>'+gemZahl(g)+'</b>'+(gemVoll(g)?'<br>Mehr Packs gibt es dafür diese Woche nicht.'+(g.lager_woche?'':' Das Trainingslager zählt extra.')+' Das Doppelpass-Pack bleibt möglich.':'')+'</p>':'')+
-      (g.start_fehlt?'<p class="p696sp-hinweis p696sp-achtung" data-startfehlt>In deinem Lauf von heute fehlt die Startzeit. Darum zählt ein Foto heute nicht für dich.</p>':'')+
+      (g.start_fehlt?'<p class="p696sp-hinweis p696sp-achtung" data-startfehlt>Für die gemeinsame Wertung fehlt deine Startzeit.</p>':'')+
+      '<button type="button" class="p696sp-neben" data-startnachtrag>Startzeit ergänzen</button>'+
       ((g.abgedeckt||[]).length?'<p class="p696sp-hinweis p696sp-gut">'+esc(g.abgedeckt.join(', '))+' '+(g.abgedeckt.length===1?'hat':'haben')+' dich schon mit Foto eingetragen.'+(min&&!(g.gruppe>1)?' Es zählt, sobald eure Läufe zeitlich zusammenpassen.':'')+'</p>':'')+
       '<div class="p696sp-mitgewaehlt" data-gewaehlt role="group" aria-label="Gewählte Mitläufer"></div><p class="p696sp-hinweis p696sp-achtung" data-anderezeit role="status" hidden></p>'+
       '<label class="p696sp-suche">Mitspieler suchen<input type="search" name="suche" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Name eintippen" maxlength="60"></label>'+
@@ -411,6 +412,36 @@
         const pk=(r.packs||[]).find(x=>!x.tag||!r.tag||x.tag===r.tag),da=(r.mitspieler||[]).filter(x=>mit.has(x.id));
         msg(pk?'Eingetragen. Dein Bonus-Pack wartet.':r.gruppe>1&&gemVoll(r)?'Eingetragen. Ein Pack gibt es dafür nicht mehr, du hattest diese Woche schon '+Number(r.woche_max)+'.':r.start_fehlt||da.length&&da.every(andereZeit)?'Eingetragen. Ein Pack gibt es dafür nicht, weil eure Läufe nicht zur selben Zeit waren oder eine Startzeit fehlt.':'Eingetragen. Das Pack kommt, sobald das Foto da ist oder die Strecke passt.');
         if(pk)sub.danach=()=>packOeffnen(dlg,d,pk,refresh,msg);},'Übernehmen',refresh);
+    const nachtrag=sub.querySelector('[data-startnachtrag]');
+    nachtrag.onclick=async()=>{
+      if(nachtrag.disabled||uid!==P696Tracker.owner())return;
+      nachtrag.disabled=true;
+      const aktuell=()=>sub.open&&dlg.open&&uid===P696Tracker.owner();
+      const status=sub.querySelector('.p696sp-status');
+      try{
+        const offen=await P696Tracker.rpc('p696_startnachtrag',{c:d.id},uid);
+        if(!aktuell())return;
+        if(!offen.length){status.textContent='Kein bestätigter Screenshot-Lauf ohne Startzeit.';return;}
+        const optionen=offen.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.tag.split('-').reverse().join('.')+' · '+(x.meter/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' km · '+Math.floor(x.sekunden/60)+':'+String(x.sekunden%60).padStart(2,'0'))+'</option>').join('');
+        const edit=blatt(sub,'Startzeit ergänzen','<label>Lauf<select name="lauf">'+optionen+'</select></label><label>Startzeit · deutsche Zeit<input type="time" step="60" name="start" required></label><p class="p696sp-hinweis">Übernimm die Uhrzeit aus deiner Aufzeichnung. Sie lässt sich nur einmal ergänzen.</p>',async f=>{
+          if(!aktuell()||!edit.open)return false;
+          if(!f.get('start'))throw Error('Bitte gib die Startzeit ein.');
+          const r=await P696Tracker.rpc('p696_startnachtrag',{c:d.id,eid:f.get('lauf'),zeit:f.get('start')},uid);
+          if(!aktuell()||!r?.ok)return false;
+          sub.geaendert=true;status.textContent='Startzeit gespeichert.';
+          try{
+            const neu=await P696Tracker.rpc('p696_spiel',{c:d.id,aktion:'gemeinsam_stand',p:{}},uid);
+            if(!aktuell())return;
+            Object.assign(g,neu);
+            for(const x of leute){const y=neu.mitspieler?.find(m=>m.id===x.id);if(y)Object.assign(x,y);}
+            if(!g.start_fehlt)sub.querySelector('[data-startfehlt]')?.remove();
+            zeichne();
+          }catch{if(aktuell())status.textContent='Startzeit gespeichert. Öffne den gemeinsamen Lauf erneut.';}
+        },'Startzeit speichern');
+        edit.ohneNeuladen=true;
+      }catch{if(aktuell())status.textContent='Läufe konnten nicht geladen werden. Bitte erneut versuchen.';}
+      finally{if(aktuell())nachtrag.disabled=false;}
+    };
     sub.nurBeiAenderung=true;
     sub.querySelector('form').insertAdjacentHTML('beforeend','<p class="p696sp-fuss">Das Bonus-Pack kommt zusätzlich zum Pack für den Lauf.</p>');
     const suche=sub.querySelector('input[name=suche]'),treffer=sub.querySelector('[data-treffer]'),chips=sub.querySelector('[data-gewaehlt]');
@@ -632,16 +663,144 @@
   // Bonus-Pack im Verlauf; die Foto-Aufgabe steht so auch auf „Vor dem Start“ (527)
   const rundenFoto=x=>x.typ==='bonus'&&!x.gestrichen&&x.status!=='gestrichen'&&typeof x.foto==='string'&&
     ((x.quelle==='aufgabe'&&x.foto.startsWith('a:'))||(['gemeinsam','lager'].includes(x.quelle)&&x.foto.startsWith('g:')));
+  // Eine Foto-ID, ein Gespräch. Die einzelnen Pack-Buchungen bleiben unverändert.
+  function gemeinsameFotos(liste){
+    const gruppen=new Map(),sichtbar=[];
+    for(const x of liste){
+      if(!rundenFoto(x)||!x.foto.startsWith('g:')){sichtbar.push(x);continue;}
+      const alt=gruppen.get(x.foto);
+      if(alt){
+        alt.meins=alt.meins||x.meins;
+        // Kommentare hängen an der Foto-ID, die älteren Reaktionen jeweils am Pack.
+        if(x.id!==alt.id&&x.daumen>0&&!alt.weitereLikes.some(row=>row.id===x.id))alt.weitereLikes.push(x);
+        continue;
+      }
+      const beitrag={...x,weitereLikes:[]};
+      gruppen.set(x.foto,beitrag);sichtbar.push(beitrag);
+    }
+    return sichtbar;
+  }
+  function gruppenReaktionen(s,x){
+    if(!x.weitereLikes?.length||!(s.teilnahme||s.spielleitung===true&&s.vorschau===true))return '';
+    const zeilen=x.weitereLikes.map(row=>'<div class="p696sp-zeile zwischen"><span>'+esc(row.name)+'</span>'+evDaumen(s,row)+'</div>');
+    return '<details class="rc-antworten"><summary>Weitere Reaktionen</summary>'+zeilen.join('')+'</details>';
+  }
+  function laufgruppeText(s,x){
+    if(!rundenFoto(x)||!x.foto.startsWith('g:')||s.spiel?.vor_start||!Array.isArray(x.laufgruppe))return '';
+    const zeilen=s.tabelle?.zeilen||[];
+    const gruppe=[...new Set(x.laufgruppe)].map(id=>zeilen.find(r=>r.spieler===id&&id&&Number.isFinite(r.meter)&&r.meter>=0&&r.name));
+    if(!gruppe[0])return '';
+    const [von,...mit]=gruppe.filter(Boolean).map(r=>'<button type="button" class="p696sp-link rc-mention" aria-haspopup="dialog" data-rc-person="'+esc(r.spieler)+'">'+esc(r.name)+'</button>');
+    if(!mit.length)return '';
+    const letzter=mit.pop();
+    return von+' ist mit '+(mit.length?mit.join(', ')+' und ':'')+letzter+' gelaufen';
+  }
   function bonusKarte(s,x){
     const titel=x.quelle==='mauer'?'Schallmauer geknackt':x.quelle==='lager'?'Trainingslager':x.quelle==='gemeinsam'?'Gemeinsam gelaufen':x.quelle==='doppelpass'?'Doppelpass':x.quelle==='aufgabe'?'Foto-Aufgabe':x.quelle==='wochenziel'?'Wochenziel geschafft':x.quelle==='stempel'?'Stempelkarte':'Bonus-Pack';
-    return '<li class="p696sp-k p696sp-ev bonus">'+kopfz(esc(titel),x)+'<p class="p696sp-evtext">'+esc(x.name)+' · '+esc(x.text||'')+'</p>'+
+    const gruppe=laufgruppeText(s,x);
+    return '<li class="p696sp-k p696sp-ev bonus">'+(gruppe?kopfz(gruppe,x):kopfz(esc(titel),x)+'<p class="p696sp-evtext">'+esc(x.name)+' · '+esc(x.text||'')+'</p>')+
       '<div class="p696sp-zeile zwischen unten"><span class="p696sp-pmarke" style="--garn:'+GARN[x.stufe]+'">'+esc(STUFE[x.stufe].toUpperCase())+'-PACK</span>'+verfallen(x)+'<span class="p696sp-zeile">'+
-      (rundenFoto(x)?'<button type="button" class="p696sp-knopf" data-spiel="foto" data-ref="'+esc(x.foto)+'" data-titel="'+esc(x.name+' · '+(x.text||''))+'">Foto</button>':'')+evDaumen(s,x)+'</span></div>'+fotoKommentare(s,x)+'</li>';
+      (rundenFoto(x)?'<button type="button" class="p696sp-knopf" data-spiel="foto" data-ref="'+esc(x.foto)+'" data-titel="'+esc(x.name+' · '+(x.text||''))+'">Foto</button>':'')+evDaumen(s,x)+'</span></div>'+gruppenReaktionen(s,x)+fotoKommentare(s,x)+'</li>';
   }
   // Kommentare unter einem Foto der Runde (531). Ein älterer Server liefert keine, dann steht hier nichts.
+  // Erwähnungen bleiben im Klartext. Keine Konto-IDs im Beitrag und kein separates Adressbuch.
+  function kommentarProfile(s){
+    if(s.spiel?.vor_start)return [];
+    const liste=s.tabelle?.zeilen||[],namen=new Map();
+    for(const x of liste){
+      const name=String(x.name||'').trim().normalize('NFC');
+      if(!name||/[@\r\n]/.test(name))continue;
+      const key=name.toLocaleLowerCase('de');
+      namen.set(key,namen.has(key)||!x.spieler||!Number.isFinite(x.meter)||x.meter<0?null:{name,id:String(x.spieler)});
+    }
+    return [...namen.values()].filter(Boolean).sort((a,b)=>b.name.length-a.name.length);
+  }
+  function kommentarText(s,text){
+    const t=String(text||'');
+    if(!t.includes('@'))return esc(t);
+    const rows=kommentarProfile(s);
+    let at=0,html='';
+    for(const m of t.matchAll(/(?:^|[\s([{])@/gu)){
+      const start=m.index+m[0].length-1;
+      const row=rows.find(x=>t.startsWith(x.name,start+1)&&!/^[\p{L}\p{N}_-]/u.test(t.slice(start+x.name.length+1)));
+      if(!row)continue;
+      html+=esc(t.slice(at,start))+'<button type="button" class="rc-mention" data-rc-person="'+esc(row.id)+'" aria-haspopup="dialog">@'+esc(row.name)+'</button>';
+      at=start+1+row.name.length;
+    }
+    return html+esc(t.slice(at));
+  }
+  let mentionNr=0;
+  function bindKommentare(dlg,d,s,owner,feed=dlg.querySelector('[data-spiel-verlauf]')){
+    if(!feed)return;
+    const valid=()=>dlg.open&&feed.isConnected&&owner===P696Tracker.owner()&&states.get(d)===s;
+    feed.onclick=ev=>{
+      const btn=ev.target.closest('button[data-rc-person]');
+      if(!btn||!valid()||s.spiel?.vor_start)return;
+      const id=btn.dataset.rcPerson,x=s.tabelle?.zeilen?.find(r=>r.spieler&&String(r.spieler)===id);
+      if(!x||!Number.isFinite(x.meter)||x.meter<0)return;
+      blatt(dlg,'Laufprofil',laufprofil(s,x,id,true),null,'',null,()=>{if(btn.isConnected)btn.focus({preventScroll:true});});
+    };
+    for(const input of feed.querySelectorAll('.p696sp-kommentarzeile input,input[name=antwort]')){
+      if(input.dataset.rcBound)continue;
+      input.dataset.rcBound='1';
+      const box=document.createElement('div'),id='rc-mentions-'+(++mentionNr);
+      box.className='rc-mentions';box.hidden=true;box.id=id;
+      box.setAttribute('role','listbox');box.setAttribute('aria-label','Mitspieler');
+      (input.closest('.p696sp-kommentarzeile')||input).after(box);
+      input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');
+      input.setAttribute('aria-controls',id);input.setAttribute('aria-expanded','false');
+      let active=-1;
+      const close=()=>{box.hidden=true;box.replaceChildren();active=-1;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant')};
+      function render(ev){
+        close();
+        if(!valid()||ev.isComposing||input.selectionStart!==input.selectionEnd)return;
+        const end=input.selectionStart,before=input.value.slice(0,end),tail=input.value.slice(end);
+        const match=before.match(/(?:^|[\s([{])@([^@\r\n]{0,80})$/u);
+        if(!match)return;
+        const clean=t=>t.toLocaleLowerCase('de').normalize('NFD').replace(/\p{M}/gu,'');
+        const q=clean(match[1]),prefix=before.slice(0,end-match[1].length);
+        const rows=kommentarProfile(s).filter(x=>clean(x.name).includes(q))
+          .sort((a,b)=>a.name.localeCompare(b.name,'de')).slice(0,5);
+        for(const row of rows){
+          const value=prefix+row.name+(!tail||!/^\s/u.test(tail)?' ':'')+tail;
+          if(value.length>input.maxLength)continue;
+          const el=document.createElement('div');
+          el.id=id+'-'+box.childElementCount;el.setAttribute('role','option');el.setAttribute('aria-selected','false');
+          el.textContent='@'+row.name;
+          el.onmousedown=e=>e.preventDefault();
+          el.onclick=()=>{
+            if(!valid()||!el.isConnected||input.value!==before+tail||!kommentarProfile(s).some(x=>x.id===row.id&&x.name===row.name))return close();
+            input.value=value;const pos=value.length-tail.length;
+            input.focus({preventScroll:true});input.setSelectionRange(pos,pos);
+            input.dispatchEvent(new Event('input',{bubbles:true}));close();
+          };
+          box.append(el);
+        }
+        if(box.childElementCount){
+          box.hidden=false;input.setAttribute('aria-expanded','true');
+          if(document.activeElement===input)box.scrollIntoView({block:'nearest'});
+        }
+      }
+      input.addEventListener('input',render);
+      input.addEventListener('click',render);
+      input.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==input)close()},160));
+      input.addEventListener('keydown',e=>{
+        if(box.hidden||e.isComposing)return;
+        if(!['ArrowDown','ArrowUp','Escape','Enter'].includes(e.key))return;
+        e.preventDefault();e.stopImmediatePropagation();
+        if(e.key==='Escape')return close();
+        if(e.key==='Enter')return box.children[Math.max(0,active)].click();
+        const count=box.childElementCount;
+        active=e.key==='ArrowDown'?(active+1)%count:(active<0?count-1:(active+count-1)%count);
+        [...box.children].forEach((el,i)=>el.setAttribute('aria-selected',String(i===active)));
+        input.setAttribute('aria-activedescendant',box.children[active].id);
+        box.children[active].scrollIntoView({block:'nearest'});
+      },true);
+    }
+  }
   function fotoKommentare(s,x){
     if(!rundenFoto(x)||!Array.isArray(x.kommentare))return '';
-    const zeilen=x.kommentare.map(k=>'<p><span><b>'+esc(k.name)+'</b> '+esc(k.text)+'</span>'+
+    const zeilen=x.kommentare.map(k=>'<p><span><b>'+esc(k.name)+'</b> '+kommentarText(s,k.text)+'</span>'+
         (k.weg?'<button type="button" class="p696sp-kweg" data-spiel="fotokommentar-weg" data-id="'+esc(k.id)+'" aria-label="Kommentar von '+esc(k.name)+' löschen">Löschen</button>':'')+'</p>');
     const mehr=zeilen.length-2;
     const archiv=mehr>0?'<details class="rc-antworten"><summary><span>'+mehr+' '+(mehr===1?'älterer Kommentar':'ältere Kommentare')+'</span><span>Weniger anzeigen</span></summary>'+zeilen.slice(0,-2).join('')+'</details>':'';
@@ -651,7 +810,7 @@
   // 04 Verlauf mit Daumen. Jedes Ereignis genau einmal. Nie eine Route, nie wer gemeldet hat.
   // „Alle“ ist der Standard und zeigt alles zusammen, neueste zuerst, geteilte Beiträge mitten in der Liste. „Fotos“ zeigt nur Bilder und Beiträge (Lukas, 29.12.2026).
   function spielVerlaufHtml(d,s){
-    const vor=!!s.spiel?.vor_start,f=vor?'alle':s.filter||'alle',liste=s.spielverlauf?.eintraege||[];
+    const vor=!!s.spiel?.vor_start,f=vor?'alle':s.filter||'alle',liste=gemeinsameFotos(s.spielverlauf?.eintraege||[]);
     const alle=vor?liste.filter(x=>rundenFoto(x)&&x.quelle==='aufgabe'):f==='fotos'?liste.filter(rundenFoto):
       liste.filter(x=>['einheit','schatz','bonus','duell','angriff','pause'].includes(x.typ)&&!(f==='alle'&&spielerBlick(d,s)&&(x.gestrichen||x.status==='gestrichen')));  // Vorschau der Spielleitung ohne Gestrichenes (0.99.971)
     // „Meine“ filtert auf dem Gerät. Eigene Einträge in Prüfung sind immer dabei, auch wenn der Verlauf so weit nicht zurückreicht.
@@ -670,7 +829,7 @@
     // Kommentare zum Lauf hängen an der Einheit (0.99.680). Fotos kommen über „Beitrag teilen“ und die Aufgaben, die Laufbilder der alten Laufpost gibt es hier nicht mehr (0.99.732).
     const geteilt=new Map((d.sichtbar||[]).map(r=>[r.id,r]));
     const team=x=>{const r=x.lauf&&geteilt.get(x.lauf);if(!r)return '';
-      return '<div class="p696sp-kommentare">'+(r.kommentare||[]).map(k=>'<p><b>'+esc(k.name)+'</b> '+esc(k.text)+(d.admin?' <button type="button" class="p696sp-link klein" data-go="moderieren/'+esc(k.id)+'">Entfernen</button>':'')+'</p>').join('')+
+      return '<div class="p696sp-kommentare">'+(r.kommentare||[]).map(k=>'<p><b>'+esc(k.name)+'</b> '+kommentarText(s,k.text)+(d.admin?' <button type="button" class="p696sp-link klein" data-go="moderieren/'+esc(k.id)+'">Entfernen</button>':'')+'</p>').join('')+
         (s.teilnahme?'<div class="p696sp-kommentarzeile"><input name="text'+esc(r.id)+'" maxlength="450" autocomplete="off" aria-label="Kommentar zu diesem Lauf" placeholder="Kommentar"><button type="button" class="p696sp-knopf" data-go="kommentar/'+esc(r.id)+'" aria-label="Senden"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div>':'')+'</div>';};
     const melde=x=>meldeKnopf(s,x,x.einheit);
     const karte=x=>{
