@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1099', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1100', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20887,6 +20887,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1100',v:'0.99.1100',datum:'2026-12-31',titel:'Uhrenhilfe',kurz:'Weiter nach dem Store-Wechsel',punkte:[{t:'Wenn die App neu startet, kannst du innerhalb von 30 Minuten beim letzten Testschritt weitermachen.'}]},
   {id:'0.99.1099',v:'0.99.1099',datum:'2026-12-31',titel:'Jetzt verbinden',kurz:'Deine Uhr im Training',punkte:[{t:'Die Einrichtung zeigt dir den passenden Weg für dein Handy.'}]},
   {id:'0.99.1098',v:'0.99.1098',datum:'2026-12-31',titel:'Live-Puls',kurz:'Deine Uhr einrichten',punkte:[{t:'Nach der Health-Auswahl führt dich die Anleitung auf unterstützten Geräten durch die Schritte auf deiner Uhr.'}]},
   {id:'0.99.1097',v:'0.99.1097',datum:'2026-12-31',titel:'Run Club und Pump Club',kurz:'Mörlini und Wochenvergleich',punkte:[{t:'Der Wrestling-Link im Laufalbum entfällt.'},{t:'Tippe im Trainingsverlauf auf einen Balken. Du siehst den genauen Zeitraum, Trainingstage und Sätze sowie erfasste Satzzeiten und deine Einschätzungen.'}]},
@@ -27034,7 +27035,18 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
   const box=document.querySelector('#panel-home[data-bereich="gesundheit"] .hz-form');
   const setup=box?.sportSetup?.(id,manual);
   if(!setup)return false;
-  if(!manual&&!sportFaellig(id,lernen))return true;
+  const betaKey='sv_watch_return:'+setup.os+':'+id;
+  function betaStand(step){
+   try{
+    if(step===null){localStorage.removeItem(betaKey);return}
+    if(step!==undefined){localStorage.setItem(betaKey,JSON.stringify([Date.now(),step]));return}
+    const [ts,n]=JSON.parse(localStorage.getItem(betaKey)||'[]'),age=Date.now()-ts;
+    if(Number.isSafeInteger(ts)&&age>=0&&age<1800000&&[0,1,2].includes(n))return n;
+    localStorage.removeItem(betaKey);
+   }catch{}
+  }
+  const resume=betaStand();
+  if(!manual&&resume===undefined&&!sportFaellig(id,lernen))return true;
   const el=document.createElement('dialog');
   el.className='sv-push-week sv-sport-start';
   el.setAttribute('aria-labelledby','sportSetupTitle');
@@ -27045,6 +27057,7 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
   let rev=0,health=false,index=0,erneut=null;
   const valid=()=>el.open&&(!parent||parent.open&&parent.isConnected)&&sportAktuell(id)&&box.isConnected&&!SVU.jugend_spieler;
   const close=done=>{
+   betaStand(null);
    if(valid()&&(!manual||done))void sportMerken(id,done);
    const refresh=valid()&&health;
    el.close();
@@ -27136,12 +27149,15 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
     ['SVBSC installieren','Aktualisiere SVBSC. Prüfe bei den Geräten, ob die Uhr angeboten wird.','Play Store öffnen','https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc']
    ];
    function page(n){
+    betaStand(null);
     const [title,body,label,url]=pages[n];
-    show(['intro','gps','health'][n],(ios?'TestFlight':'Google Play')+' · '+(n+1)+' / 3',title,body,label||'Zurück zur Einrichtung',url?()=>window.open(url,'_blank','noopener,noreferrer'):back,n<2?()=>page(n+1):back);
-    skip.textContent='Weiter';skip.hidden=n===2;
-    betaLink('Zurück',n?()=>page(n-1):back);
+    const open=()=>{betaStand(n);window.open(url,'_blank','noopener,noreferrer')};
+    const finish=()=>{betaStand(null);back()};
+    show(['intro','gps','health'][n],(ios?'TestFlight':'Google Play')+' · '+(n+1)+' / 3',title,body,label||'Zurück zur Einrichtung',url?open:finish,n<2?()=>page(n+1):finish);
+    skip.textContent=n===2?'Zur Einrichtung':'Weiter';skip.hidden=n===2&&ios;
+    betaLink('Zurück',n?()=>page(n-1):finish);
    }
-   page(0);
+   page(betaStand()??0);
   }
   function uhrHilfe(step=0){
    if(!valid())return;
@@ -27187,6 +27203,7 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
   el.onclose=()=>{rev++;el.remove();if(pushDialog?.el===el)pushDialog=null};
   document.body.append(el);
   try{el.showModal()}catch{el.remove();return false}
+  if(resume!==undefined)void beta(connect);
   pushDialog={el,id,check:()=>{
    if(!valid()){el.close();return}
    // Bei der Rückkehr nur lesen. Die Systemabfrage bleibt immer an einen Tipp gebunden.
