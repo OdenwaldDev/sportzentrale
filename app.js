@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1076', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1077', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20873,6 +20873,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1077',v:'0.99.1077',datum:'2026-12-31',titel:'Live-Puls',kurz:'Uhrenwerte beim Sport',punkte:[{t:'Bei schwankender Verbindung bleibt die neuere Pulsmessung sichtbar. Alte Werte verlängern die Anzeige nicht.'}]},
   {id:'0.99.1076',v:'0.99.1076',datum:'2026-12-31',titel:'696 Feed',kurz:'Aufgabenfotos',punkte:[{t:'Wenn ein Bild beschädigt ankommt, kannst du es direkt im Feed erneut laden.'}]},
   {id:'0.99.1075',v:'0.99.1075',datum:'2026-12-31',titel:'696 Feed',kurz:'Fotokommentare',punkte:[{t:'Unter Fotos siehst du die zwei neuesten Kommentare. Ältere Antworten öffnest du mit einem Tipp.'}]},
   {id:'0.99.1074',v:'0.99.1074',datum:'2026-12-31',titel:'696 Feed',kurz:'Wischen und reagieren',punkte:[{t:'Wische auch über den Daumen zum Scrollen. Halte ihn für die Emoji-Auswahl gedrückt. Die Zahl zeigt dir, wer reagiert hat.'}]},
@@ -48181,7 +48182,8 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
      // Eine ältere Messung darf weder die Anzeige ersetzen noch deren Ablauf verschieben.
      if(!value.hidden&&link.lastWatch&&ageMillis>link.lastWatch.age+Math.max(Date.now()-link.lastWatch.time,performance.now()-link.lastWatch.tick))return;
      if(source.apple&&typeof svWatchTraining==='function')svWatchTraining(owner,link.sent-ageMillis);
-     link.lastWatch={time:link.sent,tick:link.tick,age:ageMillis};
+     // Das native Messalter gilt bei Empfang. Nur die Ablaufgrenze rechnet konservativ ab Anfragebeginn.
+     link.lastWatch={time:Date.now(),tick:performance.now(),age:ageMillis};
      clearTimeout(link.expiry);
      link.seen=true;link.retryUntil=0;
      link.expiry=setTimeout(gap,15000-age);
@@ -74107,7 +74109,9 @@ function fwWatchToggle(){
    if(unwatch.suspended()||!Number.isInteger(sample.bpm)||sample.bpm<25||sample.bpm>250||
       !Number.isInteger(sample.age)||sample.age<0||elapsed(sample)>=15000){watch.missing=true;clear();return}
    // Auch die neueste Abfrage kann eine ältere Messung aus dem Uhrenspeicher liefern.
-   if(point&&sample.age>elapsed(point))return;
+   // Beide Messalter auf den Empfang beziehen. Für den Ablauf bleibt der frühere Anfragebeginn maßgeblich.
+   if(point&&sample.age>elapsed(point.received))return;
+   sample.received={time:Date.now(),tick:performance.now(),age:sample.age};
    if(source.apple)svWatchTraining(uid,time-sample.age);
    watch.missing=false;point=sample;clearTimeout(expiry);
    expiry=setTimeout(()=>{if(point===sample)clear()},Math.max(1,15000-elapsed(sample)));

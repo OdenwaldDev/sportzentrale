@@ -1130,7 +1130,8 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
      // Eine ältere Messung darf weder die Anzeige ersetzen noch deren Ablauf verschieben.
      if(!value.hidden&&link.lastWatch&&ageMillis>link.lastWatch.age+Math.max(Date.now()-link.lastWatch.time,performance.now()-link.lastWatch.tick))return;
      if(source.apple&&typeof svWatchTraining==='function')svWatchTraining(owner,link.sent-ageMillis);
-     link.lastWatch={time:link.sent,tick:link.tick,age:ageMillis};
+     // Das native Messalter gilt bei Empfang. Nur die Ablaufgrenze rechnet konservativ ab Anfragebeginn.
+     link.lastWatch={time:Date.now(),tick:performance.now(),age:ageMillis};
      clearTimeout(link.expiry);
      link.seen=true;link.retryUntil=0;
      link.expiry=setTimeout(gap,15000-age);

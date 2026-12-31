@@ -80,7 +80,9 @@ function fwWatchToggle(){
    if(unwatch.suspended()||!Number.isInteger(sample.bpm)||sample.bpm<25||sample.bpm>250||
       !Number.isInteger(sample.age)||sample.age<0||elapsed(sample)>=15000){watch.missing=true;clear();return}
    // Auch die neueste Abfrage kann eine ältere Messung aus dem Uhrenspeicher liefern.
-   if(point&&sample.age>elapsed(point))return;
+   // Beide Messalter auf den Empfang beziehen. Für den Ablauf bleibt der frühere Anfragebeginn maßgeblich.
+   if(point&&sample.age>elapsed(point.received))return;
+   sample.received={time:Date.now(),tick:performance.now(),age:sample.age};
    if(source.apple)svWatchTraining(uid,time-sample.age);
    watch.missing=false;point=sample;clearTimeout(expiry);
    expiry=setTimeout(()=>{if(point===sample)clear()},Math.max(1,15000-elapsed(sample)));
