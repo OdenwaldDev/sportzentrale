@@ -97,6 +97,9 @@
         over?.classList.remove('aim');over=next;
         if(over){aimed=true;over.classList.add('aim');buzz()}
       };
+      // Erst der geöffnete Fächer übernimmt das Ziehen auf diesem Knopf.
+      b.addEventListener('touchmove',e=>{if(e.cancelable&&e.touches.length===1)e.preventDefault()},
+        {passive:false,signal:abort.signal});
       document.addEventListener('pointermove',move,opts);
       document.addEventListener('pointerup',e=>{
         if(e.pointerId!==pointer)return;
@@ -121,12 +124,18 @@
       cancel();blocked=null;
       const b=target(e);if(!b||b.disabled||e.button!==0||!e.isPrimary)return;
       const account=T.owner();
-      hold={x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
+      hold={button:b,id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
         hold=null;if(!account||account!==T.owner())return;blocked=b;reactionPicker(b,e.pointerId);
       },430)};
     },true);
-    document.addEventListener('pointermove',e=>{if(hold&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10)cancel()},true);
-    for(const type of ['pointerup','pointercancel','scroll','visibilitychange'])document.addEventListener(type,cancel,true);
+    // Nach einer abgebrochenen Ziehgeste erzeugen Browser beim Loslassen
+    // über demselben Knopf noch einen Klick. Der nächste Druck setzt ihn zurück.
+    const abandon=()=>{if(hold)blocked=hold.button;cancel()};
+    document.addEventListener('pointermove',e=>{
+      if(hold&&hold.id===e.pointerId&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10)abandon();
+    },true);
+    document.addEventListener('pointerup',cancel,true);
+    for(const type of ['pointercancel','scroll','visibilitychange'])document.addEventListener(type,abandon,true);
     window.addEventListener('pagehide',cancel,true);
     document.addEventListener('click',e=>{if(blocked&&target(e)===blocked&&e.detail){
       e.preventDefault();e.stopImmediatePropagation();blocked=null;
