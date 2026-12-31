@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1081',v:'0.99.1081',datum:'2026-12-31',titel:'Free Run',kurz:'Zeit mit Puls',punkte:[{t:'Nach dem Lauf zeigt ein Ring den Anteil deiner Laufzeit mit Pulsmessung. Darunter siehst du die Dauer pro Zone.'}]},
   {id:'0.99.1080',v:'0.99.1080',datum:'2026-12-31',titel:'Free Run',kurz:'Uhrenpuls nach dem Lauf',punkte:[{t:'Die Auswertung zeigt, wie lange deine Uhr Puls geliefert hat. Mit deiner HFmax siehst du die Zeit pro Zone.'}]},
   {id:'0.99.1079',v:'0.99.1079',datum:'2026-12-31',titel:'Fit-Inn',kurz:'Pulsverlauf mit Uhr',punkte:[{t:'Deine Uhrenmessungen ergänzen die Pulskurve, den Durchschnitt und den Höchstwert im Training. Pausen bleiben in der Kurve sichtbar.'}]},
   {id:'0.99.1078',v:'0.99.1078',datum:'2026-12-31',titel:'Fit-Inn',kurz:'Puls im Krafttraining',punkte:[{t:'Die Uhr steht im Training auch dann zur Auswahl, wenn die App keinen Brustgurt unterstützt. Mit deiner HFmax siehst du die aktuelle Zone.'}]},

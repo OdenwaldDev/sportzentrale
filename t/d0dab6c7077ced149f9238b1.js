@@ -447,6 +447,12 @@
         ?clock(measured)+' von '+clock(seconds)+' min mit Puls'
         :clock(measured)+' min mit Puls';
     }
+    function pulseShare(beatMs,seconds){
+      // Nur bei vergleichbarer Laufzeit einen Anteil zeigen. Messlücken nicht auf 100 % aufrunden.
+      const ratio=Number.isFinite(seconds)&&seconds>0&&beatMs<=seconds*1000?beatMs/(seconds*1000):null;
+      const label=ratio===null?'':ratio<.01?'&lt;1':ratio>.99&&ratio<1?'&gt;99':String(Math.round(ratio*1000)/10).replace('.',',');
+      return label?'<aside class="fr-pulse-share" style="--measured:'+ratio*360+'deg" aria-label="Messabdeckung '+label+' Prozent">'+label+' %<small>mit Puls</small></aside>':'';
+    }
     function pulseReview(run,seconds){
       if(junior||beatMs<5000)return '';
       const scale=laufSkala.get(run),max=Number(scale?.value);
@@ -461,7 +467,8 @@
         const duration=seconds?clock(seconds):'&lt; 1 s';
         return '<div data-pulse-zone="'+zone+'"><span>'+label+'</span><meter min="0" max="'+beatMs+'" value="'+ms+'" aria-label="'+label+'" aria-valuetext="'+(seconds?seconds+' s':'unter einer Sekunde')+'"></meter><time>'+duration+'</time></div>';
       }).join('');
-      return '<section class="fr-pulse-review"><section class="fr-pulse-head"><strong>'+pulseMean(seconds)+'</strong>'+(rows?'<span>HFmax '+max+' bpm</span>':'')+'</section><p>'+pulseCoverage(seconds)+'</p>'+rows+'</section>';
+      const coverage=pulseShare(beatMs,seconds);
+      return '<section class="fr-pulse-review">'+coverage+'<section class="fr-pulse-head"><strong>'+pulseMean(seconds)+'</strong>'+(rows?'<span>HFmax '+max+' bpm</span>':'')+'</section><p>'+pulseCoverage(seconds)+'</p>'+rows+'</section>';
     }
     const stopPulse=()=>{pulse?.stop?.();pulse=null;pulseRun=null};
     function attachPulse(run=null){
