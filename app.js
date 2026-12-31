@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1131', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1132', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20915,6 +20915,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1132',v:'0.99.1132',datum:'2026-12-31',titel:'Run Club',kurz:'Gerätewechsel',punkte:[{t:'Beim Wechsel zwischen Uhr und Handy wartet die Geräteanzeige auf deine neue Auswahl.',r:'team'}]},
   {id:'0.99.1131',v:'0.99.1131',datum:'2026-12-31',titel:'Run Club',kurz:'GPS-Aufzeichnung',punkte:[{t:'Wenn die Bestätigung gesicherter GPS-Punkte fehlschlägt, versucht die App es einmal erneut.',r:'team'}]},
   {id:'0.99.1130',v:'0.99.1130',datum:'2026-12-31',titel:'Run Club',kurz:'GPS nach dem Entsperren',punkte:[{t:'Bei laufender Aufzeichnung erkennt die App auf dem iPhone die Rückkehr aus der Bildschirmsperre über weitere Signale.',r:'team'}]},
   {id:'0.99.1129',v:'0.99.1129',datum:'2026-12-31',titel:'Dein Training',kurz:'Free Run, Pump Club und Health',punkte:[{t:'Zurück im Free-Run-Feed führt zum Start. Im Pump Club beginnt beim Gruppenwechsel ein neuer Entwurf. Dein Schlafvergleich kann schon nach der ersten Nacht der Woche erscheinen.',r:'team'}]},
@@ -89223,8 +89224,8 @@ const P696Zubehoer=(()=>{
   async function lesen(uid){
     if(!ok(uid))return null;
     if(konto!==uid){reset();konto=uid;}
-    if(cache!==undefined&&Date.now()-seit<60000)return cache;
     if(request)return request;
+    if(cache!==undefined&&Date.now()-seit<60000)return cache;
     const generation=epoch;
     request=P696Tracker.rpc('p696_zubehoer',{aktion:'lesen',p:{}},uid).then(data=>{
       if(!ok(uid)||generation!==epoch)return null;
@@ -89235,13 +89236,17 @@ const P696Zubehoer=(()=>{
   async function merken(uid,art,abgleich=false){
     if(!ok(uid))throw Error('Konto gewechselt.');
     if(konto!==uid){reset();konto=uid;}
-    const generation=++epoch;request=null;
-    const data=await P696Tracker.rpc('p696_zubehoer',{aktion:'merken',p:{art,abgleich}},uid);
-    if(!ok(uid)||generation!==epoch||data?.art!==art)throw Error('Auswahl nicht gespeichert.');
-    if(auto&&cache?.art!==art){auto.stop?.();auto=null;}
-    cache=data;seit=Date.now();
+    const generation=++epoch;
+    request=P696Tracker.rpc('p696_zubehoer',{aktion:'merken',p:{art,abgleich}},uid).then(data=>{
+      if(!ok(uid)||generation!==epoch||data?.art!==art)throw Error('Auswahl nicht gespeichert.');
+      if(auto&&cache?.art!==art){auto.stop?.();auto=null;}
+      cache=data;seit=Date.now();
+      return data;
+    }).finally(()=>{if(generation===epoch)request=null;});
+    const saved=await request;
+    if(generation!==epoch||!ok(uid))throw Error('Konto gewechselt.');
     if(sensorRoot)void sensor(uid,sensorRoot);
-    return data;
+    return saved;
   }
   async function sensor(uid,root){
     if(!ok(uid)||!root?.isConnected)return;
