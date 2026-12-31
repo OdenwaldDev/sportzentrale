@@ -51,13 +51,13 @@ function fwWatchToggle(){
   fwGurtZeigen();
  };
  const clear=()=>{
-  clearTimeout(expiry);point=null;render();
+  clearTimeout(expiry);point=null;watch.series=[];render();
  };
  const stop=()=>{
   if(FW.watchPulse!==watch)return;
   sequence++;clearInterval(interval);unwatch();FW.watchPulse=null;clear();
  };
- const watch={stop,name:source.name,hint:source.apple?fwAppleWatchHint():'',missing:false,value:()=>point&&valid()&&!unwatch.suspended()&&elapsed(point)<15000?point.bpm:null};
+ const watch={stop,series:[],name:source.name,hint:source.apple?fwAppleWatchHint():'',missing:false,value:()=>point&&valid()&&!unwatch.suspended()&&elapsed(point)<15000?point.bpm:null};
  const wake=()=>{
   if(!valid()){stop();return}
   if(unwatch.suspended()){sequence++;pending=null;clear();return}
@@ -83,6 +83,11 @@ function fwWatchToggle(){
    // Beide Messalter auf den Empfang beziehen. Für den Ablauf bleibt der frühere Anfragebeginn maßgeblich.
    if(point&&sample.age>elapsed(point.received))return;
    sample.received={time:Date.now(),tick:performance.now(),age:sample.age};
+   const measured=sample.received.tick-sample.age;
+   const prior=watch.series.at(-1);
+   if(prior&&measured-prior.tick>=15000)watch.series=[];
+   if(!prior||measured>prior.tick+250)watch.series.push({tick:measured,bpm:sample.bpm});
+   watch.series=watch.series.filter(x=>sample.received.tick-x.tick<=30000).slice(-12);
    if(source.apple)svWatchTraining(uid,time-sample.age);
    watch.missing=false;point=sample;clearTimeout(expiry);
    expiry=setTimeout(()=>{
@@ -136,7 +141,22 @@ function fwGurtZeigen(){
  if(status.textContent!==info)status.textContent=info;
  const current=h.querySelector('[data-now-bpm]');current.hidden=!value;
  current.textContent=value?value+' bpm':'';
- const label=h.querySelector('[data-kurve]'),series=FW.kurve||[];
+ const label=h.querySelector('[data-kurve]');
+ if(watch){
+  if(label.parentElement===h)b.before(label);
+  const now=performance.now();
+  const recent=value?(watch.series||[]).filter(x=>now>=x.tick&&now-x.tick<=30000):[];
+  label.hidden=recent.length<2;
+  if(label.hidden){label.replaceChildren();return}
+  const low=Math.min(...recent.map(x=>x.bpm)),high=Math.max(...recent.map(x=>x.bpm));
+  const span=Math.max(24,high-low),center=(high+low)/2;
+  const coords=recent.map(x=>[+(294-(now-x.tick)*.0096).toFixed(1),+(23-(x.bpm-center)*34/span).toFixed(1)]);
+  const [x,y]=coords.at(-1);
+  label.innerHTML='<svg class="fw-watch-plot" viewBox="0 0 300 46" aria-hidden="true"><path d="M6 23H294" stroke="currentColor" opacity=".16" stroke-dasharray="2 5"/><polyline fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="'+coords.join(' ')+'"/><circle fill="currentColor" cx="'+x+'" cy="'+y+'" r="4"/></svg>'+Math.round((recent.at(-1).tick-recent[0].tick)/1000)+' s · '+(low===high?low:low+' bis '+high)+' bpm';
+  return;
+ }
+ if(label.parentElement!==h)h.append(label);
+ const series=FW.kurve||[];
  label.hidden=series.length<2;
  if(label.hidden){label.textContent='';return}
  const values=series.map(x=>x.bpm),lo=Math.min(...values),hi=Math.max(...values);
