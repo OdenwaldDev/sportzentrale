@@ -470,6 +470,121 @@
   return {plaetzeHtml,fotoZeile,mitteilungsZeile,duellZeigen:id=>{(wahl[id]||(wahl[id]={})).tab='duell';},meineZeigen:id=>{(wahl[id]||(wahl[id]={})).filter='meine';},fotosVergessen,refresh,SCHRITTE,pruefText,nurGalerie,GALERIE_IPHONE,html,seite,reiter,kopfSeite,bind,blattZu:()=>{blattZu=Date.now();},zeitLesen,state:d=>states.get(d),tabelle:d=>!!d?.spiel,jugendListe:(rows,wert)=>goldListe(rows,true,true,wert),rangSortieren,anmeldung:d=>!!states.get(d)?.anmeldung};
 })();
 
+const P696Einladung=(()=>{
+  let konto='',nr=0,aktiv=null,laden=false,zuletzt=0,timer,wartung;
+  const reset=()=>{
+    nr++;konto='';laden=false;zuletzt=0;
+    clearTimeout(timer);clearInterval(wartung);
+    aktiv?.close();aktiv?.remove();aktiv=null;
+  };
+  const frei=()=>!window.__svbcOut&&!window.__SVBC_USER?.jugend_spieler&&!P696Tracker.state()?.run;
+  async function check(force=false){
+    const uid=P696Tracker.owner();
+    if(konto!==uid)reset();
+    if(!uid||!frei()||document.hidden||!navigator.onLine||aktiv||laden)return;
+    if(!force&&Date.now()-zuletzt<15000)return;
+    konto=uid;laden=true;zuletzt=Date.now();
+    const generation=nr,ok=()=>generation===nr&&P696Tracker.owner()===uid&&frei();
+    try{
+      const data=await P696Tracker.rpc('p696_laufgruppe',{c:null,aktion:'offen',p:{}},uid);
+      if(!ok()||document.hidden)return;
+      const x=data?.einladungen?.find(i=>i.id&&i.challenge&&Date.parse(i.bis)>Date.now());
+      if(!x)return;
+      if(document.querySelector('dialog[open]:not(.p696)')){
+        timer=setTimeout(()=>{if(ok())check(true)},15000);return;
+      }
+      const el=document.createElement('dialog');aktiv=el;
+      el.className='rc-einladung';el.setAttribute('aria-label','Einladung zum Gruppenlauf');
+      el.innerHTML='<header><small>696 RUN CLUB</small><h2>Gemeinsam laufen?</h2></header><p></p><div role="status"></div><footer><button type="button" value="nein">Diesmal nicht</button><button type="button" value="ja">Ja, zum Start</button></footer>';
+      el.querySelector('p').textContent=x.name+' lädt dich ein. Starte deine eigene Aufzeichnung bis '+new Date(x.bis).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr.';
+      const zu=()=>{if(aktiv===el){aktiv=null;clearInterval(wartung);}el.remove();};
+      el.onclose=zu;
+      document.body.append(el);el.showModal();
+      wartung=setInterval(()=>{if(!ok()||Date.parse(x.bis)<=Date.now()){el.close();zu();}},1000);
+      el.onclick=async ev=>{
+        const b=ev.target.closest('button');
+        if(!b||b.disabled||!ok()||!el.open)return;
+        const buttons=el.querySelectorAll('button');buttons.forEach(t=>t.disabled=true);
+        const status=el.querySelector('[role=status]');status.textContent='';
+        try{
+          const r=await P696Tracker.rpc('p696_laufgruppe',{c:x.challenge,aktion:b.value,p:{id:x.id}},uid);
+          if(!ok()||!el.open)return;
+          if(!r?.ok)throw Error();
+          el.close();zu();
+          if(b.value==='ja')await P696.einladungStart(x.challenge);
+          else if(ok())void check(true);
+        }catch{
+          if(el.open&&ok()){status.textContent='Antwort nicht bestätigt. Bitte erneut versuchen.';buttons.forEach(t=>t.disabled=false);}
+          else if(ok())void P696.open(x.challenge);
+        }
+      };
+    }catch{if(generation===nr)zuletzt=0;}
+    finally{if(generation===nr)laden=false;}
+  }
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void check(true)});
+  window.addEventListener('online',()=>void check(true));
+  return {check,reset};
+})();
+
+// Die Auswahl gilt für das Konto. Verbindung und Werte kommen ausschließlich vom aktuellen Gerät.
+const P696Zubehoer=(()=>{
+  let konto=null,cache,seit=0,request,epoch=0,sensorRoot=null,auto=null;
+  const labels={apple:'Apple Watch',galaxy:'Galaxy Watch',gurt:'Brustgurt',health:'Health',handy:'Handy'};
+  const ok=uid=>uid&&uid===P696Tracker.owner()&&!window.__svbcOut&&!window.__SVBC_USER?.jugend_spieler;
+  function reset(){
+    epoch++;konto=null;cache=undefined;seit=0;request=null;
+    auto?.stop?.();auto=null;sensorRoot=null;
+  }
+  async function lesen(uid){
+    if(!ok(uid))return null;
+    if(konto!==uid){reset();konto=uid;}
+    if(cache!==undefined&&Date.now()-seit<60000)return cache;
+    if(request)return request;
+    const generation=epoch;
+    request=P696Tracker.rpc('p696_zubehoer',{aktion:'lesen',p:{}},uid).then(data=>{
+      if(!ok(uid)||generation!==epoch)return null;
+      cache=data;seit=Date.now();return data;
+    }).finally(()=>{if(generation===epoch)request=null;});
+    return request;
+  }
+  async function merken(uid,art,abgleich=false){
+    if(!ok(uid))throw Error('Konto gewechselt.');
+    if(konto!==uid){reset();konto=uid;}
+    const generation=++epoch;request=null;
+    const data=await P696Tracker.rpc('p696_zubehoer',{aktion:'merken',p:{art,abgleich}},uid);
+    if(!ok(uid)||generation!==epoch||data?.art!==art)throw Error('Auswahl nicht gespeichert.');
+    if(auto&&cache?.art!==art){auto.stop?.();auto=null;}
+    cache=data;seit=Date.now();
+    if(sensorRoot)void sensor(uid,sensorRoot);
+    return data;
+  }
+  async function sensor(uid,root){
+    if(!ok(uid)||!root?.isConnected)return;
+    if(konto!==uid){reset();konto=uid;}
+    sensorRoot=root;
+    const mode=await lesen(uid).catch(()=>null);
+    if(!mode||!ok(uid)||sensorRoot!==root||!root.isConnected||auto===root||document.hidden||root.open||!root.passt?.())return;
+    if(!['apple','galaxy'].includes(mode.art))return;
+    const watch=root.querySelector('button[data-watch-source]');
+    if(!watch||watch.disabled||watch.dataset.watchSource!==labels[mode.art])return;
+    auto=root;root.open=true;watch.click();
+  }
+  async function status(uid,el){
+    const mode=await lesen(uid).catch(()=>null);
+    if(!mode||!ok(uid)||!el?.isConnected)return;
+    const draw=()=>{
+      if(el._rcSignal!==tick){clearInterval(tick);return;}
+      if(!ok(uid)||!el.isConnected||cache!==mode||!el.closest('dialog[open]')){el.textContent='';clearInterval(tick);return;}
+      const source=sensorRoot?.isConnected&&sensorRoot.open&&sensorRoot.passt?.()?sensorRoot:null;
+      const value=source?.querySelector('strong');
+      const live=value&&!value.hidden&&value.textContent.trim()&&!document.hidden;
+      el.textContent=live?'Live-Puls · '+value.textContent.trim():mode.art==='handy'?'GPS am Handy':mode.art==='health'?(mode.abgleich?'Health · Abgleich gewählt':'Health · kein Live-Puls'):labels[mode.art]+' · kein Live-Signal';
+    };
+    const tick=setInterval(draw,1000);el._rcSignal=tick;draw();
+  }
+  return {lesen,merken,sensor,status,reset};
+})();
+
 /* Der 696 Run Club öffnet innerhalb der angemeldeten Vereins-App. */
 const P696 = (() => {
   const T=P696Tracker,E=P696Engine, rpc=T.rpc;

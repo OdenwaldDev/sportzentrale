@@ -5,6 +5,8 @@
     }
   }
   async function logout(uid){
+    geraetSpaeter=null;if(typeof P696Zubehoer!=='undefined')P696Zubehoer.reset();
+    if(typeof P696Einladung!=='undefined')P696Einladung.reset();
     freeDialog?.close();
     if(uid){clearJuniorTimer(uid);refreshJuniorBanners()}
     clubLinkPending=false;
@@ -1131,7 +1133,7 @@
     if(!valid()){modal.close();return;}
     window.addEventListener('p696track',tick);timer=setInterval(tick,1000);tick();void reconcileBest();
   }
-  return {open,home,logout,freeBanner,clubHub,fotoDirekt:()=>kameraSicher};
+  return {open,einladungStart,home,logout,freeBanner,clubHub,fotoDirekt:()=>kameraSicher};
 })();
 
 /* Veranstaltungsstudio: private Fotoserien, unabhängig vom Spielplan. */

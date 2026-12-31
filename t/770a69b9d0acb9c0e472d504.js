@@ -16,12 +16,12 @@
       '<button type="button" class="p696sp-k p696sp-zeile" data-aufgabe data-spiel="aufgabe">'+ikon('kamera')+'<div><p class="p696sp-lbl">Foto-Aufgabe der Woche</p><b>'+esc(au.aufgabe.titel)+'</b>'+
         '</div>'+minipack(au.stufe||'gold',false,true)+'</button>'):'';
     const lauf=(s.meine||[]).some(e=>e.tag===s.heute&&e.art==='lauf'&&e.status!=='gestrichen'&&e.zaehlt!==false);
-    const gemWoche=gemZahl({woche_zahl:sp.gemeinsam_zahl,woche_max:sp.gemeinsam_max});
+    const gemWoche=gemZahl({woche_zahl:sp.gemeinsam_zahl,woche_max:sp.gemeinsam_max},gemStufen(sp.gemeinsam));
     // Der lokale Stand kann nach einem Lauf noch hinterherhinken. Erst beim Öffnen prüft der Server den heutigen Lauf.
     const gemeinsam=sp.teilnahme&&!s.vorschau&&sp.offen&&!sp.pause&&!sp.vorbei?
       '<button type="button" class="p696sp-k p696sp-zeile" '+(lauf?'data-gemeinsam':'data-gemeinsam-info')+' data-spiel="gemeinsam">'+ikon('kamera')+
       '<div><b>Gemeinsamer Lauf</b><span class="p696sp-leise klein">'+(lauf?'Mit anderen gelaufen?':'Nach deinem heutigen Challenge-Lauf')+'</span>'+
-      (gemWoche?'<span class="p696sp-leise klein" data-gemzahl>'+gemWoche+'</span>':'')+'</div><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>':'';
+      (gemWoche?'<span class="p696sp-leise klein" data-gemzahl>'+gemWoche+'</span><span class="p696sp-leise klein" data-lager-info>Trainingslager zählt extra.</span>':'')+'</div><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>':'';
     const ab=s.abschluss;
     const abschluss=ab&&(ab.summe||ab.duell)&&!localStorage.getItem(abschlussKey(d,ab.woche))&&!sonntag.length?'<div class="p696sp-k p696sp-zeile p696sp-packkarte" data-abschluss><div><p class="p696sp-lbl">Wochenabschluss · Woche '+esc(ab.woche_nr)+'</p><b>'+
       (ab.summe>0?'+'+goldTxt(ab.summe)+' Gold aus Wertung und Duell':'Deine Woche ist abgerechnet')+'</b></div><button type="button" class="p696sp-knopf" data-spiel="abschluss">Ansehen</button></div>':'';
@@ -30,7 +30,7 @@
       (winterPreise(d)&&sp.teilnahme&&!sp.pause&&!d.jugendschutz&&typeof P696Turnier!=='undefined'?
         '<button type="button" data-spiel="zu-duell" data-cup-start class="cup-start"><small>Top 16 · 13. bis 24. Januar</small><strong>Der 696 Pokal</strong><span>3 Legenden-Packs für den Sieger →</span></button>':'')+
       (Array.isArray(s.tabelle?.zeilen)&&s.tabelle.zeilen.length?clubSpitze(s.tabelle.zeilen):'')+
-      '<button type="button" hidden data-go="tab/lauf" data-lauf-weg></button>'+(sp.vorbei?'':ablaufBand(sp))+gestrichenHtml(d,s)+
+      '<button type="button" hidden data-go="tab/lauf" data-lauf-weg></button>'+(haupt.includes('rc-schnellstart')?haupt:'')+(sp.vorbei?'':ablaufBand(sp))+gestrichenHtml(d,s)+
       jahrPlatz(d,s)+'<div class="rc-packrail">'+
       (geschenk&&!sp.pause?nullGeschenk(d,s,geschenk)?nullKarte(geschenk):istWeihnacht(geschenk)?packKarte(geschenk,'Dein Weihnachtspack',geschenkSatz(geschenk,sp.heute),'data-geschenk'):packKarte(geschenk,esc(geschenk.text),'Ein '+esc(STUFE[geschenk.stufe]||'Silber')+'-Pack für alle.'+(geschenk.text!=='Geschenk zu Silvester'?' Frohes neues Jahr.':geschenk.tag===sp.heute?' Morgen gibt es noch eins.':''),'data-geschenk'):'')+
       (tages.length&&!sp.pause&&!sp.vorbei?packKarte(tages[0],tages.length>1?tages.length+' Tagespacks warten':'Dein Tagespack',tagespackSatz(sp),'data-tagespack'):'')+
@@ -42,7 +42,7 @@
       '<div class="p696sp-goldkarte2"><div><span class="p696sp-zahlzeile">'+MUENZE+'<span class="p696sp-lbl">Dein Gold</span></span><b class="p696sp-gold2">'+goldTxt(sp.gold)+'</b>'+
         '<span class="p696sp-orange">'+(sp.vorbei?'Gold der Runde':(sp.gold_heute?(sp.gold_heute<0?'−':'+')+goldTxt(Math.abs(sp.gold_heute))+' heute':'heute noch nichts')+(sp.tagespack?.heute==='geoeffnet'?'<br>Tagespack geöffnet':sp.tagesgold?'<br>Tagesgold abgeholt':''))+'</span></div>'+
         (sp.platz?'<button type="button" class="p696sp-platz2" data-go="tab/tabelle" aria-label="Platz '+esc(sp.platz)+' von '+esc(sp.teilnehmer)+', zur Tabelle"><span>PLATZ</span><b>'+esc(sp.platz)+'</b></button>':'')+'</div>'+
-      haupt+leitHinweis(s)+(EX?EX.startZeilen(sp):'')+
+      (haupt.includes('rc-schnellstart')?'':haupt)+leitHinweis(s)+(EX?EX.startZeilen(sp):'')+
       abschluss+pruefKarte(s)+
       (sp.vorbei?'':'<div class="p696sp-k p696sp-wochekarte"><div class="p696sp-zeile zwischen"><div><p class="p696sp-lbl">'+(sp.grenzen?'Lauf-Packs':'Packs')+' diese Woche</p><b>'+pw.filter(p=>p.geoeffnet).length+' von '+max+' geöffnet</b></div><div class="p696sp-slots2">'+slots+'</div></div>'+
         '<div class="p696sp-zeile zwischen grund"><p class="p696sp-lbl">Wochenziel</p><span class="p696sp-leise klein">'+esc(wzTxt)+'</span></div>'+
@@ -389,7 +389,13 @@
     const speichern=gruppenFoto(sub,uid);
   }
   // Höchstens so viele Packs für gemeinsame Läufe je Woche (543), beides vom Server, das Trainingslager zählt nicht mit
-  const gemZahl=g=>Number(g?.woche_max)>0&&Number.isFinite(Number(g.woche_zahl))?'Gemeinsame Bonus-Packs diese Woche: '+esc(g.woche_zahl)+'\u00a0von\u00a0'+esc(g.woche_max):'';
+  const gemZahl=(g,gem)=>{
+    if(!Number.isInteger(g?.woche_max)||g.woche_max<=0||!Number.isInteger(g.woche_zahl)||g.woche_zahl<0)return '';
+    const typ=g.woche_zahl===0||g.lager_woche===true?gem.stufe+' &amp; '+gem.gross+' diese Woche':'Gemeinsame Bonus-Packs diese Woche';
+    return typ+': '+esc(g.woche_zahl)+'\u00a0von\u00a0'+esc(g.woche_max);
+  };
+  const lagerStand=(g,gem)=>g.lager_woche===true?
+    '<p class="p696sp-hinweis p696sp-gut" data-lager-erhalten>Trainingslager ✓ · '+gem.lager+'-Pack extra erhalten</p>':'';
   const gemVoll=g=>Number(g?.woche_max)>0&&Number(g.woche_zahl)>=Number(g.woche_max)&&!g.pack_heute;
   // 32 Gemeinsamer Lauf: Suche statt langer Liste, Gewählte als Chips (R1, Punkt 8)
   async function gemeinsamBlatt(dlg,d,refresh,msg){
@@ -402,12 +408,13 @@
     }
     const leute=(g.mitspieler||[]).slice().sort((a,b)=>(b.laeuft_heute-a.laeuft_heute)||String(a.name).localeCompare(b.name,'de')),mit=new Set((g.mein?.mit||[]).filter(id=>leute.some(x=>x.id===id)));
     const gem=gemStufen(states.get(d)?.spiel?.gemeinsam);
+    const zaehler=gemZahl(g,gem);
     // Ab 517 zählt ein Foto nur für Läufe zur selben Zeit. Ein älterer Server liefert zeit_passt nicht, dann bleibt alles wie vorher.
     const andereZeit=x=>!g.start_fehlt&&x.laeuft_heute&&x.zeit_passt===false,min=Number(g.start_min)||0;
     const glatt=t=>String(t||'').toLowerCase().replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
     const sub=blatt(dlg,'Gemeinsamer Lauf','<p>Mit wem bist du gelaufen? Jeder trägt seinen Lauf selbst ein, das Foto reicht einmal.'+(min?' Es zählt für alle, die zur selben Zeit gelaufen sind. Zwischen euren Starts liegen höchstens '+esc(min)+' Minuten.':'')+'</p>'+
       '<p class="p696sp-leise">'+gemSatz(g)+'</p>'+
-      (gemZahl(g)?'<p class="p696sp-gemzahl" data-gemzahl><b>'+gemZahl(g)+'</b>'+(gemVoll(g)?'<br>Mehr Packs gibt es dafür diese Woche nicht.'+(g.lager_woche?'':' Das Trainingslager zählt extra.')+' Das Doppelpass-Pack bleibt möglich.':'')+'</p>':'')+
+      lagerStand(g,gem)+(zaehler?'<p class="p696sp-gemzahl" data-gemzahl><b>'+zaehler+'</b>'+(gemVoll(g)?'<br>Mehr Packs gibt es dafür diese Woche nicht.'+(g.lager_woche?'':' Das Trainingslager zählt extra.')+' Das Doppelpass-Pack bleibt möglich.':'')+'</p>':'')+
       (g.start_fehlt?'<p class="p696sp-hinweis p696sp-achtung" data-startfehlt>Für die gemeinsame Wertung fehlt deine Startzeit.</p>':'')+
       '<button type="button" class="p696sp-neben" data-startnachtrag>Startzeit ergänzen</button>'+
       ((g.abgedeckt||[]).length?'<p class="p696sp-hinweis p696sp-gut">'+esc(g.abgedeckt.join(', '))+' '+(g.abgedeckt.length===1?'hat':'haben')+' dich schon mit Foto eingetragen.'+(min&&!(g.gruppe>1)?' Es zählt, sobald eure Läufe zeitlich zusammenpassen.':'')+'</p>':'')+
@@ -828,6 +835,13 @@
       const ids=new Set(g.laeufe.map(x=>x.mitlauf_id));
       if(ids.size<2||ids.size!==g.laeufe.length)continue;
       const packs=g.packs.filter(x=>ids.has(x.mitlauf_id));
+      const fotos=liste.filter(x=>x.mitlauf===g.laeufe[0].mitlauf&&rundenFoto(x)&&x.foto.startsWith('g:')&&Array.isArray(x.laufgruppe)&&[...ids].every(id=>x.laufgruppe.includes(id)));
+      if(fotos.length===1){
+        const foto=fotos[0];
+        gebunden.set(foto,{...foto,mitlaeufer:g.laeufe,gruppenpacks:packs});
+        for(const row of [...g.laeufe,...packs])gebunden.set(row,null);
+        continue;
+      }
       const rows=[...g.laeufe,...packs],haupt=g.laeufe[0];
       for(const row of rows)gebunden.set(row,row===haupt?{...haupt,mitlaeufer:g.laeufe.slice(1),gruppenpacks:packs}:null);
     }
@@ -851,18 +865,25 @@
     const zeilen=s.tabelle?.zeilen||[];
     const gruppe=[...new Set(x.laufgruppe)].map(id=>zeilen.find(r=>r.spieler===id&&id&&Number.isFinite(r.meter)&&r.meter>=0&&r.name));
     if(!gruppe[0])return '';
+    const team=gruppe.filter(Boolean);
+    if(team.length>2){
+      const namen=team.map(r=>r.name.trim()),kurz=namen.map(n=>n.split(/\s+/)[0]);
+      const mit=kurz.slice(1).map((n,i)=>esc(kurz.indexOf(n)===kurz.lastIndexOf(n)?n:namen[i+1]));
+      const initialen=namen[0].split(/\s+/).slice(0,2).map(n=>n[0]).join('');
+      return '<button type="button" class="rc-paar rc-gruppe" aria-haspopup="dialog" aria-label="'+esc(namen.join(', '))+'" data-rc-team="'+esc(JSON.stringify(team.map(r=>r.spieler)))+'"><span aria-hidden="true">'+esc(initialen)+'</span><span><b>'+esc(namen[0])+'</b><small>mit '+mit.slice(0,-1).join(', ')+' und '+mit.at(-1)+'</small></span></button>';
+    }
     const [von,...mit]=gruppe.filter(Boolean).map(r=>'<button type="button" class="p696sp-link rc-mention" aria-haspopup="dialog" data-rc-person="'+esc(r.spieler)+'">'+esc(r.name)+'</button>');
     if(!mit.length)return '';
     const letzter=mit.pop();
     return '<span class="rc-paar">'+von+' <span>mit</span> '+(mit.length?mit.join(', ')+' und ':'')+letzter+'</span>';
   }
-  function bonusKarte(s,x){
+  function bonusKarte(s,x,details=''){
     const titel=x.quelle==='mauer'?'Schallmauer geknackt':x.quelle==='lager'?'Trainingslager':x.quelle==='gemeinsam'?'Gemeinsam gelaufen':x.quelle==='doppelpass'?'Doppelpass':x.quelle==='aufgabe'?'Foto-Aufgabe':x.quelle==='wochenziel'?'Wochenziel geschafft':x.quelle==='stempel'?'Stempelkarte':'Bonus-Pack';
     const gruppe=laufgruppeText(s,x);
     return '<li class="p696sp-k p696sp-ev bonus">'+(gruppe?'<div class="rc-gruppenkopf">'+gruppe+'</div>':kopfz(esc(titel),x)+'<p class="p696sp-evtext">'+esc(x.name)+' · '+esc(x.text||'')+'</p>')+
       (rundenFoto(x)?'<button type="button" class="p696sp-knopf p696sp-vorfoto" data-spiel="foto" data-ref="'+esc(x.foto)+'" data-titel="'+esc(x.name+' · '+(x.text||''))+'" aria-label="Foto öffnen"></button>':'')+
       '<div class="p696sp-zeile zwischen unten"><span class="p696sp-pmarke" style="--garn:'+GARN[x.stufe]+'">'+esc(STUFE[x.stufe].toUpperCase())+'-PACK</span>'+verfallen(x)+(gruppe?'<span class="p696sp-leise klein">'+esc(vorTxt(x.am))+'</span>':'')+'<span class="p696sp-zeile">'+
-      evDaumen(s,x)+'</span></div>'+gruppenReaktionen(s,x)+fotoKommentare(s,x)+'</li>';
+      evDaumen(s,x)+'</span></div>'+gruppenReaktionen(s,x)+fotoKommentare(s,x)+details+'</li>';
   }
   // Kommentare unter einem Foto der Runde (531). Ein älterer Server liefert keine, dann steht hier nichts.
   // Erwähnungen bleiben im Klartext. Keine Konto-IDs im Beitrag und kein separates Adressbuch.
@@ -896,6 +917,17 @@
     if(!feed)return;
     const valid=()=>dlg.open&&feed.isConnected&&!window.__svbcOut&&owner&&owner===P696Tracker.owner()&&states.get(d)===s;
     feed.onclick=ev=>{
+      const team=ev.target.closest('button[data-rc-team]');
+      if(team&&valid()&&!s.spiel?.vor_start){
+        const ids=JSON.parse(team.dataset.rcTeam);
+        const rows=ids.map(id=>s.tabelle?.zeilen?.find(r=>r.spieler===id&&Number.isFinite(r.meter)&&r.meter>=0)).filter(Boolean);
+        if(!rows.length)return;
+        const sub=blatt(dlg,'Gemeinsam gelaufen',rows.map((r,i)=>'<button class="p696sp-neben" type="button" data-laufprofil="'+i+'">'+esc(r.name)+'</button>').join(''),null,'',null,()=>team.isConnected&&team.focus({preventScroll:true}));
+        sub.querySelectorAll('[data-laufprofil]').forEach((el,i)=>el.onclick=()=>{
+          if(valid()&&sub.open&&!s.spiel?.vor_start)blatt(sub,'Laufprofil',laufprofil(s,rows[i],rows[i].spieler,true));
+        });
+        return;
+      }
       const btn=ev.target.closest('button[data-rc-person]');
       if(!btn||!valid()||s.spiel?.vor_start)return;
       const id=btn.dataset.rcPerson,x=s.tabelle?.zeilen?.find(r=>r.spieler&&String(r.spieler)===id);
@@ -1017,7 +1049,10 @@
           team(x)+weitere+(kompakt?'</details>':'</li>');
       }
       if(x.typ==='schatz')return '<li class="p696sp-k p696sp-ev schatz">'+MUENZE+'<div><p class="p696sp-lbl orange">Schatz gefunden</p><b class="p696sp-heim goldfarbe">'+goldTxt(x.gold)+' Gold</b><span class="p696sp-leise klein">'+esc(x.name)+', aus einem '+esc(STUFE[x.stufe])+'-Pack · '+esc(vorTxt(x.am))+'</span></div>'+daumen(x)+'</li>';
-      if(x.typ==='bonus')return bonusKarte(s,x);
+      if(x.typ==='bonus'){
+        const rows=x.mitlaeufer||[];
+        return bonusKarte(s,x,rows.length?'<details class="rc-antworten rc-gruppenwerte"><summary>Laufzeiten · '+rows.length+'</summary>'+rows.map(r=>eintragRendern({...r,gruppenpacks:x.gruppenpacks},true)).join('')+'</details>':'');
+      }
       if(x.typ==='duell'){
         const o=x.ergebnis,zu=x.woche&&heute()>new Date(new Date(x.woche+'T12:00:00').getTime()+6*864e5).toISOString().slice(0,10),m=duellSicht(x);
         return '<li class="p696sp-k p696sp-ev duell">'+kopfz(zu?'Duell entschieden':'Duell läuft',x)+(x.art==='freilos'?'<p>'+esc(x.a)+' · Freilos</p>':duellBalken(x.a_meter,x.b_meter,x.a||'Ausgetreten',x.b||'Ausgetreten',zu?null:x.a_id,zu?null:x.b_id))+

@@ -4,16 +4,95 @@
       input.onchange=()=>{if(valid()&&uid===me())try{localStorage.setItem(key,input.checked?'1':'0')}catch{}};
     }catch{}
   }
-  function startBlatt(){
+  let geraetSpaeter=null;
+  const zubehoerDa=()=>typeof P696Zubehoer!=='undefined'&&d?.teilnahme&&d.darf&&d.jugendschutz===false&&
+    !window.__SVBC_USER?.jugend_spieler&&!(typeof jkIstKind==='function'&&jkIstKind());
+  async function importMerken(uid,an){
+    if(!zubehoerDa()||!uid||me()!==uid)return;
+    try{
+      const opt=await P696Zubehoer.lesen(uid);
+      if(uid===me()&&zubehoerDa()&&!!autoOption(uid,d.id)===an)
+        await P696Zubehoer.merken(uid,opt?.art||'health',an);
+    }catch{/* Lokale Freigabe und zentraler Gerätestatus sind getrennt. */}
+  }
+  async function geraeteWahl(sub,manuell=false){
+    const uid=me(),c=d?.id,seq=openGeneration,seit=d?.mitglied_seit;
+    const valid=()=>uid&&me()===uid&&viewOwner===uid&&seq===openGeneration&&d?.id===c&&d.mitglied_seit===seit&&sub.open&&dlg.open&&zubehoerDa();
+    if(!valid())return;
+    const platz=sub.querySelector('[data-geraetewahl]'),status=sub.querySelector('[data-geraetestatus]');
+    const check=()=>{if(valid()&&status)Promise.resolve(P696Zubehoer.status(uid,status)).catch(()=>{});};
+    check();
+    if(!platz||!manuell&&(geraetSpaeter===uid||autoOption(uid,c)))return;
+    let opt;
+    try{opt=await P696Zubehoer.lesen(uid);}catch{if(!manuell)return;}
+    if(!valid()||!manuell&&(opt||autoOption(uid,c)||T.state().run))return;
+    const ios=istIphone(),android=!ios&&(/Android/i.test(navigator.userAgent)||window.Capacitor?.getPlatform?.()==='android');
+    const arten={...(ios?{apple:'Apple Watch'}:android?{galaxy:'Galaxy Watch'}:{}),health:'Andere Uhr über Health',gurt:'Brustgurt',handy:'Nur Handy'};
+    const knopf=(k,label)=>'<button type="button" data-geraet="'+k+'">'+esc(label)+(['apple','galaxy'].includes(k)?'<small>Beim Lauf automatisch nach Live-Puls suchen</small>':'')+'</button>';
+    function auswahl(){
+      platz.innerHTML='<header><b>Womit läufst du?</b>'+knopf('spaeter','Überspringen')+'</header><div>'+Object.entries(arten).map(([k,t])=>knopf(k,t)).join('')+'</div>';
+    }
+    auswahl();
+    platz.onclick=async e=>{
+      const b=e.target.closest('button[data-geraet]');if(!b||!valid()||platz.inert)return;
+      const art=b.dataset.geraet;
+      if(art==='spaeter'){geraetSpaeter=uid;platz.replaceChildren();if(manuell)sub.close();return;}
+      if(art==='wechsel'){auswahl();return;}
+      if(art==='sensor'){
+        sub.close();tab='lauf';render();live();
+        const sensor=dlg.querySelector('.p696-herz');
+        if(sensor){sensor.open=true;sensor.scrollIntoView({block:'center'});sensor.querySelector('button:not([hidden])')?.focus({preventScroll:true});}
+        else msg('Verbinde deinen Bluetooth-Sensor in der Vereins-App unter Live-Puls.');
+        return;
+      }
+      if(!Object.hasOwn(arten,art))return;
+      platz.inert=true;
+      try{
+        const aktiv=!!autoOption(uid,c);
+        await P696Zubehoer.merken(uid,art,aktiv);
+        if(!valid()||T.state().run)return;
+        check();
+
+        if(art==='handy'){platz.replaceChildren();if(manuell&&!aktiv)sub.close();return;}
+        const gurt=art==='gurt',plugin=T.bridge('Project696Health');
+        const text=gurt?'Lege den Gurt an und wähle ihn unter Live-Puls aus.':(ios?'Teile deine Läufe mit Apple Health.':android?'Teile deine Läufe mit Health Connect.':'Teile Läufe über Apple Health oder Health Connect.')+' Die Freigabe gilt auf diesem Gerät.';
+        platz.innerHTML='<header><b>'+esc(arten[art])+'</b>'+knopf('wechsel','Ändern')+'</header><p>'+text+'</p>'+
+          (gurt?knopf('sensor','Live-Puls öffnen'):manuell&&plugin?'':action(!plugin?'uhrhilfe':aktiv?'uhrblatt':'uhrverbinden',!plugin?'Zur Anleitung':aktiv?'Uhrenabgleich':'Uhrenimport aktivieren'));
+      }catch{if(valid())platz.querySelector('header b').textContent='Auswahl nicht gespeichert';}
+      finally{platz.inert=false;}
+    };
+  }
+  async function einladungStart(challengeId){
+    const uid=me();
+    if(!uid||!challengeId||T.state().run||dlg?.querySelector('dialog[open]'))return false;
+    const seq=openGeneration+1;
+    await open(challengeId,'lauf');
+    if(seq!==openGeneration||uid!==me()||viewOwner!==uid||!dlg?.open||d?.id!==challengeId||
+       offline||!spielRunde()||!activePeriod(d)||d.jugendschutz!==false||T.state().run||
+       !P696Spiel.state?.(d)?.spiel?.teilnahme||P696Spiel.state(d).spiel.pause||
+       dlg.querySelector('dialog[open]')||!dlg.querySelector('[data-go="start"]:enabled'))return false;
+    startBlatt(true);return true;
+  }
+  function startBlatt(eingeladen=false){
+
     const uid=me(),key='sv696/ansage/'+uid,parallelKey='sv696/parallel/'+uid;let ansage=false;try{ansage=localStorage.getItem(key)==='1';}catch(e){}
     const iphone=istIphone()&&!messApp(),display=iphone?'':displayHinweis();  // Am iPhone steht der Satz im Warnkasten
     let parallel=false;try{parallel=localStorage.getItem(parallelKey)==='1';}catch(e){}
     const gruppe=d.id,wahl=an=>T.rpc('duell_wahl',{p_konto:uid,p_gruppe:gruppe,p_an:an},uid);
     let bereit=false,geaendert=false,gestartet=false;
-    const sub=sheet('Vor dem Start','<label class="p696sp-parallel"><input type="checkbox" name="parallel" '+(parallel?'checked':'')+'><span><b>Ich nehme parallel auf</b><small>Starte auch auf der Uhr oder in einer zweiten Lauf-App. Reiche den Lauf nur einmal ein.</small></span></label>'+
+    const kannGruppe=!eingeladen&&!offline&&d.jugendschutz===false&&activePeriod(d)&&!P696Spiel.state?.(d)?.spiel?.pause;
+    const auswahl=eingeladen?'<p class="p696sp-hinweis" data-gruppenstart>Gruppenlauf · Du startest deine eigene Aufzeichnung.</p>':!kannGruppe?'':
+      '<div class="p696sp-seg" role="radiogroup" aria-label="Laufart"><label><input type="radio" name="laufart" value="solo" checked><span>Allein</span></label><label><input type="radio" name="laufart" value="team"><span>In der Gruppe</span></label></div>'+
+      '<section class="rc-startteam" hidden><small>Jeder startet selbst · 30 Minuten ab Einladung</small>'+
+      '<input type="search" name="teamsuche" autocomplete="off" placeholder="Mitläufer suchen" aria-label="Mitläufer suchen">'+
+      '<div class="p696sp-chips" data-teamwahl></div><button type="button" class="p696sp-neben" data-einladen disabled>Einladen</button>'+
+      '<span aria-live="polite" data-teamstatus></span></section>';
+    let versendet=false;
+    const sub=sheet('Vor dem Start','<div data-geraetestatus></div><div class="rc-geraete" data-geraetewahl></div>'+auswahl+'<label class="p696sp-parallel"><input type="checkbox" name="parallel" '+(parallel?'checked':'')+'><span><b>Ich nehme parallel auf</b><small>Starte auch auf der Uhr oder in einer zweiten Lauf-App. Reiche den Lauf nur einmal ein.</small></span></label>'+
       (display?'<div class="p696sp-plausi warn"><b aria-hidden="true">!</b><span>'+esc(display)+'</span></div>':'')+
       '<div data-lock-display></div>'+schalter('ansage','Kilometer ansagen','Mit Stimme und Vibration',ansage)+
       schalter('zeigen','Für andere sichtbar, solange ich laufe','Run Club sieht deinen Status, dein Duellgegner auch Live-km. Ohne Standort. Gilt für dein Konto.',false),async f=>{
+      if(form.laufart?.value==='team'&&!versendet)throw Error('Bitte lade zuerst deine Mitläufer ein.');
       if(!f.parallel)throw new Error('Setz zuerst den Haken bei „Ich nehme parallel auf“.');
       const hear=!!f.ansage;try{localStorage.setItem(key,hear?'1':'0');}catch(e){}
       // Noch im Tipp sprechen, sonst sperrt das iPhone die Stimme für den ganzen Lauf
@@ -41,6 +120,7 @@
         sichtbar.disabled=!bereit;
       }
     },'Loslaufen');
+    if(zubehoerDa()){sub.dataset.wege='1';void geraeteWahl(sub).catch(()=>{});}
     void lockDisplay(sub.querySelector('[data-lock-display]'),uid,()=>sub.open&&!gestartet);
     const sichtbar=sub.querySelector('[name="zeigen"]');
     sichtbar.disabled=true;
@@ -52,7 +132,58 @@
     // Der Warnkasten steht über allem, auch über der Überschrift. Loslaufen geht erst mit Haken, gemerkt je Konto auf diesem Gerät.
     sub.querySelector('form').insertAdjacentHTML('afterbegin','<div class="p696sp-warnung" role="note"><b>Wichtig: Nimm parallel mit Uhr oder App auf.</b><span>Die Aufzeichnung ist noch im Test.</span>'+
       (iphone?'<span data-iphone>Bildschirm beim Laufen nicht sperren, sonst fehlen Kilometer. Oder mit Uhr oder Lauf-App aufnehmen und den Screenshot eintragen.</span>':'')+'</div>');
-    const haken=sub.querySelector('[name=parallel]'),los=sub.querySelector('button.primary'),stellen=()=>{los.disabled=!haken.checked;};
+    const haken=sub.querySelector('[name=parallel]'),los=sub.querySelector('button.primary'),form=sub.querySelector('form');
+    const stellen=()=>{los.disabled=!haken.checked||(form.laufart?.value==='team'&&!versendet);};
+    if(kannGruppe){
+      const team=form.querySelector('.rc-startteam'),liste=team.querySelector('[data-teamwahl]'),senden=team.querySelector('[data-einladen]'),info=team.querySelector('[data-teamstatus]');
+      const seq=openGeneration,valid=()=>sub.open&&dlg.open&&seq===openGeneration&&uid===me()&&d?.id===gruppe&&viewOwner===uid;
+      const ids=()=>Array.from(liste.querySelectorAll('input:checked'),el=>el.value);
+      let geladen=false,laedt=false;
+      const anz=()=>{
+        const n=ids().length;
+        senden.disabled=n<1||n>12;
+        senden.textContent=n?n+' einladen':'Einladen';
+        liste.querySelectorAll('input').forEach(el=>el.disabled=!el.checked&&n>=12);
+      };
+      async function laden(){
+        if(laedt||geladen||!valid())return;
+        laedt=true;info.textContent='Mitläufer werden geladen …';senden.disabled=true;
+        try{
+          const g=await T.rpc('p696_spiel',{c:gruppe,aktion:'gemeinsam_stand',p:{}},uid);
+          if(!valid())return;
+          if(!Array.isArray(g?.mitspieler))throw Error();
+          const leute=g.mitspieler.filter(x=>x.id&&x.id!==uid&&x.name).sort((a,b)=>a.name.localeCompare(b.name,'de'));
+          liste.innerHTML=leute.map(x=>'<label class="p696sp-chip"><input type="checkbox" value="'+esc(x.id)+'"><span>'+esc(x.name)+'</span></label>').join('');
+          geladen=true;info.textContent=leute.length?'':'Niemand verfügbar.';anz();
+        }catch{if(valid()){info.textContent='Liste nicht verfügbar.';senden.textContent='Erneut laden';senden.disabled=false;}}
+        finally{laedt=false;}
+      }
+      form.querySelectorAll('[name=laufart]').forEach(r=>r.onchange=()=>{
+        team.hidden=form.laufart.value!=='team';stellen();if(!team.hidden)void laden();
+      });
+      form.teamsuche.onkeydown=e=>{if(e.key==='Enter')e.preventDefault();};
+      form.teamsuche.oninput=()=>{
+        const q=form.teamsuche.value.trim().toLocaleLowerCase('de');
+        for(const row of liste.children)row.hidden=!row.firstElementChild.checked&&!row.textContent.toLocaleLowerCase('de').includes(q);
+      };
+      liste.onchange=anz;
+      senden.onclick=async()=>{
+        if(!geladen)return laden();
+        if(!valid()||versendet||senden.disabled||!activePeriod(d)||T.state().run)return;
+        const mit=ids();if(!mit.length||mit.length>12)return;
+        senden.disabled=true;team.inert=true;info.textContent='Einladungen werden gesendet …';
+        const modus=form.querySelectorAll('[name=laufart]');modus.forEach(r=>r.disabled=true);
+        try{
+          const r=await T.rpc('p696_laufgruppe',{c:gruppe,aktion:'einladen',p:{mit}},uid);
+          if(!valid())return;
+          if(r?.ok!==true)throw Error('Einladung nicht bestätigt.');
+          versendet=true;team.inert=false;team.replaceChildren(info);info.textContent='Eingeladen · '+mit.length+' von 12';stellen();
+        }catch(err){
+          if(!valid())return;
+          team.inert=false;modus.forEach(r=>r.disabled=false);info.textContent=err.message||'Bitte erneut versuchen.';anz();
+        }
+      };
+    }
     haken.addEventListener('change',()=>{stellen();try{localStorage.setItem(parallelKey,haken.checked?'1':'0');}catch(e){}});stellen();
     sub.ohneNeuladen=true;sub.addEventListener('close',()=>{render();live();},{once:true});
   }
@@ -158,7 +289,7 @@
     const root=hzDirektPuls(ble,passt);
     root.passt=passt;root.classList.add('p696-herz');
     if(!root.querySelector('[data-watch-source]'))root.querySelector('summary').textContent='Live-Puls · Bluetooth';
-    slot.append(root);laufPulsSkala(root,run||root,owner);
+    slot.append(root);if(typeof P696Zubehoer!=='undefined')P696Zubehoer.sensor(owner,root);laufPulsSkala(root,run||root,owner);
     root.takeRun=next=>{bound=next;root.bindPulseRun(next)};
   }
   function laufPulsSkala(root,run,owner){

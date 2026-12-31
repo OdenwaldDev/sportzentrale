@@ -625,6 +625,13 @@
   }
 
   // Tracker.state() filtert bereits nach dem angemeldeten Konto.
+  function laufEinstieg(d,s){
+    const nachtrag='<button type="button" class="p696sp-gross-knopf" data-spiel="eintragen">'+ikon('plus',3)+'Einheit eintragen</button>';
+    if(!d.darf||!d.teilnahme||s.vorschau||d.jugendschutz||P696Tracker.state?.()?.run||Date.now()<Date.parse(d.start)||Date.now()>=Date.parse(d.ende))return nachtrag;
+    return '<div class="rc-schnellstart"><button type="button" data-go="clubstart" class="p696sp-gross-knopf"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4a1 1 0 0 1 1.5-.86l13 8a1 1 0 0 1 0 1.72l-13 8A1 1 0 0 1 6 20z"/></svg>Lauf starten</button>'+
+      '<button type="button" data-go="uhrblatt" aria-label="Sportuhr und Health"><svg width="23" height="23" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="5" width="14" height="14" rx="5"/><path d="M8 5l1-4h6l1 4M8 19l1 4h6l1-4M8 12h2l1-2 2 4 1-2h2"/></svg>Sportuhr</button>'+
+      '<button type="button" data-spiel="eintragen">Einheit eintragen</button></div>';
+  }
   function laufZurueck(d){
     return d?.darf&&d.teilnahme&&d.id&&P696Tracker.state?.()?.run?.c===d.id
       ?'<button type="button" class="p696sp-gross-knopf" data-go="tab/lauf">Zurück zu deinem Lauf</button>':'';
@@ -657,7 +664,7 @@
     const liegt=zuerst(sp.packs_offen||[]),geschenk=liegt.find(p=>nullGeschenk(d,s,p))||liegt.find(p=>p.quelle==='geschenk'),tages=liegt.filter(p=>p.quelle==='tag'),startpack=liegt.find(p=>p.quelle==='start'),
       sonntag=liegt.filter(p=>p.quelle==='sonntag'),offen=liegt.filter(p=>p!==geschenk&&p!==startpack&&p.quelle!=='sonntag'&&p.quelle!=='tag');
     const haupt=laufZurueck(d)||(sp.vorbei?'<button type="button" class="p696sp-gross-knopf" data-go="tab/tabelle">Vorläufige Tabelle ansehen</button>':fitAbMorgen(sp,d)?'<div class="p696sp-k p696sp-pause" data-fit-morgen><b>Ab morgen bist du wieder dabei.</b><span class="p696sp-leise">Heute pausierst du noch.</span></div>':sp.pause?'<div class="p696sp-k p696sp-pause"><b>Du pausierst.</b><span class="p696sp-leise">Eintragen und Packs öffnen gehen wieder am Tag nach deiner Fitmeldung.</span></div><button type="button" class="p696sp-gross-knopf" data-spiel="krank">Ich bin wieder fit</button>':
-      sp.offen?'<button type="button" class="p696sp-gross-knopf" data-spiel="eintragen">'+ikon('plus',3)+'Einheit eintragen</button>':
+      sp.offen?laufEinstieg(d,s):
       '<div class="p696sp-k"><b>Eintragen ist gerade geschlossen.</b><span class="p696sp-leise">Den aktuellen Stand findest du in der Tabelle.</span></div>');
     const packKarte=(pk,titel,text,extra)=>'<div class="p696sp-k p696sp-zeile p696sp-packkarte'+(lookVon(lookArt(pk))?' '+lookVon(lookArt(pk))[0]:'')+'" '+extra+'>'+minipack(pk.stufe||'bronze',false,lookArt(pk))+'<div><b>'+titel+'</b><span class="p696sp-leise">'+text+'</span>'+ablaufHtml(pk,sp)+'</div>'+
       '<button type="button" class="p696sp-knopf" data-spiel="oeffnen" data-pack="'+esc(pk.id)+'">Öffnen</button></div>';

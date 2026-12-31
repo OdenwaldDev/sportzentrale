@@ -495,17 +495,36 @@ const P696Spiel = (() => {
     if(document.querySelector('dialog.p696sp[open][aria-label="Einheit eintragen"]'))return;
     const s=states.get(d),w=s.werte||{},min=Number(w.sport_min)||30,client=crypto.randomUUID();
     const uid=P696Tracker.owner();
-    let gespeichert=null,mitlaufen=false;
-    async function packPruefen(){
-      if(!sub.open||uid!==P696Tracker.owner())return;
-      if(mitlaufen){
-        sub.danach=async()=>{
-          if(uid!==P696Tracker.owner()||!dlg.open)return;
-          try{await gemeinsamBlatt(dlg,d,refresh,msg);}
-          catch{if(uid===P696Tracker.owner()&&dlg.open)msg('Lauf gespeichert. Mitläufer unter „Gemeinsamer Lauf“ ergänzen.');}
-        };
-        return;
+    let gespeichert=null,gruppeOffen=null,stand=null,holt=false;
+    const gueltig=()=>sub.open&&dlg.open&&uid===P696Tracker.owner();
+    async function gruppeSpeichern(){
+      if(!gueltig())return false;
+      const status=form.querySelector('.p696sp-status');
+      status.textContent='Lauf gespeichert. Gruppe wird eingetragen …';
+      try{
+        if(gruppeOffen.tag!==heute())throw Error('Der Lauftag ist vorbei.');
+        const g=await P696Tracker.rpc('p696_spiel',{c:d.id,aktion:'gemeinsam',p:gruppeOffen.p},uid);
+        if(!gueltig())return false;
+        if(!gruppeOffen.p.mit.every(id=>g?.mein?.mit?.includes(id))||(gruppeOffen.p.foto&&!g.mein.foto))throw Error('Bestätigung fehlt.');
+        const fehlen=gruppeOffen.p.mit.some(id=>g.mitspieler?.find(x=>x.id===id)?.laeuft_heute===false);
+        gruppeOffen=null;
+        msg(fehlen?'Gruppe gespeichert. Für die Wertung fehlen noch Läufe.':'Lauf und Gruppe gespeichert.');
+      }catch(err){
+        if(!gueltig())return false;
+        const kopf=form.querySelector('.p696sp-kopf'),fuss=form.querySelector('.p696sp-blattfuss');
+        kopf.querySelector('h3').textContent='Lauf gespeichert';
+        const weiter=document.createElement('button');
+        weiter.type='button';weiter.className='p696sp-neben';weiter.textContent='Nur Lauf-Pack prüfen';
+        weiter.onclick=()=>{if(!haupt.disabled){gruppeOffen=null;form.requestSubmit();}};
+        form.replaceChildren(kopf,status,haupt,weiter,fuss);
+        haupt.textContent='Gruppe erneut speichern';
+        status.textContent='Gruppe nicht bestätigt. '+(err?.message||'Bitte erneut versuchen.');
+        return false;
       }
+      return packPruefen();
+    }
+    async function packPruefen(){
+      if(!gueltig())return false;
       const x=await P696Tracker.rpc('p696_spiel',{c:d.id,aktion:'einheit',p:{id:gespeichert}},uid).catch(()=>null);
       if(!sub.open||uid!==P696Tracker.owner())return;
       if(x){
@@ -529,13 +548,18 @@ const P696Spiel = (() => {
       (aufzeichnen?'<div class="p696sp-aufzeichnen" data-aufzeichnen-block><div><b>Lauf in der App aufzeichnen</b><span>Zählt von selbst, ganz ohne Screenshot. Alle sehen nur Strecke und Zeit, nie deine Route.</span></div>'+
         '<button type="button" class="p696-btn primary" data-aufzeichnen>Lauf aufzeichnen</button></div><p class="p696sp-klein p696sp-oder">ODER NACHTRAGEN</p>':'')+
       '<div class="p696sp-seg" role="radiogroup" aria-label="Art der Einheit"><label><input type="radio" name="weg" value="screenshot" checked><span>Screenshot</span></label><label><input type="radio" name="weg" value="sport"><span>Anderer Sport</span></label></div>'+
-      '<div data-teil="screenshot"><p class="p696sp-klein">NACHWEIS</p><label class="p696sp-drop"><input type="file" name="shot" accept="image/*"><span data-shotname>Screenshot auswählen</span></label>'+
+      '<div data-teil="screenshot"><div class="p696sp-seg" role="radiogroup" aria-label="Laufart"><label><input type="radio" name="mitlaufen" value="allein" checked><span>Allein</span></label><label><input type="radio" name="mitlaufen" value="gruppe"><span>In der Gruppe</span></label></div>'+
+      '<p class="p696sp-klein">NACHWEIS</p><label class="p696sp-drop"><input type="file" name="shot" accept="image/*"><span data-shotname>Screenshot auswählen</span></label>'+
       '<p class="p696sp-hinweis">Alle in der Runde sehen das Bild. Bitte Karten und private Angaben vorher ausschneiden.</p><button type="button" class="p696-btn" hidden data-lesen>Mit Anthropic auslesen</button><p class="p696sp-hinweis" data-auslesen aria-live="polite"></p>'+
       '<div class="p696sp-zwei"><label>Strecke in km<input name="km" inputmode="decimal" autocomplete="off" placeholder="10,2"></label><label>Zeit<input name="dauer" inputmode="text" maxlength="8" autocomplete="off" placeholder="47:10"></label></div>'+
       ((s.spiel?.hand||[]).some(x=>x?.aktiviert&&x.meins!==false&&(!x.besitzer||x.besitzer===uid))?'<p class="p696sp-hinweis" data-aktivekarte>Deine aktive Karte gilt nur für Läufe, die nach dem Aktivieren begonnen haben.</p>':'')+
-      '<label>Startzeit (optional)<input type="time" name="uhrzeit" step="60" aria-describedby="laufstart-info"></label>'+
-      '<label class="p696-check"><input type="checkbox" name="mitlaufen"><span>Mit anderen gelaufen</span></label>'+
+      '<label><span data-startlabel>Startzeit (optional)</span><input type="time" name="uhrzeit" step="60" aria-describedby="laufstart-info"></label>'+
       '<p id="laufstart-info" class="p696sp-hinweis">Für eine aktive Laufkarte und für ein gemeinsames Foto brauchen wir deine Startzeit. Ohne Uhrzeit bleibt die Karte aktiv, und das Foto zählt nicht für dich.</p>'+
+      '<div data-gruppe hidden>'+
+      '<label class="p696sp-drop"><input type="file" name="gruppenfoto" accept="image/*"><span data-gruppenbild>Gemeinsames Foto (optional)</span></label>'+
+      '<label class="p696sp-suche">Mitläufer<input name="suche" type="search" autocomplete="off" placeholder="Namen suchen"></label>'+
+      '<div class="p696sp-chips" style="max-height:28dvh;overflow-y:auto" data-auswahl></div><button type="button" class="p696sp-neben" data-neuladen hidden>Mitläufer neu laden</button>'+
+      '<p class="p696sp-hinweis">Das Foto sieht die ganze Runde. Für das Gruppenpack brauchen alle einen passenden Lauf und ihr ein gemeinsames Foto oder einen Streckenabgleich.</p></div>'+
       '<p class="p696sp-schnitt" data-schnitt></p><label class="p696-check"><input type="checkbox" name="laufband"><span>Auf dem Laufband gelaufen</span></label></div>'+
       '<div data-teil="sport" hidden><p class="p696sp-klein">SPORTART</p><div class="p696sp-chips">'+arten+'</div>'+
       '<p class="p696sp-klein">NACHWEIS</p><label class="p696sp-drop"><input type="file" name="foto" accept="image/*"><span data-fotoname>'+nachweisText()+'</span></label>'+galerieHinweis()+
@@ -543,7 +567,9 @@ const P696Spiel = (() => {
       '<label>Minuten<input name="minuten" type="number" min="1" max="'+esc(w.sport_max||600)+'" inputmode="numeric" autocomplete="off"></label><p class="p696sp-hinweis" data-min>Zählt ab '+min+' Minuten.</p></div>',
       async f=>{
         if(s.vorschau)throw Error('Ghost: keine Übertragung.');
-        if(gespeichert)return packPruefen();
+        if(uid!==P696Tracker.owner())throw Error('Das Konto hat gewechselt. Bitte öffne den Eintrag erneut.');
+        if(gespeichert)return gruppeOffen?gruppeSpeichern():packPruefen();
+        gruppeOffen=null;
         const weg=f.get('weg'),p={client,weg,tag:heute()};
         if(weg==='sport'){
           if(!f.get('sport'))throw new Error('Bitte eine Sportart wählen.');
@@ -555,7 +581,13 @@ const P696Spiel = (() => {
           if(!Number.isFinite(meter)||meter<100)throw new Error('Bitte die Strecke in km eintragen.');
           if(!Number.isFinite(sekunden)||sekunden<60)throw new Error('Bitte die Zeit eintragen, zum Beispiel 47:10.');
           p.uhrzeit=f.get('uhrzeit')||null;
-          if(f.has('mitlaufen')&&!p.uhrzeit)throw Error('Bitte gib eure Startzeit ein.');
+          if(f.get('mitlaufen')==='gruppe'){
+            if(!p.uhrzeit)throw Error('Bitte gib eure Startzeit ein.');
+            if(!stand||stand.tag&&stand.tag!==p.tag)throw Error('Bitte die Mitläufer für heute neu laden.');
+            const mit=f.getAll('mit');
+            if(!mit.length||mit.length>40)throw Error('Bitte 1 bis 40 Mitläufer wählen.');
+            gruppeOffen={tag:p.tag,p:{mit,komplett:true}};
+          }
           Object.assign(p,{meter,sekunden,laufband:f.get('laufband')==='on',bild:shot.bild,datei_hash:shot.datei_hash});
         }
         if(leseAuftrag!==null){
@@ -570,18 +602,29 @@ const P696Spiel = (() => {
         const status=sub.querySelector('.p696sp-status');
         status.textContent='Einheit wird gespeichert …';
         try{
+          if(gruppeOffen&&form.gruppenfoto.files.length){
+            const bild=await bildVorbereiten(form.gruppenfoto.files[0]);
+            if(!bild?.bild)throw Error('Bitte ein lesbares Gruppenfoto wählen.');
+            gruppeOffen.p.foto=bild.bild;
+          }
+          if(uid!==P696Tracker.owner())throw Error('Das Konto hat gewechselt. Bitte öffne den Eintrag erneut.');
+          if(!gueltig())return false;
           const r=await P696Tracker.rpc('p696_einheit',{c:d.id,aktion:'eintragen',p},uid);
           if(uid!==P696Tracker.owner()||!sub.open)return;
+          if(!r?.id)throw Error('Der Lauf wurde noch nicht bestätigt.');
           gespeichert=r.id;
-          mitlaufen=weg==='screenshot'&&f.has('mitlaufen')&&!r.wiederholt&&r.lauf_status!=='review';
-          msg(r.wiederholt?'Schon gespeichert. Es gilt dein erster Eintrag. Bitte prüfe ihn im Verlauf.':r.lauf_status==='review'?'Eingetragen. '+pruefText(r.markiert):(r.markiert||[]).length?'Eingetragen und gezählt. Die Spielleitung schaut sich den Eintrag noch an.':'Eingetragen.');
+          const gruppeSpaeter=gruppeOffen&&(r.wiederholt||r.lauf_status==='review');
+          if(gruppeSpaeter)gruppeOffen=null;
+          if(gruppeSpaeter)msg('Lauf gespeichert. Sobald er zählt, bitte Foto und Mitläufer unter „Gemeinsamer Lauf“ ergänzen.');
+          else if(!gruppeOffen)msg(r.wiederholt?'Schon gespeichert. Es gilt dein erster Eintrag. Bitte prüfe ihn im Verlauf.':r.lauf_status==='review'?'Eingetragen. '+pruefText(r.markiert):(r.markiert||[]).length?'Eingetragen und gezählt. Die Spielleitung schaut sich den Eintrag noch an.':'Eingetragen.');
         }finally{
           form.removeAttribute('aria-busy');
           controls.forEach(el=>el.disabled=false);
           status.textContent='';
         }
         if(s.vorschau)throw Error('Ghost: keine Übertragung.');
-        if(gespeichert)return packPruefen();
+        if(uid!==P696Tracker.owner())throw Error('Das Konto hat gewechselt. Bitte öffne den Eintrag erneut.');
+        if(gespeichert)return gruppeOffen?gruppeSpeichern():packPruefen();
       },'Eintragen',refresh);
     if(s.vorschau){
       sub.querySelectorAll('input,select,textarea,[data-aufzeichnen],.p696sp-haupt').forEach(el=>el.disabled=true);
@@ -598,9 +641,39 @@ const P696Spiel = (() => {
     });
     const form=sub.querySelector('form'),haupt=sub.querySelector('.p696sp-haupt');
     form.insertAdjacentHTML('beforeend','<p class="p696sp-fuss">Eintragen geht nur am selben Tag bis 23:59 Uhr.</p>');
+    const auswahl=form.querySelector('[data-auswahl]'),neu=form.querySelector('[data-neuladen]');
+    const filter=()=>{
+      const q=form.suche.value.trim().toLocaleLowerCase('de');
+      for(const row of auswahl.querySelectorAll('label')){
+        const sichtbar=row.querySelector('input').checked||row.textContent.toLocaleLowerCase('de').includes(q);
+        if(sichtbar)row.style.removeProperty('display');else row.style.setProperty('display','none','important');
+      }
+    };
+    form.suche.oninput=filter;auswahl.onchange=filter;
+    form.suche.onkeydown=e=>{if(e.key==='Enter')e.preventDefault();};
+    form.gruppenfoto.onchange=()=>{form.querySelector('[data-gruppenbild]').textContent=form.gruppenfoto.files.length?'Gruppenfoto ändern':'Gemeinsames Foto (optional)';};
+    async function laden(){
+      if(holt||stand||!gueltig())return;
+      holt=true;neu.hidden=true;auswahl.textContent='Mitläufer werden geladen …';
+      try{
+        const g=await P696Tracker.rpc('p696_spiel',{c:d.id,aktion:'gemeinsam_stand',p:{}},uid);
+        if(!gueltig())return;
+        if(!Array.isArray(g?.mitspieler)||g.tag&&g.tag!==heute())throw Error();
+        const leute=g.mitspieler.filter(x=>x.id&&x.id!==uid).sort((a,b)=>a.name.localeCompare(b.name,'de'));
+        auswahl.innerHTML=leute.map(x=>'<label class="p696sp-chip"><input type="checkbox" name="mit" value="'+esc(x.id)+'"'+(g.mein?.mit?.includes(x.id)?' checked':'')+'><span>'+esc(x.name)+'</span></label>').join('')||'Keine Mitläufer verfügbar.';
+        stand=g;filter();
+      }catch{if(gueltig()){auswahl.textContent='Mitläufer gerade nicht verfügbar.';neu.hidden=false;}}
+      finally{holt=false;}
+    }
+    neu.onclick=laden;
     const zeigen=()=>{
-      const weg=form.weg.value;
-      haupt.textContent=weg==='screenshot'&&form.mitlaufen.checked?'Eintragen & Mitläufer wählen':'Eintragen';
+      if(gespeichert)return;
+      const weg=form.weg.value,gruppe=weg==='screenshot'&&form.mitlaufen.value==='gruppe';
+      form.querySelector('[data-gruppe]').hidden=!gruppe;
+      form.uhrzeit.required=gruppe;
+      form.querySelector('[data-startlabel]').textContent=gruppe?'Startzeit':'Startzeit (optional)';
+      if(gruppe&&!stand&&neu.hidden)void laden();
+      haupt.textContent=gruppe?'Gruppenlauf eintragen':'Eintragen';
       form.querySelectorAll('[data-teil]').forEach(x=>x.hidden=x.dataset.teil!==weg);
       const m=Number(form.minuten.value)||0;
       haupt.disabled=form.hasAttribute('aria-busy')||(weg==='sport'&&m<min);

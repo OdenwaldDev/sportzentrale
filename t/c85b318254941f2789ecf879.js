@@ -105,7 +105,7 @@
         if(e.pointerId!==pointer)return;
         // Ohne Ziehen bleibt die Auswahl für einen zweiten Tipp geöffnet.
         // Nach einem Ziehen entscheidet die tatsächliche Position beim Loslassen.
-        if(aimed)move(e);
+        move(e);
         abort.abort();
         if(!aimed||!picker.open)return;
         e.preventDefault();
@@ -140,7 +140,14 @@
     document.addEventListener('click',e=>{if(blocked&&target(e)===blocked&&e.detail){
       e.preventDefault();e.stopImmediatePropagation();blocked=null;
     }},true);
-    document.addEventListener('contextmenu',e=>{const b=target(e);if(b){e.preventDefault();cancel();reactionPicker(b)}},true);
+    document.addEventListener('contextmenu',e=>{
+      const b=target(e);if(!b)return;
+      e.preventDefault();
+      // Manche WebViews schicken das Kontextmenü vor dem Halte-Timer.
+      const pointer=hold?.button===b?hold.id:null;
+      if(pointer!=null)blocked=b;
+      cancel();reactionPicker(b,pointer);
+    },true);
     document.addEventListener('keydown',e=>{const b=target(e);if(b&&e.key==='ArrowDown'){e.preventDefault();reactionPicker(b)}},true);
   }
   const km=new Intl.NumberFormat('de-DE',{maximumFractionDigits:2});

@@ -297,9 +297,9 @@
       if(selected.automatisch&&!enabled){
         const since=Date.now();
         localStorage.setItem(healthKey(uid,challenge),JSON.stringify({mitglied_seit:membership,since,seen:[]}));
-        enabled=true;enabledSince=since;
+        enabled=true;enabledSince=since;void importMerken(uid,true);
       }else if(!selected.automatisch&&enabled){
-        localStorage.removeItem(healthKey(uid,challenge));
+        localStorage.removeItem(healthKey(uid,challenge));void importMerken(uid,false);
         enabled=false;enabledSince=undefined;
       }
       let localId;
@@ -680,6 +680,13 @@
         return;
       }
       if(cmd==='spieleransicht'&&d?.admin){showFeed(d.id);return;}
+      if(cmd==='clubstart'){
+        if(!spielRunde()||!activePeriod(d)||!runCurrent()||d.jugendschutz||P696Spiel.state?.(d)?.spiel?.pause)return;
+        tab='lauf';notice='';render();live();
+        const start=dlg.querySelector('[data-go="start"]:enabled');
+        if(start&&!T.state().run&&runCurrent()&&!dlg.querySelector('dialog[open]'))startBlatt();
+        return;
+      }
       if(cmd==='tab'||cmd==='wochenziele'||cmd==='wochenfund'){
         if(cmd==='tab'&&id==='profil'&&tab!=='profil')profilVon=tab;
         tab=cmd==='tab'?id:'locker';notice='';render();live();dlg.querySelector('.p696-body').scrollTop=0;
@@ -748,7 +755,8 @@
       if(cmd==='start'&&spielRunde()){startBlatt();return;}
       if(cmd==='weiteraufnehmen'){await T.weiter();render();live();return;}
       if(cmd==='uhrblatt'){
-        sheet('Uhrenabgleich',uhrEinstellung()).dataset.wege='1';return;
+        const sub=sheet('Uhrenabgleich',(zubehoerDa()?'<div data-geraetestatus></div><div class="rc-geraete" data-geraetewahl></div>':'')+uhrEinstellung());
+        sub.dataset.wege='1';if(zubehoerDa())void geraeteWahl(sub,true).catch(()=>{});return;
       }
       if(cmd==='bandblatt'){
         sheet('Laufband',(P696Devices.available()?'<p>Laufband mit Bluetooth: verbinden, dann misst die App mit.</p>'+action('band','Laufband verbinden'):'')+
@@ -849,10 +857,11 @@
         await accountWorkouts(plugin,{from:ende-1,to:ende,interactive:true,account:uid,challenge:c});
         if(seq!==openGeneration||!dlg.open||uid!==me()||d?.id!==c||d.mitglied_seit!==mitglied)return;
         localStorage.setItem(healthKey(uid,c),JSON.stringify({mitglied_seit:mitglied,since:jetzt,seen:[]}));
+        void importMerken(uid,true);
         msg('Uhrenabgleich eingeschaltet. Freigegebene Läufe kommen beim Öffnen des Laufclubs an.');render();return;
       }
       if(cmd==='health'){await health();return;}
-      if(cmd==='autoaus'){localStorage.removeItem(healthKey(me(),d.id));msg('Uhrenabgleich ausgeschaltet.');render();return;}
+      if(cmd==='autoaus'){localStorage.removeItem(healthKey(me(),d.id));void importMerken(me(),false);msg('Uhrenabgleich ausgeschaltet.');render();return;}
       if(cmd==='band'){await band();return;}
       if(cmd==='handlauf'){handlauf();return;}
       if(cmd==='planen')await act('planen',{ort:f.ort,km:f.km,tempo:f.tempo,am:iso(f.am)});
@@ -1135,6 +1144,7 @@
     window.svReportStep?.('run');
     if(initialTab==='team'&&retiredClub(id))id=null;
     if(!me())return;
+    if(typeof P696Einladung!=='undefined')P696Einladung.check();
     if(!dlg){dlg=document.createElement('dialog');dlg.className='p696';dlg.setAttribute('aria-label','696 Run Club');document.body.appendChild(dlg);eingabe(tastatur);
       dlg.addEventListener('close',event=>{
         if(event.target===dlg){pendingReceipt=null;clearTimeout(retryRefresh)}
@@ -1316,6 +1326,7 @@
   async function home(automatic=false){
     followClubLink();
     const uid=me(),host=document.getElementById('panel-home');
+    if(uid&&typeof P696Einladung!=='undefined')P696Einladung.check();
     // Ein offener Lauf misst nach dem Neuladen weiter, auch ohne den Run Club zu öffnen
     if(uid&&fortgesetzt!==uid){fortgesetzt=uid;void T.fortsetzen().catch(()=>{fortgesetzt='';});}
     let el=host?.querySelector('#p696entry, #p696verwaltung');

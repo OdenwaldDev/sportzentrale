@@ -931,7 +931,7 @@
       if(heading)heading.insertAdjacentHTML('afterend','<small class="p696sp-leise" data-ghost>Ghost · nur auf diesem Gerät · ohne Wertung</small>');
       for(const b of dlg.querySelectorAll('[data-spiel]')){
         if(leitungKommentiert(s)&&b.closest('[data-fotokommentare]')&&['fotokommentar','fotokommentar-weg'].includes(b.dataset.spiel))continue;
-        if(!['eintragen','oeffnen','tabtab','filter','daumen','fotoansehen','regeln','woche','gesamt'].includes(b.dataset.spiel)&&!b.closest('[data-spiel-leitung]')&&dlg.querySelector('[data-spiel-start],[data-spiel-verlauf],[data-spiel-squad]'))b.disabled=true;
+        if(!['eintragen','oeffnen','tabtab','filter','daumen','reaktionen','fotoansehen','regeln','woche','gesamt'].includes(b.dataset.spiel)&&!b.closest('[data-spiel-leitung]')&&dlg.querySelector('[data-spiel-start],[data-spiel-verlauf],[data-spiel-squad]'))b.disabled=true;
       }
     }
     // Sieben Filter passen bei 320 Pixeln nicht nebeneinander: der gewählte rückt nach dem Neuzeichnen ins Bild
@@ -1234,14 +1234,20 @@
           if(zeichnen){zeichnen();dlg.querySelector('[data-filter="'+f+'"]')?.focus({preventScroll:true});}else await refresh();
         }
         else if(art==='reaktionen'){
+          if(introOwner!==P696Tracker.owner()||states.get(d)!==s)return;
           const x=s.spielverlauf?.eintraege?.find(y=>y.id===b.dataset.ref);
           if(!Array.isArray(x?.reaktionen))return;
           const rows=x.mein_emoji?[{name:'Du',emoji:x.mein_emoji},...x.reaktionen]:x.reaktionen;
           zeigeLikes(dlg,rows);
         }
         else if(art==='daumen'){
+          if(!introOwner||introOwner!==P696Tracker.owner()||states.get(d)!==s)return;
           const emoji=P696Gemeinsam.takeReaction(b);b.disabled=true;const an=!!emoji||b.getAttribute('aria-pressed')!=='true';eigeneTipps++;
-          const r=await api2(d,'daumen',{eintrag:b.dataset.eintrag,an,...(emoji?{emoji}:{})});
+          let r;
+          try{
+            r=await P696Tracker.rpc('p696_spiel',{c:d.id,aktion:'daumen',p:{eintrag:b.dataset.eintrag,an,...(emoji?{emoji}:{})}},introOwner);
+          }finally{b.disabled=false;eigeneTipps++;}
+          if(introOwner!==P696Tracker.owner()||states.get(d)!==s||!dlg.open)return;
           const x=s.spielverlauf?.eintraege?.find(y=>y.id===b.dataset.eintrag);
           if(x)Object.assign(x,{daumen:r.daumen,mein_daumen:r.mein_daumen,emojis:r.emojis,mein_emoji:r.mein_emoji});
           const icon=r.mein_emoji||'👍';
@@ -1253,7 +1259,6 @@
           if(count?.dataset.spiel==='reaktionen'){
             count.hidden=!r.daumen||!Array.isArray(x?.reaktionen);count.innerHTML=likeCount(r);
           }
-          b.disabled=false;eigeneTipps++;
         }
         else if(art==='fotokommentar'||art==='fotokommentar-weg'){
           const kasten=b.closest('[data-fotokommentare]'),feld=kasten.querySelector('input'),neu=art==='fotokommentar',text=neu?feld.value.trim():'';
