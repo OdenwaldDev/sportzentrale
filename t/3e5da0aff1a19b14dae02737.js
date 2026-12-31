@@ -323,12 +323,12 @@ function jkBewegung(k,d){
   const uid=SVU.id,box=document.createElement('details');
   box.className='jk-bewegung';
   box.jkTrainingFuer=(owner,team)=>uid===owner&&team===d.mannschaft.id&&uid===SVU?.id&&jkIstKind()&&!window.__svbcOut&&box.isConnected;
-  box.addEventListener('toggle',()=>{if(box.open)window.svPackIntro?.('jugendfit',uid,()=>box.open&&box.isConnected&&SVU?.id===uid&&jkIstKind())});
+  box.addEventListener('toggle',()=>{if(box.open)window.svPackIntro?.(d.mannschaft.id==='b'?'jugendpumpfit':'jugendfit',uid,()=>box.open&&box.isConnected&&SVU?.id===uid&&jkIstKind())});
   box.innerHTML=`<summary class="jk-einstieg"><small>${d.mannschaft.id==='a'?'A':'B'}-Jugend</small><strong>Mein Training</strong><b>Zum Training</b></summary>
 
     <div class="jk-wahl" role="group" aria-label="Was steht heute an?"><button type="button" data-tag="training">Training starten <span aria-hidden="true">→</span></button><button type="button" data-tag="frei">Ruhetag</button><button type="button" data-tag="hilfe">Beschwerden</button></div>
     <p role="status"></p>
-    <p class="jk-privat">Nur für dich · bis zum Schließen</p>
+    <p class="jk-privat">Tagescheck nur auf diesem Gerät</p>
     <button type="button" class="jk-freigabe">Schrittfreigabe prüfen</button>
     <div class="jk-werte" aria-live="polite"></div>
     <button type="button" class="jk-widerruf" hidden>Schrittfreigabe widerrufen</button>`;
@@ -360,6 +360,15 @@ function jkBewegung(k,d){
     }
     const choose=box.querySelector('.jk-wahl');
     choose.classList.add('jk-tageswahl');
+  }
+  if(d.mannschaft.id==='b'&&typeof window.svRingside==='function'){
+    const bank=document.createElement('button');
+    bank.type='button';bank.className='jk-pump-bank';bank.setAttribute('aria-haspopup','dialog');
+    bank.innerHTML='<img alt="" src="project696/media/696-moerlini.webp"><span><small>696 PUMP CLUB</small>Meine Kabine</span><span aria-hidden="true">↗</span>';
+    const valid=()=>box.open&&box.jkTrainingFuer(uid,'b')&&bank.isConnected&&
+      (!window.__SVBC_USER?.id||window.__SVBC_USER.id===uid);
+    bank.onclick=()=>{if(valid())window.svRingside(valid,null,{jugend:true})};
+    box.querySelector('.jk-wahl').after(bank);
   }
   run.hidden=true;box.append(run);
   const ball=jkBallversuch(box,run,uid);

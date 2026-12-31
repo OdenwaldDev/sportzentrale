@@ -1038,6 +1038,7 @@ window.svLadeRing=function(anchor,seconds,active,done=false){
 
 window.svRingside=function(valid,onXP,training){
  if(!valid()||document.querySelector('dialog.ringbuch[open]'))return;
+ const jugend=training?.jugend===true;
  const ids=['donner','nachtwache','el_bomba','disco','eisenherz','koenig','orkan','atlas','kobra','finale'];
  const names=['Hulk Hogan','The Undertaker','The Rock','Macho Man','Bret Hart','John Cena','Stone Cold','Rey Mysterio','Ric Flair','Ultimate Warrior'];
  const dlg=document.createElement('dialog');dlg.className='ringbuch fi-locker';dlg.setAttribute('aria-label','Mörlini · Fit-Inn');
@@ -1059,14 +1060,14 @@ window.svRingside=function(valid,onXP,training){
  gear.querySelector('.fi-book').onclick=()=>reveal(dlg.querySelector('h2'));
  gear.querySelector('.fi-watch').onclick=()=>reveal(bonus);
  dlg.onscroll=()=>back.hidden=dlg.scrollTop<bench.clientHeight/2;back.hidden=true;
- if(training?.feed){
+ if(!jugend&&training?.feed){
   const link=button('Feed',()=>{if(valid()&&dlg.open)training.feed()});
   link.className='fi-feed';bench.append(link);training.badge?.(link);
  }
- if(training?.plan?.paare?.flat().length)fiPumpJournal(dlg,gear,training,valid);
+ if(!jugend&&training?.plan?.paare?.flat().length)fiPumpJournal(dlg,gear,training,valid);
  const grades=['','Bronze','Silber','Gold','Legende'];
  const exercises=['ausfallschritt','einbeinstand','fersenstand','kb_swing','kabel_rotation','kb_rudern','hexbar','burpee_box','landmine_press'];
- const labels=['Ausfallschritt','Balance','Antritt +25 XP','Swing','Doppelzeit · 2× XP','Doppelpack +50 XP','Hexbar','Box Burpee','Kraftwerk +100 XP'];
+ const labels=['Ausfallschritt','Balance','Antritt +25 XP','Swing',jugend?'Doppelpass +50 XP':'Doppelzeit · 2× XP','Doppelpack +50 XP','Hexbar','Box Burpee','Kraftwerk +100 XP'];
  function card(k){
   const el=document.createElement('figure');el.className='rang'+k.rang;
   const img=new Image(),caption=document.createElement('figcaption');
@@ -1085,7 +1086,7 @@ window.svRingside=function(valid,onXP,training){
   let timer,packReceived=false;
   try{
    const timeout=new Promise((_,reject)=>{timer=setTimeout(reject,10000)});
-   const state=await Promise.race([SVB.sb.rpc('fitinn_pack',{p_id:key}),timeout]);
+   const state=await Promise.race([SVB.sb.rpc(jugend?'jugend_pump_pack':'fitinn_pack',{p_id:key}),timeout]);
    if(!current())return;
    if(state.error||!state.data)throw state.error;
    const pack=state.data;
@@ -1097,9 +1098,9 @@ window.svRingside=function(valid,onXP,training){
    const title=document.createElement('strong');title.textContent=pack.coins+' Fit-Inn-Coins · '+(pack.bonus_xp||0)+' Bonus-XP';
    const note=document.createElement('small');note.textContent='Ohne Einfluss auf die Laufwertung';
    bonus.append(title,note);
-   if(pack.rest){
+   if(!jugend&&pack.rest){
     const active=document.createElement('b');active.textContent='2× Minuten-XP · '+Math.floor(pack.rest/60)+':'+String(pack.rest%60).padStart(2,'0')+' übrig';bonus.append(active);
-   }else if(pack.boost){
+   }else if(!jugend&&pack.boost){
     const start=button('Doppelzeit aktivieren · 10 Min.',async()=>{
      if(!current()||!start.isConnected||start.disabled)return;
      start.disabled=true;let deadline;
@@ -1111,7 +1112,7 @@ window.svRingside=function(valid,onXP,training){
     });
     bonus.append(start);
    }
-   if(pack.boost&&!pack.rest){
+   if(!jugend&&pack.boost&&!pack.rest){
     const held=button('2× XP',()=>{if(current())reveal(bonus)});
     held.className='fi-held';held.setAttribute('aria-label','XP-Booster ansehen');gear.append(held);
    }
@@ -1134,13 +1135,15 @@ window.svRingside=function(valid,onXP,training){
     if(key)bonus.append(button('Zur Bank · weiteres Pack',back.onclick));
    }
    if(key)reveal(bonus);
-   const guide=document.createElement('details');guide.innerHTML='<summary>So funktionieren Packs</summary><div class="fi-deck"><article><b>Training</b>Ein Pack pro Trainingstag mit gespeichertem Satz. Bestätigter Athletikkurs? Extra Silber-Pack.</article><article><b>Profil-Booster</b>+25, +50 oder +100 XP direkt beim Öffnen. Ein Trainingstag zählt 100 XP. Alle 500 XP steigst du auf.</article><article><b>Doppelzeit</b>Vor dem Training aktivieren. Jede volle Minute aus erfassten Satzzeiten gibt 2 statt 1 XP. Bis zu 10 Minuten je Tag. Restzeit bleibt erhalten.</article><article><b>Aufstieg</b>Nach 3, 6 und 9 Trainingstagen in den letzten 27 Tagen steigt dein Pack auf Silber, Gold und Legende.</article><article><b>Drei Karten</b>1/1-Chance je Pack bei freien Motiven in Bronze, Silber, Gold und Legende jeweils 1 / 2 / 3 / 5 %. Höchstens ein Unikat.</article><article><b>Je übriger Karte</b>Common · Rare · Epic<br>Bronze 80 / 17 / 3 %<br>Silber 65 / 27 / 8 %<br>Gold 45 / 39 / 16 %<br>Legende 20 / 50 / 30 %</article><article><b>Tracker</b>Apple Health oder Health Connect können Messwerte für deinen Trainingsvergleich liefern. Auch ohne Uhr kannst du alle Stufen erreichen.</article></div>';
+   const guide=document.createElement('details');guide.innerHTML=jugend?
+    '<summary>So funktionieren Packs</summary><div class="fi-deck"><article><b>Silber-Pack</b>Ein Pack pro bestätigtem Trainingstag in der B-Jugend. Athletik und Fit-Inn zählen.</article><article><b>Drei Karten</b>Die beste zuerst. Der Doppelpass gibt sofort 50 XP.</article><article><b>Unikate</b>2 % Chance pro Pack, solange Motive frei sind. Höchstens ein Unikat pro Pack.</article></div>':
+    '<summary>So funktionieren Packs</summary><div class="fi-deck"><article><b>Training</b>Ein Pack pro Trainingstag mit gespeichertem Satz. Bestätigter Athletikkurs? Extra Silber-Pack.</article><article><b>Profil-Booster</b>+25, +50 oder +100 XP direkt beim Öffnen. Ein Trainingstag zählt 100 XP. Alle 500 XP steigst du auf.</article><article><b>Doppelzeit</b>Vor dem Training aktivieren. Jede volle Minute aus erfassten Satzzeiten gibt 2 statt 1 XP. Bis zu 10 Minuten je Tag. Restzeit bleibt erhalten.</article><article><b>Aufstieg</b>Nach 3, 6 und 9 Trainingstagen in den letzten 27 Tagen steigt dein Pack auf Silber, Gold und Legende.</article><article><b>Drei Karten</b>1/1-Chance je Pack bei freien Motiven in Bronze, Silber, Gold und Legende jeweils 1 / 2 / 3 / 5 %. Höchstens ein Unikat.</article><article><b>Je übriger Karte</b>Common · Rare · Epic<br>Bronze 80 / 17 / 3 %<br>Silber 65 / 27 / 8 %<br>Gold 45 / 39 / 16 %<br>Legende 20 / 50 / 30 %</article><article><b>Tracker</b>Apple Health oder Health Connect können Messwerte für deinen Trainingsvergleich liefern. Auch ohne Uhr kannst du alle Stufen erreichen.</article></div>';
    bonus.append(guide);
    if(pack.sammlung?.length){
     const collection=document.createElement('details');collection.innerHTML='<summary>Training · '+pack.sammlung.length+' / 9</summary><div class="fi-deck"></div>';
     collection.lastChild.append(...pack.sammlung.map(id=>card({id,rang:1+Math.floor(id/3)})));bonus.append(collection);
    }
-   const {data,error}=await Promise.race([SVB.sb.rpc('fitinn_moerlini_unikate',{}),timeout]);
+   const {data,error}=jugend?{data:pack.unikate}:await Promise.race([SVB.sb.rpc('fitinn_moerlini_unikate',{}),timeout]);
    if(!current())return;
    if(error||!Array.isArray(data)||!ids.every(id=>data.some(r=>r.motiv===id)))throw error;
    const rows=ids.map(id=>data.find(r=>r.motiv===id));
@@ -1165,7 +1168,7 @@ window.svRingside=function(valid,onXP,training){
   }catch(e){
    if(!current())return;
    const denied=e?.code==='42501',unclear=key&&!packReceived&&!denied;
-   info.textContent=denied?'Fit-Inn-Zugang erforderlich.':unclear?'Pack noch nicht bestätigt.':'Album gerade nicht verfügbar.';
+   info.textContent=denied?(jugend?'Für die B-Jugend verfügbar.':'Fit-Inn-Zugang erforderlich.'):unclear?'Pack noch nicht bestätigt.':'Album gerade nicht verfügbar.';
    if(!denied)grid.append(button(unclear?'Dasselbe Pack erneut öffnen':'Erneut versuchen',()=>{
     if(current())load(unclear?key:null);
    }));
@@ -1180,7 +1183,11 @@ window.svPackIntro=function(mode,uid,valid){
  if(!uid||!valid()||document.querySelector('.ml-guide[open]'))return;
  try{if(localStorage.getItem(key))return}catch{return}
  const fit=mode.endsWith('fit'),youth=mode.startsWith('jugend');
- const steps=mode==='jugendfit'?
+ const steps=mode==='jugendpumpfit'?
+ [['Silber-Pack','Pro bestätigtem Trainingstag mit Athletik oder Fit-Inn bekommst du ein Pack.','studio'],
+ ['Drei Karten','Die beste kommt zuerst. Der Doppelpass gibt sofort 50 XP.','doppelpack'],
+ ['Mörlini','2 % Chance auf ein Unikat pro Pack, solange Motive frei sind.','joker']]:
+ mode==='jugendfit'?
  [['Dein Training','Wähle Training oder Ruhetag.','studio'],['Dein Gefühl','Sag, wie es dir geht. Eine Pause ist okay.','puls'],['Mörlini','Deine Karten bleiben beim Teamwechsel im Album.','joker']]:
  [[fit?'Ab ins Studio':'Auf die Strecke',fit?'Training mit einem Satz abschließen. Beim Kurs zählt die bestätigte Teilnahme.':youth?'Tagesstrecke eintragen. Jeder Lauftag bringt ein Motiv.':'Lauf speichern und dein Pack im Club öffnen.',''+(fit?'studio':'bahn')],
  [fit?'Drei Karten':'Pack öffnen',fit?'Die beste kommt zuerst. Pro Pack höchstens ein Unikat.':youth?'Öffne dein Startpack und danach deine Tagespacks.':'Gold zählt für die Laufwertung. Fit-Inn-Coins bleiben separat.','doppelpack'],
