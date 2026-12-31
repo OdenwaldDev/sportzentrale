@@ -374,6 +374,7 @@ const P696Spiel = (() => {
         if(view.filter!==filter||view.spielverlauf)return;
         view.spielverlauf=aktuell;
         view.verlauf=ersatz;
+        feedStand.get(view)?.malen();
         feedBereit();
       });
     }

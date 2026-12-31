@@ -921,6 +921,64 @@
     });
     return slot.anfrage;
   }
+  const feedStand=new WeakMap();
+  function feedEreignisse(d,s,posts){
+    const events=[],vor=!!s.spiel?.vor_start;
+    const add=(at,own)=>{if(typeof at==='string'&&Number.isFinite(Date.parse(at)))events.push({at,own:own===true})};
+    const geteilt=new Map((d.sichtbar||[]).map(r=>[r.id,r]));
+    const kommentare=new Set();
+    for(const x of gemeinsameFotos(s.spielverlauf?.eintraege||[])){
+      if(vor?!(rundenFoto(x)&&x.quelle==='aufgabe'):!['einheit','schatz','bonus','duell','angriff','pause'].includes(x.typ)||x.gestrichen||x.status==='gestrichen')continue;
+      if(x.typ!=='bonus'||x.quelle!=='mauer')add(x.am,x.meins);
+      for(const row of [rundenFoto(x)&&x,x.typ==='einheit'&&x.lauf&&geteilt.get(x.lauf)]){
+        for(const k of row?.kommentare||[]){
+          if(k.id&&kommentare.has(k.id))continue;
+          kommentare.add(k.id);add(k.am,k.meins);
+        }
+      }
+    }
+    if(!vor)for(const post of posts||[]){
+      add(post.am,post.meins);
+      for(const am of post.antwortzeiten||[])add(am,false);
+    }
+    return events;
+  }
+  function feedZaehler(dlg,d,s,posts){
+    const nav=dlg.querySelector('nav [data-go="tab/puls"]'),uid=P696Tracker.owner();
+    if(!nav||!uid||!d.id||!window.svFeedNeu||!(s.teilnahme||spielerBlick(d,s)))return;
+    const key='run:'+d.id,slot=feedStand.get(s)||{uid};
+    if(slot.uid!==uid||s.deskOwner&&uid!==s.deskOwner)return;
+    feedStand.set(s,slot);
+    const feed=dlg.querySelector('[data-spiel-verlauf]'),vor=!!s.spiel?.vor_start;
+    if(posts)slot.posts=posts.map(({am,meins,antwortzeiten})=>({am,meins,antwortzeiten}));
+    const aktuell=()=>dlg.open&&dlg.contains(nav)&&states.get(d)===s&&uid===P696Tracker.owner()&&!window.__svbcOut;
+    const malen=()=>{
+      if(!aktuell())return;
+      if((s.filter||'alle')==='alle'&&Array.isArray(s.spielverlauf?.eintraege))slot.events=feedEreignisse(d,s,slot.posts);
+      if(!slot.events)return;
+      const n=window.svFeedNeu(key,slot.events);
+      let badge=nav.querySelector('.rc-feed-neu');
+      if(!n){badge?.remove();return}
+      if(!badge){badge=document.createElement('b');badge.className='rc-feed-neu';nav.append(badge)}
+      badge.textContent=n>99?'99+':String(n);
+      badge.setAttribute('aria-label',n+' neu');
+    };
+    slot.malen=malen;
+    if(!feed&&!vor&&!slot.posts&&!slot.laden&&navigator.onLine!==false){
+      slot.laden=P696Tracker.rpc('fitness_feed',{p_konto:uid,p_raum:null,p_lauf:d.id,p_aktion:'zaehler',p_daten:{}},uid).then(r=>{
+        if(!slot.posts&&Array.isArray(r?.posts)&&uid===P696Tracker.owner()){slot.posts=r.posts;slot.malen()}
+      }).catch(()=>{}).finally(()=>{slot.laden=null});
+    }
+    const lesen=()=>{
+      if(!aktuell()||!feed||!dlg.contains(feed)||document.hidden||!feed.getClientRects().length||
+         dlg.querySelector('dialog[open]')||[...document.querySelectorAll('dialog[open]')].at(-1)!==dlg||
+         !vor&&(!posts||(s.filter||'alle')!=='alle')||!Array.isArray(s.spielverlauf?.eintraege))return;
+      const events=feedEreignisse(d,s,posts);
+      if(events.length)Promise.resolve(window.svFeedGelesen?.(key,events)).then(malen).catch(()=>{});
+    };
+    malen();
+    Promise.resolve(window.svFeedLaden?.(key)).then(()=>{malen();if(feed&&(vor||posts))requestAnimationFrame(lesen)}).catch(()=>{});
+  }
   async function feedPosts(dlg,d,s){
     const box=dlg.querySelector('[data-feedposts]'),uid=P696Tracker.owner();
     if(!uid||(!s?.teilnahme&&!spielerBlick(d,s)))return;

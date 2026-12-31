@@ -995,6 +995,54 @@ function n2HeatZeigen(seite){
   },900);
 }
 
+// Feed-Lesestand: nur Zeitmarke je Konto und Bereich, keine Texte oder Fotos.
+;(()=>{
+ const state=new Map();
+ function slot(key){
+   const uid=SVU?.id;
+   if(!uid||window.__svbcOut||!/^(run|pump):[a-z0-9._-]{1,39}$/.test(key))return null;
+   const k=uid+':'+key;
+   if(!state.has(k))state.set(k,{uid,name:'feed:'+key,at:0,loaded:false,confirmed:0});
+   return state.get(k);
+ }
+ function stamp(x){
+   const n=typeof x==='number'?x:Date.parse(x);
+   return Number.isSafeInteger(n)&&n>0&&n<=Date.now()+60000?n:0;
+ }
+ window.svFeedLaden=async key=>{
+   const s=slot(key);if(!s||s.loaded)return;
+   const me=await n2Meine();
+   if(slot(key)!==s||!me?.lernen)return;
+   s.confirmed=Math.max(s.confirmed,stamp(me.lernen[s.name]));
+   s.at=Math.max(s.at,s.confirmed);s.loaded=true;
+ };
+ window.svFeedNeu=(key,events)=>{
+   const s=slot(key);if(!s?.loaded)return null;
+   return events.filter(e=>!e.own&&stamp(e.at)>s.at).length;
+ };
+ window.svFeedGelesen=async(key,events)=>{
+   const s=slot(key);if(!s||document.hidden)return;
+   const last=events.reduce((a,e)=>e.own?a:Math.max(a,stamp(e.at)),0);
+   if(!last)return;
+   await window.svFeedLaden(key);
+   if(slot(key)!==s||!s.loaded||document.hidden)return;
+   s.at=Math.max(s.at,last);
+   if(s.busy||s.at<=s.confirmed)return;
+   s.busy=true;
+   try{
+     const sb=SVB.sb,session=(await sb.auth.getSession()).data?.session;
+     if(slot(key)!==s||session?.user?.id!==s.uid||!session.access_token)return;
+     while(s.at>s.confirmed&&slot(key)===s){
+       const at=s.at;
+       const {data,error}=await sb.rpc('lernen_setzen',{p:{[s.name]:at}}).setHeader('Authorization','Bearer '+session.access_token);
+       if(error||slot(key)!==s||data?.[s.name]!==at)return;
+       s.confirmed=at;
+       if(N2.requestUid===s.uid&&N2.me?.lernen)N2.me.lernen[s.name]=at;
+     }
+   }catch{}finally{s.busy=false}
+ };
+})();
+
 /* =====================================================================
    Sportzentrale Beta 0.54 · Erste Schritte, Übungen und Tipps (Wunsch Albert, 23.10.2026)
    - „Deine ersten Schritte“ oben auf der Übersicht, je Rolle: App installieren, Mitteilungen, Rundgang und zwei bis drei

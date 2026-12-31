@@ -1,6 +1,7 @@
       });
       if(misch)mischen(misch,teile);
       box.innerHTML=(misch?'':teile.join(''))||(!teile.length&&!feed?.querySelector(misch?'.p696sp-ev':'.bonus')?'<p>Noch keine Beiträge. Teile das erste Foto mit deiner Runde.</p>':'');
+      feedZaehler(dlg,d,s,r.posts);
     }
     box.onclick=async e=>{
       const action=e.target.closest('button'),post=action?.closest('[data-post]');
@@ -915,6 +916,7 @@
     // Sieben Filter passen bei 320 Pixeln nicht nebeneinander: der gewählte rückt nach dem Neuzeichnen ins Bild
     const gewaehlt=dlg.querySelector('[data-spiel-verlauf] [data-filter][aria-pressed=true]');
     if(gewaehlt){const l=gewaehlt.parentElement;l.scrollLeft=gewaehlt.offsetLeft-l.offsetLeft-(l.clientWidth-gewaehlt.offsetWidth)/2;}
+    feedZaehler(dlg,d,s);
     vorFotos(dlg,d,s,msg);feedPosts(dlg,d,s);
     probeBinden(dlg,d,s);
     const panel=dlg.querySelector('.p696sp-laufpanel:not(.ziel)');
