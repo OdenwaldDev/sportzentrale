@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1139',v:'0.99.1139',datum:'2026-12-31',titel:'Lauffeed',kurz:'Deine Reaktion',punkte:[{t:'Halte den Daumen gedrückt und ziehe auf dein Emoji. Tippe auf die Zahl, um die Reaktionen zu sehen.',r:'team'},{t:'Aus Uhr und Album kommst du mit Zurück direkt zur Trainingsbank.',r:'team'}]},
   {id:'0.99.1138',v:'0.99.1138',datum:'2026-12-31',titel:'Pump Club',kurz:'Deine Bank',punkte:[{t:'Tippe unten auf Bank für Trainingsplan, Uhr, Packs und Mörlini.',r:'team'}]},
   {id:'0.99.1137',v:'0.99.1137',datum:'2026-12-31',titel:'Run Club und Fit-Inn',kurz:'Dein Training',punkte:[{t:'Starte deinen Lauf direkt unter dem Mannschaftsziel. Im Fit-Inn steht dein nächster Trainingsschritt im Mittelpunkt.',r:'team'}]},
   {id:'0.99.1135',v:'0.99.1135',datum:'2026-12-31',titel:'Mörlini',kurz:'Sonderkarten',punkte:[{t:'Fresh New Start findest du unter Sonderkarten. Bewege den Finger über die Karte, um die Folie schimmern zu lassen.',r:'team'}]},

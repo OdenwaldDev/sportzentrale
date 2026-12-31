@@ -1050,16 +1050,32 @@ window.svRingside=function(valid,onXP,training){
  dlg.onclose=()=>{clearInterval(watch);dlg.remove()};
  const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;return b};
  const gear=dlg.querySelector('.fi-gear'),face=gear.querySelector('.fi-watch b'),bench=dlg.querySelector('.fi-bench');
- const back=button('‹ Bank',()=>{if(valid()){dlg.scrollTop=0;gear.querySelector('.fi-book').focus({preventScroll:true})}});
- back.className='fi-return';dlg.querySelector('header b').after(back);
- const reveal=target=>{
+ let origin=null;
+ const toBank=()=>{
   if(!valid()||!dlg.open)return;
+  const target=origin&&gear.contains(origin)?origin:gear.querySelector('.fi-book');
+  origin=null;
+  dlg.scrollTo({top:0,behavior:'instant'});
+  // Der erste Frame einer bereits geplanten Scrollbewegung kann noch eintreffen.
+  requestAnimationFrame(()=>{if(dlg.open&&!origin&&document.activeElement===target)dlg.scrollTo({top:0,behavior:'instant'})});
+  back.hidden=true;
+  target.focus({preventScroll:true});
+ };
+ const back=button('‹ Bank',toBank);
+ dlg.addEventListener('cancel',e=>{
+  if(e.target!==dlg||!valid()||(!origin&&back.hidden))return;
+  e.preventDefault();toBank();
+ });
+ back.className='fi-return';dlg.querySelector('header b').after(back);
+ const reveal=(target,source)=>{
+  if(!valid()||!dlg.open)return;
+  if(source)origin=source;
   target.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   target.focus({preventScroll:true});
  };
- gear.querySelector('.fi-book').onclick=()=>reveal(dlg.querySelector('h2'));
- gear.querySelector('.fi-watch').onclick=()=>reveal(bonus);
- dlg.onscroll=()=>back.hidden=dlg.scrollTop<bench.clientHeight/2;back.hidden=true;
+ gear.querySelector('.fi-book').onclick=e=>reveal(dlg.querySelector('h2'),e.currentTarget);
+ gear.querySelector('.fi-watch').onclick=e=>reveal(bonus,e.currentTarget);
+ dlg.onscroll=()=>{back.hidden=dlg.scrollTop<bench.clientHeight/2;if(!dlg.scrollTop)origin=null};back.hidden=true;
  if(!jugend&&training?.feed){
   const link=button('Feed',()=>{if(valid()&&dlg.open)training.feed()});
   link.className='fi-feed';bench.append(link);training.badge?.(link);

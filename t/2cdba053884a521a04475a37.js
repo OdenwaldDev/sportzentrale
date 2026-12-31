@@ -117,7 +117,7 @@
     window.addEventListener('resize',layout,watch);
   }
   if(typeof document!=='undefined'&&document.addEventListener){
-    const target=e=>e.target.closest?.('[data-spiel="daumen"],[data-go^="reagiere/"],[data-ff="like"],[data-ff="unlike"]');
+    const target=e=>e.target.closest?.('[data-jubel],[data-spiel="daumen"],[data-go^="reagiere/"],[data-ff="like"],[data-ff="unlike"]');
     let hold,blocked;
     const cancel=()=>{clearTimeout(hold?.timer);hold=null};
     document.addEventListener('pointerdown',e=>{

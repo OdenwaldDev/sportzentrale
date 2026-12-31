@@ -1216,15 +1216,18 @@
       if(!aktuell())return;
       if(!Array.isArray(r?.posts))throw Error();
       namen.clear();
-      for(const post of r.posts)if(post.jubelnamen?.length)namen.set(String(post.id),post.jubelnamen);
+      for(const post of r.posts)if(post.jubelnamen?.length)namen.set(String(post.id),post.jubelnamen.map((name,i)=>({name,emoji:post.jubelemojis?.[i]||"👍"})));
       const tag=misch?'li':'article';
       const teile=r.posts.map((x,i)=>{
         const bild=typeof x.bild==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(x.bild);
         const name=x.meins?'Du':esc(x.name);
-        return '<'+tag+' class="p696sp-k'+(misch?' p696sp-ev':'')+'" data-post="'+esc(x.id)+'" data-am="'+esc(x.am||'')+'">'+kopfz(name,x)+
+        const initials=String(x.meins?'Du':x.name||'').trim().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]).join('').toUpperCase();
+        const author='<div class="rc-author"><span aria-hidden="true">'+esc(initials)+'</span><b>'+name+'</b><time>'+esc(vorTxt(x.am))+'</time></div>';
+        return '<'+tag+' class="p696sp-k'+(misch?' p696sp-ev':'')+'" data-post="'+esc(x.id)+'" data-am="'+esc(x.am||'')+'">'+author+
           (bild?'<img '+(i||misch?'loading="lazy"':'fetchpriority="high"')+' alt="Foto von '+(x.meins?'dir':name)+'" src="'+x.bild+'">':'')+
           '<p data-caption>'+esc(x.inhalt||'')+'</p><div class="rc-post-actions">'+
-          (namen.has(String(x.id))?'<button type="button" class="p696sp-neben" data-jubelliste aria-label="Reaktionen anzeigen">'+esc(x.jubel)+'</button>':'')+
-          (x.meins?namen.has(String(x.id))?'':'<small>'+esc(x.jubel||0)+' Likes</small>':'<button type="button" class="p696sp-daumen" data-jubel="'+esc(x.id)+'" aria-label="Gefällt mir, '+esc(x.jubel||0)+'" aria-pressed="'+!!x.applaudiert+'"'+(x.applaudiert?' disabled':'')+'>'+daumenSvg+'<span>'+esc(namen.has(String(x.id))?'':x.jubel||0)+'</span></button>')+
-          '<button type="button" data-discuss aria-label="Kommentare anzeigen, '+Number(x.antworten||0)+'"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M21 11.4a9 9 0 0 1-12.6 8.25L3 21l1.35-5.4A9 9 0 1 1 21 11.4Z"/></svg><span>'+Number(x.antworten||0)+'</span></button>'+
+          '<div class="rc-likes">'+
+          (x.meins?'':'<button type="button" class="p696sp-daumen" data-jubel="'+esc(x.id)+'" data-mine="'+esc(x.mein_jubel||'')+'" aria-haspopup="dialog" aria-label="Gefällt mir, halten für Emojis" aria-pressed="'+!!x.applaudiert+'">'+(esc(x.mein_jubel)||daumenSvg)+'</button>')+
+          (namen.has(String(x.id))?'<button type="button" data-jubelliste aria-label="Reaktionen anzeigen, '+Number(x.jubel)+'">'+Number(x.jubel)+'</button>':x.jubel?'<span>'+Number(x.jubel)+'</span>':'')+'</div>'+
+          '<button type="button" data-discuss aria-label="Kommentare anzeigen, '+Number(x.antworten||0)+'"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M21 11.4a9 9 0 0 1-12.6 8.25L3 21l1.35-5.4A9 9 0 1 1 21 11.4Z"/></svg><span>'+(Number(x.antworten)||'')+'</span></button>'+
           (x.meins&&bild?'<button type="button" data-edit-caption>Bildtext</button>':'')+'</div></'+tag+'>';

@@ -8,7 +8,7 @@
       if(!post||!aktuell()||action.disabled)return;
       const id=post.dataset.post,caption=post.querySelector('[data-caption]');
       if(action.matches('[data-jubelliste]')){
-        zeigeLikes(dlg,(namen.get(id)||[]).map(name=>({name,emoji:'👍'})));return;
+        zeigeLikes(dlg,namen.get(id)||[]);return;
       }
       if(action.matches('[data-edit-caption]')){
         const edit=blatt(dlg,'Bildtext','<textarea name="inhalt" maxlength="280" required aria-label="Bildtext"></textarea>',async fd=>{
@@ -36,7 +36,7 @@
             const r=await rpc(kind,{id,...data});
             if(!sub.open||uid!==P696Tracker.owner())return false;
             if(!Array.isArray(r?.kommentare))throw Error();
-            status.textContent='';action.querySelector('span').textContent=r.kommentare.length;action.setAttribute('aria-label','Kommentare anzeigen, '+r.kommentare.length);
+            status.textContent='';action.querySelector('span').textContent=r.kommentare.length||'';action.setAttribute('aria-label','Kommentare anzeigen, '+r.kommentare.length);
             panel.innerHTML=r.kommentare.map(k=>'<div data-comment="'+esc(k.id)+'"><p><b>'+esc(k.meins?'Du':k.name||'Team')+'</b> '+kommentarText(s,k.text)+'</p><div>'+
               ['😂','🔥','👏','❤️','🚀'].map(icon=>'<button type="button" data-emoji="'+icon+'" aria-pressed="'+(k.mein===icon)+'">'+icon+(Number(k.emojis?.[icon])||'')+'</button>').join('')+
               (k.weg?'<button type="button" data-remove aria-label="Kommentar löschen">×</button>':'')+'</div></div>').join('')||'<p>Schreib den ersten Kommentar.</p>';
@@ -59,12 +59,13 @@
       if(!aktuell()||!b||b.disabled)return;
       b.disabled=true;
       try{
-        const result=await rpc('jubel',{id:b.dataset.jubel});
+        const emoji=P696Gemeinsam.takeReaction(b)||'👍';
+        const result=await rpc('jubel',{id:b.dataset.jubel,emoji});
         zeigen(result);
         if(aktuell()&&result.posts?.some(x=>String(x.id)===id&&x.applaudiert))
-          reaktionsMoment([...feed.querySelectorAll('[data-post]')].find(x=>x.dataset.post===id),'👍');
+          reaktionsMoment([...feed.querySelectorAll('[data-post]')].find(x=>x.dataset.post===id),emoji);
       }
-      catch{if(aktuell()){b.disabled=false;b.textContent='Erneut versuchen';}}
+      catch{if(aktuell()){b.disabled=false;b.setAttribute('aria-label','Reaktion erneut versuchen');}}
     };
     if(misch)misch.onclick=box.onclick;
     try{zeigen(await feedAbruf(s,d,uid,rpc));}
