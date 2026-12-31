@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1088', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1089', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20887,6 +20887,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1089',v:'0.99.1089',datum:'2026-12-31',titel:'Termine',kurz:'Absagen aus Mitteilungen',punkte:[{t:'Die Rückfrage zeigt den Titel deiner Einladung. Kommt dieselbe Mitteilung zweimal, bleibt deine angefangene Notiz erhalten.'}]},
   {id:'0.99.1088',v:'0.99.1088',datum:'2026-12-31',titel:'Termine',kurz:'Absagen im Kalender',punkte:[{t:'Beim Absagen siehst du den Termin. Während deine Antwort gespeichert wird, sind beide Tasten gesperrt. Bei einem Fehler bleibt die Eingabe im offenen Fenster erhalten.'}]},
   {id:'0.99.1087',v:'0.99.1087',datum:'2026-12-31',titel:'Termine',kurz:'Deine Antwort auf einen Blick',punkte:[{t:'Erst nach dem Speichern erscheint ein Häkchen bei deiner Zu- oder Absage. Ein weiterer Tipp auf dieselbe Antwort sendet sie nicht doppelt.'}]},
   {id:'0.99.1086',v:'0.99.1086',datum:'2026-12-31',titel:'Run Club',kurz:'Verbindung zur Uhr',punkte:[{t:'Antwortet die Uhr nicht, siehst du den nächsten Verbindungsversuch. Nach einer Minute ohne Erfolg kannst du die Uhr neu verbinden.'}]},
@@ -51167,6 +51168,7 @@ function s117Absage(id,fertig,termin){
     <p class="s117-f" id="s117f" role="alert" hidden></p>
     <div class="btnrow"><button type="button" class="btn" id="s117ok" disabled>Absage senden</button><button type="button" class="btn ghost" id="s117ja">Ich komme doch</button></div></div>`);
   const panel=M.querySelector('.s117'),aktiv=kalAntwortAktiv(panel),ja=M.querySelector('#s117ja');
+  panel.dataset.frage=id;panel.dataset.konto=typeof SVU==='undefined'?'':SVU?.id||'';
   let saving=false;
   const ta=M.querySelector('#s117n'), ok=M.querySelector('#s117ok'), h=M.querySelector('#s117h'), f=M.querySelector('#s117f');
   const ew=M.querySelector('#s117e'), ek=M.querySelector('#s117ek'), ges=()=>S117.grund==='krank'||S117.grund==='verletzt'; ek.onchange=()=>pruef();   // 0.99.326: Gesundheitsgründe nur mit Einwilligung
@@ -51213,20 +51215,69 @@ async function s117AbsageWenn(id,fertig,aktiv,termin){
 // Alle Wege zur Antwort laufen über svFrageAntwort (Startseite, Mitteilung in der App)
 { const _fa117=svFrageAntwort; svFrageAntwort=async function(id,wert,via){
   if(wert==='nein'&&via!=='push'){ try{ if(await s117AbsageWenn(id))return false; }catch(e){ kToast('Absage nicht gesendet. Bitte erneut versuchen.');return false; } }
+  const owner=typeof SVU==='undefined'?null:SVU?.id;
+  const ziel=typeof FR==='undefined'?null:FR.ziel;
   const ok=await _fa117.apply(this,arguments);
   if(ok&&wert==='ja'&&via!=='push'){ try{ if(await s117Noetig(id))kToast('Danke, du bist dabei.'); }catch(e){} }
   // Nein direkt in der Mitteilung: Die Absage ist gespeichert, der Grund fehlt noch. Ist die App offen, gleich danach fragen.
-  if(ok&&wert==='nein'&&via==='push'){ try{ if(document.visibilityState==='visible'&&await s117Noetig(id))s117Absage(id); }catch(e){} }
+  if(ok&&wert==='nein'&&via==='push'){ try{ if(document.visibilityState==='visible'&&owner&&SVU?.id===owner&&(!ziel||FR.ziel===ziel))s117AusAdresse('#absage='+id,true); }catch(e){} }
   return ok; }; }
 
 // Aus der Mitteilung „Warum kannst du nicht?“: ./#absage=<Frage> (Tipp auf die Mitteilung, Adresse beim Start, Adresse im Lauf)
 const S117_START=(()=>{ try{ return location.hash; }catch(e){ return ''; } })();
-function s117AusAdresse(h){ const m=/^#?absage=([0-9a-f-]{36})$/i.exec(String(h||'')); if(!m)return false; const t0=Date.now();
-  const los=()=>{ const g=document.getElementById('gate'); if(typeof _remoteDone!=='undefined'&&_remoteDone&&g&&g.classList.contains('done')&&typeof SVU!=='undefined'&&SVU&&SVU.id)s117Absage(m[1]); else if(Date.now()-t0<60000)setTimeout(los,400); };
-  los(); return true; }
+let s117Ziel=null;
+function s117AusAdresse(h,direkt=false){
+  const m=/^#?absage=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i.exec(String(h||''));
+  if(!m)return false;
+  const id=m[1].toLowerCase(),konto=()=>typeof SVU==='undefined'?null:SVU?.id;
+  const offen=()=>{
+    const panel=document.querySelector('#overlay.open #modal .s117');
+    if(panel&&panel.dataset.konto!==konto()){panel.remove();return false}
+    return panel?.dataset.frage===id;
+  };
+  if(offen()){s117Ziel=null;return true}
+  if(s117Ziel?.id===id&&s117Ziel.owner===konto())return true;
+  const ziel=s117Ziel={id,owner:konto()},start=Date.now();
+  const wahl=typeof SVZ==='undefined'?null:SVZ.wahl;
+  const los=async()=>{
+    if(s117Ziel!==ziel)return;
+    if(window.__svbcOut||(wahl&&SVZ.wahl!==wahl)||(ziel.owner&&ziel.owner!==konto())){s117Ziel=null;return}
+    const gate=document.getElementById('gate');
+    if(typeof _remoteDone==='undefined'||!_remoteDone||!gate?.classList.contains('done')||!konto()){
+      if(Date.now()-start<60000)setTimeout(los,400);else s117Ziel=null;
+      return;
+    }
+    ziel.owner=konto();
+    const dialog=()=>document.querySelector('#overlay.open #modal')?.firstElementChild;
+    const vorher=dialog();
+    const aktuell=()=>s117Ziel===ziel&&konto()===ziel.owner&&!window.__svbcOut&&(!wahl||SVZ.wahl===wahl)&&
+      (!window.__SVBC_USER?.id||window.__SVBC_USER.id===ziel.owner)&&
+      (!window.SVBC?.profile?.id||window.SVBC.profile.id===ziel.owner)&&dialog()===vorher;
+    let timer;
+    try{
+      const [frage,noetig]=await Promise.race([
+        Promise.all([SVB.sb.from('push_fragen').select('titel,frist,user_id').eq('id',id).eq('user_id',ziel.owner).eq('art','poll').maybeSingle(),s117Noetig(id)]),
+        new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),10000)})
+      ]);
+      if(!aktuell()||offen())return;
+      if(frage.error)throw frage.error;
+      const row=frage.data;
+      if(!noetig||row?.user_id!==ziel.owner||(row.frist&&Date.parse(row.frist)<=Date.now())){
+        if(!direkt)kToast('Diese Frage ist nicht mehr verfügbar.');return;
+      }
+      s117Absage(id,null,{t:row.titel});
+    }catch(e){
+      if(!direkt&&aktuell())kToast('Frage nicht geladen. Öffne die Mitteilung erneut.');
+    }finally{
+      clearTimeout(timer);
+      if(s117Ziel===ziel)s117Ziel=null;
+    }
+  };
+  void los();return true;
+}
 if(typeof svZiel==='function'){ const _z117=svZiel; svZiel=function(h){ if(s117AusAdresse(h))return Promise.resolve(true); return _z117.apply(this,arguments); }; }
 window.addEventListener('hashchange',e=>{ let h=''; try{ h=new URL(e.newURL).hash; }catch(x){ h=location.hash; }
-  if(/^#absage=/.test(h)){ try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(x){} setTimeout(()=>s117AusAdresse(h),120); } });
+  if(/^#absage=/.test(h)){ try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(x){} s117AusAdresse(h); } });
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{ const t=e.data&&e.data.svbcZiel; if(typeof t==='string')s117AusAdresse(t); });
 if(/^#absage=/.test(S117_START))s117AusAdresse(S117_START);
 

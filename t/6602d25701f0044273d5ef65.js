@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1089',v:'0.99.1089',datum:'2026-12-31',titel:'Termine',kurz:'Absagen aus Mitteilungen',punkte:[{t:'Die Rückfrage zeigt den Titel deiner Einladung. Kommt dieselbe Mitteilung zweimal, bleibt deine angefangene Notiz erhalten.'}]},
   {id:'0.99.1088',v:'0.99.1088',datum:'2026-12-31',titel:'Termine',kurz:'Absagen im Kalender',punkte:[{t:'Beim Absagen siehst du den Termin. Während deine Antwort gespeichert wird, sind beide Tasten gesperrt. Bei einem Fehler bleibt die Eingabe im offenen Fenster erhalten.'}]},
   {id:'0.99.1087',v:'0.99.1087',datum:'2026-12-31',titel:'Termine',kurz:'Deine Antwort auf einen Blick',punkte:[{t:'Erst nach dem Speichern erscheint ein Häkchen bei deiner Zu- oder Absage. Ein weiterer Tipp auf dieselbe Antwort sendet sie nicht doppelt.'}]},
   {id:'0.99.1086',v:'0.99.1086',datum:'2026-12-31',titel:'Run Club',kurz:'Verbindung zur Uhr',punkte:[{t:'Antwortet die Uhr nicht, siehst du den nächsten Verbindungsversuch. Nach einer Minute ohne Erfolg kannst du die Uhr neu verbinden.'}]},
