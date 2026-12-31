@@ -382,7 +382,10 @@ function hzNeuigkeiten(home,hello){
   if(!Number.isFinite(oldest))return;
   expiry=setTimeout(()=>{
    if(!valid())return;
+   // Hinter dem Seitenpuffer können weitere Meldungen zugleich ablaufen.
+   const unbekannt=Number(badge.textContent)>rows.length+(folgender?1:0);
    if(!abgelaufen())planeAblauf();
+   else if(unbekannt)refresh();
    leer(!rows.length&&badge.hidden);
   },Math.min(2147483647,Math.max(250,oldest+7*86400000+1-Date.now())));
  }

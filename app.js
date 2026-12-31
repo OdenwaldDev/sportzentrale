@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1126', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1127', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20915,6 +20915,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1127',v:'0.99.1127',datum:'2026-12-31',titel:'Neuigkeiten',kurz:'Aktueller Zähler',punkte:[{t:'Die Übersicht der Leitung zählt abgelaufene Hinweise auch bei längeren Listen heraus.',r:'team'}]},
   {id:'0.99.1126',v:'0.99.1126',datum:'2026-12-31',titel:'Mitteilungen',kurz:'Mehrere Anfragen öffnen',punkte:[{t:'Auch längere Sammelmeldungen lassen sich nach einem Neustart öffnen.',r:'team'}]},
   {id:'0.99.1125',v:'0.99.1125',datum:'2026-12-31',titel:'Dein Tagescheck',kurz:'Kontowechsel',punkte:[{t:'Beim Abmelden schließt sich dein Tagescheck sofort.',r:'team'}]},
   {id:'0.99.1124',v:'0.99.1124',datum:'2026-12-31',titel:'Schritt für Schritt zurück',kurz:'Zurück im Run Club',punkte:[{t:'Zurück führt dich im Run Club wieder zum vorherigen Reiter. Offene Dialoge haben Vorrang.',r:'team'}]},
@@ -49225,7 +49226,10 @@ function hzNeuigkeiten(home,hello){
   if(!Number.isFinite(oldest))return;
   expiry=setTimeout(()=>{
    if(!valid())return;
+   // Hinter dem Seitenpuffer können weitere Meldungen zugleich ablaufen.
+   const unbekannt=Number(badge.textContent)>rows.length+(folgender?1:0);
    if(!abgelaufen())planeAblauf();
+   else if(unbekannt)refresh();
    leer(!rows.length&&badge.hidden);
   },Math.min(2147483647,Math.max(250,oldest+7*86400000+1-Date.now())));
  }
