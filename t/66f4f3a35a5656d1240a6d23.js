@@ -123,7 +123,7 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
    const shortcut=box.closest('#panel-teams')?.querySelector('[data-b-freigaben]');
    if(shortcut)shortcut.textContent=data.anfragen.length?'App-Anfragen prüfen · '+data.anfragen.length:'App-Anfragen prüfen';
    const rows=target==null?data.anfragen:data.anfragen.filter(a=>a.id===target);
-   box.innerHTML='<div class="jk-requests-head"><b>'+(target==null?(rows.length?'App-Anfragen · '+rows.length:'Anfragen'):'App-Anfrage')+'</b><button type="button" class="btn sm">Aktualisieren</button></div>';
+   box.innerHTML='<div class="jk-requests-head"><b>'+(target==null?(rows.length?'App-Anfragen · '+rows.length:'Anfragen'):'App-Anfrage')+'</b><button type="button" class="btn sm" aria-label="Aktualisieren" title="Aktualisieren">Aktualisieren</button></div>';
    box.querySelector('button').onclick=()=>refresh();
    showReceipt(receipt);
    if(!rows.length&&(target==null||target!==receipt?.id)){
@@ -169,6 +169,7 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
      // Nur vorher aktive Bedienelemente außerhalb der Bestätigung wieder freigeben.
      const andere=[...box.querySelectorAll('button:enabled,select:enabled')].filter(el=>!row.contains(el));
      andere.forEach(el=>el.disabled=true);
+     check.dataset.decision=positiv?'yes':'no';
      check.innerHTML='<p></p><button type="button" class="btn">Bestätigen</button> <button type="button" class="btn sm">Zurück</button>';
      check.firstChild.textContent=positiv?(a.vorab?'Gehört '+sel.selectedOptions[0].textContent+' zur B-Jugend? Der Zugang bleibt bis zur Elternunterschrift geschlossen.':'Identität geprüft? App-Zugang für '+sel.selectedOptions[0].textContent+' freigeben?'):'Anfrage von '+a.name+' ablehnen?';
      if(positiv&&(!exact||ziel!==String(first.id))){
@@ -256,8 +257,8 @@ function jkDirekt696(onReady,anfrageId=null){
  if(prev)prev.close();
  const dlg=document.createElement('dialog');
  dlg.jkOwner=owner;
- dlg.className='jk-direkt696';dlg.setAttribute('aria-label','B-Jugend · App-Anfragen');
- dlg.innerHTML='<header><b>B-Jugend</b><button type="button" class="btn sm">Schließen</button></header><div class="jk-inbox"></div>';
+ dlg.className='jk-direkt696';dlg.id='jkFreigabe';dlg.setAttribute('aria-label','B-Jugend · App-Anfragen');
+ dlg.innerHTML='<header><b>B-Jugend</b><button type="button" class="btn sm" aria-label="Schließen" title="Schließen">Schließen</button></header><div class="jk-inbox"></div>';
  document.body.append(dlg);
  dlg.querySelector('button').onclick=()=>dlg.close();
  const guard=setInterval(()=>{
