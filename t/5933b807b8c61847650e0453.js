@@ -652,7 +652,7 @@ function fwFotoImpuls(parent,uid,training={}){
  };
  b.after(tip);
 }
-// Ein lokaler Lesestand pro Konto und Gruppe. Die Antwort enthält keine Texte oder Bilder.
+// Ein lokaler Lesestand je Konto und Gruppe. Im Pump Club zusätzlich geräteübergreifend.
 (function(){
  const feeds=new Map(),bound=new WeakMap();
  const key=(uid,raum,lauf)=>'sv_feed_1:'+uid+':'+(lauf?'run:'+lauf:raum?'gruppe:'+raum:'fit');
@@ -665,7 +665,8 @@ function fwFotoImpuls(parent,uid,training={}){
     const old=JSON.parse(localStorage.getItem(k)||'{}');
     seen=Object.fromEntries(Object.entries(old).filter(([id,time])=>/^[a-f0-9-]{36}$/i.test(id)&&Number.isFinite(time)&&time>Date.now()-30*86400000));
    }catch{}
-   feeds.set(k,{k,uid,raum,lauf,seen,nodes:new Set(),ids:[],last:-Infinity});
+   const pending=!raum&&!lauf?new Set(Object.keys(seen)):null;
+   feeds.set(k,{k,uid,raum,lauf,seen,pending,nodes:new Set(),ids:[],last:-Infinity});
   }
   return feeds.get(k);
  }
@@ -681,13 +682,35 @@ function fwFotoImpuls(parent,uid,training={}){
    pill.setAttribute('aria-label',n===1?'1 neuer Beitrag im Feed':value+' neue Beiträge im Feed');
   }
  }
- async function refresh(f){
-  if(!current(f.uid)||f.busy||document.hidden||performance.now()-f.last<60000)return;
-  f.last=performance.now();f.busy=true;
+ function schedule(f){
+  if(!f.pending?.size||f.timer||f.busy)return;
+  f.timer=setTimeout(()=>{f.timer=null;void refresh(f,true)},300);
+ }
+ async function refresh(f,flush=false){
+  if(!current(f.uid)||f.busy||feeds.get(f.k)!==f)return;
+  if(flush?!f.pending?.size:document.hidden||performance.now()-f.last<60000)return;
+  f.busy=true;f.last=performance.now();
+  let synced=false;
   try{
+   if(f.pending){
+    const batch=[...f.pending].slice(0,100);
+    try{
+     const {data,error}=await fwSb().rpc('pump_lesestand',{p_konto:f.uid,p_gesehen:batch});
+     if(!current(f.uid))return;
+     if(!error&&Array.isArray(data?.neu)&&Array.isArray(data?.gesehen)){
+      for(const id of batch)f.pending.delete(id);
+      for(const id of data.gesehen){f.seen[id]??=Date.now();f.pending.delete(id)}
+      f.ids=data.neu;
+      synced=true;
+      return;
+     }
+     if(error?.code==='42501'){f.ids=[];return}
+    }catch{if(!current(f.uid))return}
+    if(flush)return;
+   }
    const {data,error}=await fwSb().rpc('sportfeed_index',{p_konto:f.uid,p_raum:f.raum,p_lauf:f.lauf});
    f.ids=!error&&Array.isArray(data)&&current(f.uid)?data:[];
-  }catch{f.ids=[]}finally{f.busy=false;draw(f)}
+  }catch{f.ids=[]}finally{f.busy=false;draw(f);if(synced)schedule(f)}
  }
  window.svFeedBadge=(node,uid,raum=null,lauf=null)=>{
   if(!node)return;
@@ -704,13 +727,14 @@ function fwFotoImpuls(parent,uid,training={}){
   const f=get(uid,raum,lauf);
   if(f.seen[id])return;
   f.seen[id]=Date.now();
+  f.pending?.add(id);schedule(f);
   try{localStorage.setItem(f.k,JSON.stringify(f.seen))}catch{}
   draw(f);
  };
  function sync(){
   for(const f of feeds.values()){
    draw(f);
-   if(!current(f.uid)||!f.nodes.size){if(!f.busy)feeds.delete(f.k);continue}
+   if(!current(f.uid)||!f.nodes.size){if(!f.busy&&!f.timer)feeds.delete(f.k);continue}
    if([...f.nodes].some(n=>n.getClientRects().length))void refresh(f);
   }
  }
@@ -1532,23 +1556,3 @@ document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closes
     const modal=svModal('<form class="jtw"><h2>Trainer wechseln</h2><p role="status">Trainerteam wird geladen …</p></form>');
     const form=modal.querySelector('.jtw');
     const aktuell=()=>form.isConnected&&modal.closest('.overlay.open')&&start.isConnected&&darf(uid,m);
-    // Ein unsichtbarer Dialog bleibt im gemeinsamen Modal im DOM. Beim
-    // Wechsel nur das eigene Formular entfernen, nie den Folgedialog.
-    const guard=setInterval(()=>{
-      if(aktuell())return;
-      clearInterval(guard);
-      if(!form.isConnected)return;
-      if(modal.closest('.overlay.open'))closeOverlay();
-      form.remove();
-    },250);
-    const zurueck=()=>{closeOverlay();start.focus({preventScroll:true});};
-    function hinweis(text,erneut=false){
-      form.innerHTML='<h2>Trainer wechseln</h2><p role="status"></p><button class="btn ghost" type="button"></button>';
-      form.querySelector('p').textContent=text;
-      const b=form.querySelector('button');
-      b.textContent=erneut?'Neu laden':'Schließen';
-      b.onclick=()=>{if(erneut&&aktuell())oeffnen(uid,m,start);else zurueck();};
-      b.focus({preventScroll:true});
-    }
-    function fehler(e){
-      if(!aktuell())return;

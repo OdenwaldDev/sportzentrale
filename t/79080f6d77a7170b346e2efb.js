@@ -184,6 +184,20 @@ function hzBereiche(home,hello,plan){
     const label={spieler:'Anmeldung eingereicht',verein:'Einweisung',aktiv:'Mitgliedschaft',abgelehnt:'Anmeldung prüfen'}[status];
     return label?['status',label,'Details','']:null;
   };
+  // Der Einstieg enthält selbst keine Rundendaten. Berechtigung erst in der jeweiligen Ansicht prüfen.
+  const reserve=!junior&&!window.__svbcOut&&home.dataset.bereich==='gesundheit'&&
+    (player||view?.ready&&view.uid===uid)&&typeof P696!=='undefined'&&P696.clubHub&&!fitness.includes('p696entry');
+  let club=row.querySelector('.hz-run-entry');
+  if(club&&(!reserve||club.dataset.uid!==uid)){club.remove();club=null}
+  if(reserve&&!club){
+    club=document.createElement('button');club.type='button';club.className='hz-run-entry';club.dataset.uid=uid;
+    club.innerHTML='<small>Laufchallenge</small><strong>696 Run Club</strong><b>Zum Run Club →</b>';
+    club.onclick=()=>{
+      if(uid!==SVU?.id||window.__svbcOut||home.hasAttribute('data-hz-junior')||SVU.jugend_spieler)return;
+      P696.clubHub(uid,club);
+    };
+    row.append(club);
+  }
   const state=studioState();
   const fitinn=sel=>row.querySelector(sel)||home.querySelector(':scope > '+sel);
   let banner=fitinn('.hz-studio');
@@ -213,7 +227,10 @@ function hzBereiche(home,hello,plan){
     }
     const nav=row.querySelector(':scope > .hz-muster, :scope > .hz-form')||row.querySelector('.hz-switch');
     if(fitness.includes('p696entry')){if(banner.parentNode!==home)home.append(banner);}
-    else if(nav.nextElementSibling!==banner)nav.after(banner);
+    else{
+      const anchor=club||nav;
+      if(anchor.nextElementSibling!==banner)anchor.after(banner);
+    }
     const [action,title,cta,detail]=state;
     window.svFeedBadge?.(banner,action==='plan'?uid:null);
     if(banner.dataset.aktion!==action)banner.dataset.aktion=action;
@@ -241,7 +258,8 @@ function hzBereiche(home,hello,plan){
   const day=row.querySelector('.hz-form');
   if((player||view?.ready&&view.uid===uid)&&!SVU.jugend_spieler&&home.dataset.bereich==='gesundheit'){
     if(!day)row.querySelector('.hz-switch').after(hzTagesform(home,uid));
-    if(player&&!junior&&!view?.on&&!fr?.isConnected&&typeof P696!=='undefined'&&P696.freeBanner){
+    if(club)fr?.remove();
+    if(!club&&player&&!junior&&!view?.on&&!fr?.isConnected&&typeof P696!=='undefined'&&P696.freeBanner){
       const free=P696.freeBanner();free.dataset.uid=uid;home.append(free);
     }
   }else if(day){day.clearDay();day.remove()}

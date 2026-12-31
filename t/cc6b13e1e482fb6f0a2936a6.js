@@ -1131,7 +1131,7 @@
     if(!valid()){modal.close();return;}
     window.addEventListener('p696track',tick);timer=setInterval(tick,1000);tick();void reconcileBest();
   }
-  return {open,home,logout,freeBanner,fotoDirekt:()=>kameraSicher};
+  return {open,home,logout,freeBanner,clubHub,fotoDirekt:()=>kameraSicher};
 })();
 
 /* Veranstaltungsstudio: private Fotoserien, unabhängig vom Spielplan. */

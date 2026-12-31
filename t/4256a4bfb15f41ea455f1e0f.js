@@ -1267,6 +1267,52 @@
     clubLinkPending=false;
     if(!dlg?.open)void open();
   }
+  function clubHub(uid,el,x=null){
+    if(!uid||!el?.isConnected||window.__svbcOut)return;
+    if(uid!==me())return;
+    const run=T.state().run,hubAllowed=!x||x.spiel&&Date.parse(x.ende)>Date.now()&&!x.jugendschutz;
+    if(run?.c==='free-run'&&(run.phase!=='paused'||!hubAllowed))return freeOpen(false,el);
+    if(!hubAllowed)return open(x.id);
+    const hub=document.createElement('dialog');
+    hub.className='fr696-hub';hub.setAttribute('aria-label','696 Run Club');
+    hub.innerHTML='<header><div><strong><i aria-hidden="true"></i>696 Run Club</strong></div><button type="button" aria-label="Schließen">×</button></header><button type="button" class="fr696-winter"><small>LAUFCHALLENGE</small><strong>Challenge</strong><run-endspurt ende="'+esc(x?.ende||'')+'"></run-endspurt><span>→</span></button>';
+    hub.querySelector('header button').onclick=()=>hub.close();
+    hub.querySelector('.fr696-winter').onclick=()=>{if(me()===uid)void open(x?.id||null)};
+    const freeCard=freeBanner();
+    if(run?.free&&run.phase==='paused')freeCard.querySelector('strong').textContent='Free Run auswerten';
+    freeCard.querySelector('small').textContent=run?.free&&run.phase==='paused'?'DEIN LAUF':'JEDERZEIT';
+    freeCard.querySelector('span').remove();
+    freeCard.querySelector('b').textContent='→';
+    freeCard.querySelector('b').setAttribute('aria-hidden','true');
+    hub.append(freeCard);
+    const lanes='<svg aria-hidden="true" class="club-lanes" viewBox="0 0 420 104" preserveAspectRatio="none" fill="none">'+
+      Array.from({length:9},(_,i)=>'<path d="M -10 '+(22+i*6)+' C 89 '+(111+i*4)+' 182 '+(7+i*10)+' 266 '+(33+i*7)+' S 388 '+(76-i*5)+' 434 '+(3+i*6)+'"/>').join('')+'</svg>';
+    hub.insertAdjacentHTML('beforeend',lanes);
+    const start=Date.parse(x?.start),label=hub.querySelector('.fr696-winter small');
+    if(!x)hub.querySelector('run-endspurt')?.remove();
+    const countdown=()=>{
+      if(!x)return;
+      const sec=Math.ceil((start-Date.now())/1000);
+      label.textContent=sec>0?'START IN '+(sec>=86400?Math.floor(sec/86400)+' T ':'')+[Math.floor(sec/3600)%24,Math.floor(sec/60)%60,sec%60].map(n=>String(n).padStart(2,'0')).join(':'):'TEAMWERTUNG';
+    };
+    countdown();
+    const timer=setInterval(()=>{if(uid!==me())hub.close();else countdown()},1000);
+    hub.onclose=()=>{clearInterval(timer);hub.remove()};
+    const intro=document.createElement('div');
+    intro.className='fr696-arrival';intro.setAttribute('aria-hidden','true');
+    intro.innerHTML=lanes+'<div><strong>696</strong><span>RUN CLUB</span><i></i></div>';
+    hub.append(intro);
+    intro.addEventListener('animationend',e=>{if(e.target===intro)intro.remove()});
+    document.body.append(hub);hub.showModal();runLayer(hub);
+    setTimeout(()=>intro.remove(),950);
+  }
+  let homeHost=null;
+  async function homeStand(c){
+    let timer;
+    try{return await Promise.race([rpc('p696_stand',{c}),new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(new Error('Zeitüberschreitung')),8000);
+    })])}finally{clearTimeout(timer)}
+  }
   async function home(automatic=false){
     followClubLink();
     const uid=me(),host=document.getElementById('panel-home');
@@ -1280,10 +1326,10 @@
     if(uid===homeUid&&Date.now()-homeAt<60000&&el)return;
     const requestedRole=role();
     if(automatic&&!el&&emptyHome?.uid===uid&&emptyHome.role===requestedRole&&Date.now()<emptyHome.until)return;
-    if(queuedHome===uid&&homeRequestRole===requestedRole)return;
+    if(queuedHome===uid&&homeRequestRole===requestedRole&&homeHost===host)return;
     if(!navigator.onLine)return;
     const generation=++homeRequest;
-    homeRequestRole=requestedRole;emptyHome=null;
+    homeHost=host;homeRequestRole=requestedRole;emptyHome=null;
     const valid=()=>generation===homeRequest&&uid===me()&&role()===requestedRole&&navigator.onLine;
     const show=x=>{
       if(uid!==me())return;
@@ -1314,42 +1360,7 @@
         el.dataset.challenge=x.id;el.dataset.los=los;el.dataset.ended=String(ended);
         el.innerHTML='<img class="p696-laufbild" src="partner/laufkurve.webp" alt="" aria-hidden="true"><div class="p696-entry-content"><small>'+(ended?'Beendet · Rückblick':'Laufchallenge')+'</small><h3>'+esc(x.spiel?'696 Run Club':x.name)+'</h3><run-endspurt ende="'+esc(x.ende)+'"></run-endspurt>'+teamAnzeige(x.stand)+'</div>'+
           action('los',x.spiel&&!ended&&!x.jugendschutz?'Zum Run Club':los,true)+'<div class="p696-entry-social" data-gemeinsam-slot></div>';
-        const enter=()=>{
-          if(uid!==me())return;
-          const run=T.state().run,hubAllowed=x.spiel&&Date.parse(x.ende)>Date.now()&&!x.jugendschutz;
-          if(run?.c==='free-run'&&(run.phase!=='paused'||!hubAllowed))return freeOpen(false,el);
-          if(!hubAllowed)return open(x.id);
-          const hub=document.createElement('dialog');
-          hub.className='fr696-hub';hub.setAttribute('aria-label','696 Run Club');
-          hub.innerHTML='<header><div><strong><i aria-hidden="true"></i>696 Run Club</strong></div><button type="button" aria-label="Schließen">×</button></header><button type="button" class="fr696-winter"><small>LAUFCHALLENGE</small><strong>Challenge</strong><run-endspurt ende="'+esc(x.ende)+'"></run-endspurt><span>→</span></button>';
-          hub.querySelector('header button').onclick=()=>hub.close();
-          hub.querySelector('.fr696-winter').onclick=()=>{if(me()===uid)void open(x.id)};
-          const freeCard=freeBanner();
-          if(run?.free&&run.phase==='paused')freeCard.querySelector('strong').textContent='Free Run auswerten';
-          freeCard.querySelector('small').textContent=run?.free&&run.phase==='paused'?'DEIN LAUF':'JEDERZEIT';
-          freeCard.querySelector('span').remove();
-          freeCard.querySelector('b').textContent='→';
-          freeCard.querySelector('b').setAttribute('aria-hidden','true');
-          hub.append(freeCard);
-          const lanes='<svg aria-hidden="true" class="club-lanes" viewBox="0 0 420 104" preserveAspectRatio="none" fill="none">'+
-            Array.from({length:9},(_,i)=>'<path d="M -10 '+(22+i*6)+' C 89 '+(111+i*4)+' 182 '+(7+i*10)+' 266 '+(33+i*7)+' S 388 '+(76-i*5)+' 434 '+(3+i*6)+'"/>').join('')+'</svg>';
-          hub.insertAdjacentHTML('beforeend',lanes);
-          const start=Date.parse(x.start),label=hub.querySelector('.fr696-winter small');
-          const countdown=()=>{
-            const sec=Math.ceil((start-Date.now())/1000);
-            label.textContent=sec>0?'START IN '+(sec>=86400?Math.floor(sec/86400)+' T ':'')+[Math.floor(sec/3600)%24,Math.floor(sec/60)%60,sec%60].map(n=>String(n).padStart(2,'0')).join(':'):'TEAMWERTUNG';
-          };
-          countdown();
-          const timer=setInterval(()=>{if(uid!==me())hub.close();else countdown()},1000);
-          hub.onclose=()=>{clearInterval(timer);hub.remove()};
-          const intro=document.createElement('div');
-          intro.className='fr696-arrival';intro.setAttribute('aria-hidden','true');
-          intro.innerHTML=lanes+'<div><strong>696</strong><span>RUN CLUB</span><i></i></div>';
-          hub.append(intro);
-          intro.addEventListener('animationend',e=>{if(e.target===intro)intro.remove()});
-          document.body.append(hub);hub.showModal();runLayer(hub);
-          setTimeout(()=>intro.remove(),950);
-        };
+        const enter=()=>clubHub(uid,el,x);
         el.querySelector('[data-go="los"]').onclick=enter;
         window.svFeedBadge?.(el.querySelector('[data-go="los"]'),x.teilnahme&&!x.jugendschutz?uid:null,null,x.id);
         if(x.admin||x.teilnahme&&!x.jugendschutz)el.querySelector('[data-gemeinsam-slot]').setAttribute('aria-busy','true');
@@ -1375,10 +1386,10 @@
     homeUid=uid;homeAt=Date.now();queuedHome=uid;
     try{
       if(navigator.onLine){
-        let latest=await rpc('p696_stand',{c:null});
+        let latest=await homeStand(null);
         const winter='00000000-0696-4000-8000-000000000002';
         if(valid()&&latest?.spiel!==true&&latest&&!latest.jugendschutz&&latest.id!==winter&&latest.wahl?.some(w=>w.id===winter)){
-          const spiel=await rpc('p696_stand',{c:winter}).catch(()=>null);
+          const spiel=await homeStand(winter).catch(()=>null);
           if(spiel?.id===winter&&spiel.spiel===true&&!spiel.jugendschutz&&(spiel.darf||spiel.admin)&&Date.parse(spiel.ende)>Date.now())latest=spiel;
         }
         if(!valid())return;
@@ -1424,7 +1435,8 @@
           if(changed&&uid===me()&&dlg.open&&d?.id===id)await refresh(id);
         };
         const current=valid;
-        await Promise.all([reconcileLookup(uid,null,latest,current,apply),finishSocial]);
+        // Fehler alter Runden und sozialer Zusatzdaten dürfen den Einstieg nicht entfernen.
+        await Promise.allSettled([reconcileLookup(uid,null,latest,current,apply),finishSocial]);
         if(current())void syncWatch(latest).catch(()=>{});
       }
     }

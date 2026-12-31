@@ -335,7 +335,7 @@
     const entfernen=document.createElement('button');
     entfernen.type='button';entfernen.className='p696sp-link';entfernen.hidden=true;
     entfernen.textContent='Fotoauswahl verwerfen';
-    input.closest('label').after(entfernen);
+    (input.closest('label')||input).after(entfernen);
     let nr=0,bild=null,laedt=false;
     entfernen.onclick=()=>{
       ++nr;bild=null;laedt=false;input.value='';label.textContent=leer;
@@ -750,6 +750,9 @@
       const alt=gruppen.get(x.foto);
       if(alt){
         alt.meins=alt.meins||x.meins;
+        // Nicht jede einzelne Packzeile enthält die Verknüpfungen des gemeinsamen Fotos.
+        if(!alt.laufgruppe?.length&&Array.isArray(x.laufgruppe))alt.laufgruppe=x.laufgruppe;
+        if(!alt.kommentare?.length&&Array.isArray(x.kommentare))alt.kommentare=x.kommentare;
         // Kommentare hängen an der Foto-ID, die älteren Reaktionen jeweils am Pack.
         if(x.id!==alt.id&&x.daumen>0&&!alt.weitereLikes.some(row=>row.id===x.id))alt.weitereLikes.push(x);
         continue;
@@ -1001,11 +1004,13 @@
     }finally{URL.revokeObjectURL(src);}
   }
   // Beiträge nach Uhrzeit in die Liste stellen. Einträge und unveränderte Beiträge bleiben stehen, damit beim Aktualisieren jede Minute nichts springt.
-  function mischen(liste,teile){
+  function mischen(liste,teile,daten){
     const alt=new Map([...liste.querySelectorAll(':scope>[data-post]')].map(x=>[x.dataset.post,x])),zeit=x=>Date.parse(x.dataset.am)||0;
-    const posts=teile.map(html=>{
-      const ort=document.createElement('ul');ort.innerHTML=html;const neu=ort.firstElementChild,da=alt.get(neu.dataset.post);
+    const posts=teile.map((html,i)=>{
+      // Das HTML enthält große JPEGs. Unveränderte Bilder gar nicht erneut parsen.
+      const da=alt.get(String(daten[i].id));
       if(da?.__html===html){alt.delete(da.dataset.post);return da;}
+      const ort=document.createElement('ul');ort.innerHTML=html;const neu=ort.firstElementChild;
       neu.__html=html;return neu;
     }).sort((a,b)=>zeit(b)-zeit(a));
     alt.forEach(x=>x.remove());
@@ -1041,10 +1046,13 @@
     const add=(at,own)=>{if(typeof at==='string'&&Number.isFinite(Date.parse(at)))events.push({at,own:own===true})};
     const geteilt=new Map((d.sichtbar||[]).map(r=>[r.id,r]));
     const kommentare=new Set();
+    const leitung=s.spielleitung===true&&s.vorschau===true&&s.spielverlauf?.leitung_kommentiert===true
+      ?new Map((s.spielverlauf.leitung_laeufe||[]).map(r=>[r.einheit,r])):null;
+    const gespraech=row=>leitung?leitung.get(row.einheit):row.lauf&&geteilt.get(row.lauf);
     for(const x of laufPaare(gemeinsameFotos(s.spielverlauf?.eintraege||[]))){
       if(vor?!(rundenFoto(x)&&x.quelle==='aufgabe'):!['einheit','schatz','bonus','duell','angriff','pause'].includes(x.typ)||x.gestrichen||x.status==='gestrichen')continue;
       if(x.typ!=='bonus'||x.quelle!=='mauer')add(x.am,x.meins||x.mitlaeufer?.some(row=>row.meins));
-      for(const row of [rundenFoto(x)&&x,x.typ==='einheit'&&x.lauf&&geteilt.get(x.lauf),...(x.mitlaeufer||[]).map(row=>geteilt.get(row.lauf))]){
+      for(const row of [rundenFoto(x)&&x,x.typ==='einheit'&&gespraech(x),...(x.mitlaeufer||[]).map(gespraech)]){
         for(const k of row?.kommentare||[]){
           if(k.id&&kommentare.has(k.id))continue;
           kommentare.add(k.id);add(k.am,k.meins);

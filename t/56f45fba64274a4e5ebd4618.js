@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1120',v:'0.99.1120',datum:'2026-12-31',titel:'696 Run Club',kurz:'Einstieg und Feed',punkte:[{t:'Die Startseite bleibt bei einer gestörten Altrunde erreichbar. Gemeinsame Fotos im Feed behalten ihre Kommentare.',r:'team'},{t:'Der Zähler im Pump Club merkt sich über dein Konto, welche Beiträge du schon gesehen hast.',r:'team'}]},
   {id:'0.99.1119',v:'0.99.1119',datum:'2026-12-31',titel:'Pump Club',kurz:'Mannschaftswechsel',punkte:[{t:'Beim Wechsel zu den Senioren bleiben gezogene Karten erhalten. Offene Jugendpacks werden erneut geprüft.',r:'team'}]},
   {id:'0.99.1118',v:'0.99.1118',datum:'2026-12-31',titel:'Pump Club',kurz:'B-Jugend',punkte:[{t:'Für bestätigtes Athletiktraining gibt es pro Trainingstag ein Silber-Pack mit drei Karten.',r:'team'}]},
   {id:'0.99.1117',v:'0.99.1117',datum:'2026-12-31',titel:'Teamwertung',kurz:'Gemeinsames Podest',punkte:[{t:'Die Jugendrangliste nutzt das Podest des Run Clubs. Du kannst die Reihenfolge umdrehen.',r:'team'}]},

@@ -1,3 +1,23 @@
+    // Ein unsichtbarer Dialog bleibt im gemeinsamen Modal im DOM. Beim
+    // Wechsel nur das eigene Formular entfernen, nie den Folgedialog.
+    const guard=setInterval(()=>{
+      if(aktuell())return;
+      clearInterval(guard);
+      if(!form.isConnected)return;
+      if(modal.closest('.overlay.open'))closeOverlay();
+      form.remove();
+    },250);
+    const zurueck=()=>{closeOverlay();start.focus({preventScroll:true});};
+    function hinweis(text,erneut=false){
+      form.innerHTML='<h2>Trainer wechseln</h2><p role="status"></p><button class="btn ghost" type="button"></button>';
+      form.querySelector('p').textContent=text;
+      const b=form.querySelector('button');
+      b.textContent=erneut?'Neu laden':'Schließen';
+      b.onclick=()=>{if(erneut&&aktuell())oeffnen(uid,m,start);else zurueck();};
+      b.focus({preventScroll:true});
+    }
+    function fehler(e){
+      if(!aktuell())return;
       if(e?.code==='42501'){hinweis('Für diesen Wechsel fehlt die Freigabe.');return;}
       hinweis(e?.code==='P0001'?e.message:'Der aktuelle Stand konnte nicht bestätigt werden. Bitte lade das Trainerteam neu.',true);
     }

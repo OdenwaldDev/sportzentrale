@@ -1,5 +1,5 @@
       });
-      if(misch)mischen(misch,teile);
+      if(misch)mischen(misch,teile,r.posts);
       box.innerHTML=(misch?'':teile.join(''))||(!teile.length&&!feed?.querySelector(misch?'.p696sp-ev':'.bonus')?'<p>Noch keine Beiträge. Teile das erste Foto mit deiner Runde.</p>':'');
       feedZaehler(dlg,d,s,r.posts);
     }
@@ -818,7 +818,8 @@
       b.replaceChildren(img);
       if(!s.spielleitung&&!ref.endsWith(uid)&&('hochladen' in (s.meinFoto||{}))){
         const melden=document.createElement('button');melden.type='button';melden.dataset.vormelden='';melden.className='p696sp-textknopf';melden.setAttribute('aria-label','Foto melden');melden.innerHTML='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 21V4h14l-3 5 3 5H5"/></svg>';
-        melden.onclick=()=>{if(aktuell(b))fotoMelden(dlg,d,{ref,name:b.dataset.titel,bild:r.foto},msg);};
+        // Beim erneuten Binden des Feeds bleibt das bereits sichtbare Bild erhalten.
+        melden.onclick=()=>{if(dlg.open&&dlg.contains(b)&&b.dataset.ref===ref&&b.contains(img)&&!window.__svbcOut&&uid===P696Tracker.owner()&&states.get(d)===s)fotoMelden(dlg,d,{ref,name:b.dataset.titel,bild:r.foto},msg);};
         const bar=b.parentElement.querySelector('.unten > .p696sp-zeile');if(bar)bar.prepend(melden);else b.parentElement.append(melden);
       }
     }
