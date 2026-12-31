@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1125', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1126', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -14992,8 +14992,13 @@ if(typeof impCard==='function'){ const _icQ=impCard; impCard=function(P){ const 
      an die offene App und ein kurzer Merkzettel im Cache, den die App beim Start oder beim Zurückkehren abholt.
    ===================================================================== */
 const SVZ={offen:null, cache:'svbc-ziel', key:'./__ziel'};
-function svzParse(h){ h=String(h||'').replace(/^#/,''); const m=/^meldung=([\d,]{1,200})$/.exec(h);
-  if(m){ const ids=m[1].split(',').map(Number).filter(x=>x>0).slice(0,20); return ids.length?{ids}:null; }
+function svzParse(h){ h=String(h||'').replace(/^#/,''); const m=/^meldung=(\d{1,20}(?:,\d{1,20}){0,19})$/.exec(h);
+  if(m){
+    const ids=m[1].split(',').map(Number);
+    // Never round a notification ID into another recipient-visible record.
+    if(!ids.every(id=>Number.isSafeInteger(id)&&id>0))return null;
+    return {ids:[...new Set(ids)]};
+  }
   return /^[a-z]+$/.test(h)?{tab:h}:null; }
 async function svzMerkzettel(){ // vom Service Worker abgelegt (max. 10 Minuten alt), einmal abholen
   try{ if(!('caches' in window))return null; const c=await caches.open(SVZ.cache); const r=await c.match(SVZ.key); if(!r)return null; await c.delete(SVZ.key);
@@ -15053,8 +15058,10 @@ async function svZiel(h,quelle){
   SVZ.laeuft=auftrag; try{ await svMeldungZeigen(z.ids,auftrag); }finally{ if(SVZ.laeuft===auftrag)SVZ.laeuft=null; } return true; }
 // Only a destination survives a reload. Never replay a tap on Yes or No.
 function svzTicket(h){
-  const ziel=String(h||'').replace(/^#/,'').replace(/:(ja|nein)$/i,'');
-  if(!/^(?:meldung=\d{1,20}(?:,\d{1,20}){0,19}|frage=[a-f0-9-]{36})$/i.test(ziel))return;
+  const raw=String(h||'').replace(/^#/,'');
+  const ids=svzParse(raw)?.ids;
+  const ziel=ids?'meldung='+ids.join(','):raw.replace(/:(ja|nein)$/i,'');
+  if(!ids&&!/^frage=[a-f0-9-]{36}$/i.test(ziel))return;
   try{
     const token=JSON.stringify({ziel,t:Date.now(),uid:typeof SVU!=='undefined'&&SVU?.id||null});
     sessionStorage.setItem('sv-ziel-offen',token);
@@ -20908,6 +20915,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1126',v:'0.99.1126',datum:'2026-12-31',titel:'Mitteilungen',kurz:'Mehrere Anfragen öffnen',punkte:[{t:'Auch längere Sammelmeldungen lassen sich nach einem Neustart öffnen.',r:'team'}]},
   {id:'0.99.1125',v:'0.99.1125',datum:'2026-12-31',titel:'Dein Tagescheck',kurz:'Kontowechsel',punkte:[{t:'Beim Abmelden schließt sich dein Tagescheck sofort.',r:'team'}]},
   {id:'0.99.1124',v:'0.99.1124',datum:'2026-12-31',titel:'Schritt für Schritt zurück',kurz:'Zurück im Run Club',punkte:[{t:'Zurück führt dich im Run Club wieder zum vorherigen Reiter. Offene Dialoge haben Vorrang.',r:'team'}]},
   {id:'0.99.1123',v:'0.99.1123',datum:'2026-12-31',titel:'Gemeinsam laufen',kurz:'Direktstart und Gruppenfoto',punkte:[{t:'Wähle deine Sportuhr einmal für dein Konto. Das Handy bleibt jederzeit nutzbar.',r:'team'},{t:'Starte direkt im Club und lade Mitläufer ein. Jeder zeichnet den eigenen Lauf auf.',r:'team'},{t:'Beim Nachtragen kannst du Gruppenfoto und Mitläufer gleich hinzufügen.',r:'team'}]},

@@ -1440,8 +1440,13 @@ if(typeof impCard==='function'){ const _icQ=impCard; impCard=function(P){ const 
      an die offene App und ein kurzer Merkzettel im Cache, den die App beim Start oder beim Zurückkehren abholt.
    ===================================================================== */
 const SVZ={offen:null, cache:'svbc-ziel', key:'./__ziel'};
-function svzParse(h){ h=String(h||'').replace(/^#/,''); const m=/^meldung=([\d,]{1,200})$/.exec(h);
-  if(m){ const ids=m[1].split(',').map(Number).filter(x=>x>0).slice(0,20); return ids.length?{ids}:null; }
+function svzParse(h){ h=String(h||'').replace(/^#/,''); const m=/^meldung=(\d{1,20}(?:,\d{1,20}){0,19})$/.exec(h);
+  if(m){
+    const ids=m[1].split(',').map(Number);
+    // Never round a notification ID into another recipient-visible record.
+    if(!ids.every(id=>Number.isSafeInteger(id)&&id>0))return null;
+    return {ids:[...new Set(ids)]};
+  }
   return /^[a-z]+$/.test(h)?{tab:h}:null; }
 async function svzMerkzettel(){ // vom Service Worker abgelegt (max. 10 Minuten alt), einmal abholen
   try{ if(!('caches' in window))return null; const c=await caches.open(SVZ.cache); const r=await c.match(SVZ.key); if(!r)return null; await c.delete(SVZ.key);
@@ -1501,8 +1506,10 @@ async function svZiel(h,quelle){
   SVZ.laeuft=auftrag; try{ await svMeldungZeigen(z.ids,auftrag); }finally{ if(SVZ.laeuft===auftrag)SVZ.laeuft=null; } return true; }
 // Only a destination survives a reload. Never replay a tap on Yes or No.
 function svzTicket(h){
-  const ziel=String(h||'').replace(/^#/,'').replace(/:(ja|nein)$/i,'');
-  if(!/^(?:meldung=\d{1,20}(?:,\d{1,20}){0,19}|frage=[a-f0-9-]{36})$/i.test(ziel))return;
+  const raw=String(h||'').replace(/^#/,'');
+  const ids=svzParse(raw)?.ids;
+  const ziel=ids?'meldung='+ids.join(','):raw.replace(/:(ja|nein)$/i,'');
+  if(!ids&&!/^frage=[a-f0-9-]{36}$/i.test(ziel))return;
   try{
     const token=JSON.stringify({ziel,t:Date.now(),uid:typeof SVU!=='undefined'&&SVU?.id||null});
     sessionStorage.setItem('sv-ziel-offen',token);
