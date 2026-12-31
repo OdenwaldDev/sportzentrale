@@ -798,25 +798,31 @@ const P696Tracker = (() => {
         id=await Promise.race([registration,cancelled]);
         // A locked iPhone can deliver buffered fixes after resume. Give them time before replacing a silent listener.
         if(gen===generation&&id!=null&&!useSystemGps&&window.Capacitor?.getPlatform?.()==='ios'){
-          let pending=false;
-          const current=()=>gen===generation&&active&&allowed()&&!document.hidden;
-          const silent=()=>Date.now()-(run.data.punkte.at(-1)?.[0]*1000||watchStarted)>30000;
+          let pending=false,retryTimer;
+          const current=()=>gen===generation&&active&&allowed()&&!document.hidden&&Date.now()<run.until;
+          const lastTime=()=>run.data.punkte.at(-1)?.[0]*1000||watchStarted;
+          const silent=()=>Date.now()-lastTime()>=30000;
           const remove=async old=>{try{await native.removeWatcher({id:old})}catch{await native.removeWatcher({id:old})}};
           iosResume=()=>{
-            if(pending||!current()||!silent())return;
-            pending=true;
-            setTimeout(async()=>{
+            if(pending||!current())return;
+            // Auch nach kurzem Sperren kann der bisherige Empfänger stumm bleiben.
+            // Ein frischer Fix hebt die Nachprüfung für diese Rückkehr auf.
+            const resumed=Date.now(),wait=8000+Math.max(0,Math.min(30000,lastTime()+30000-resumed));
+            const stale=()=>current()&&silent()&&lastTime()<=resumed;
+            clearTimeout(retryTimer);
+            retryTimer=setTimeout(async()=>{
+              pending=true;
               try{
-                if(!current()||!silent())return;
+                if(!stale())return;
                 const next=await native.addWatcher({...options,requestPermissions:false},listener(revision+1));
                 if(next==null||next===id)return;
-                if(!current()||!silent()){await remove(next);return;}
+                if(!stale()){await remove(next);return;}
                 const previous=id;id=next;revision++;
                 watchSignal();signal='GPS wird neu gesucht …';notify();
                 await remove(previous);
               }catch{if(current()){signal='GPS prüfen. Dein Lauf ist noch offen.';notify();}}
               finally{pending=false}
-            },8000);
+            },wait);
           };
         }
         if(gen===generation&&(!allowed()||id==null))await pause('GPS konnte nicht gestartet werden.');
