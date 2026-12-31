@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1115',v:'0.99.1115',datum:'2026-12-31',titel:'Mitteilungen',kurz:'Deine letzte Auswahl bleibt offen',punkte:[{t:'Wenn du zwei Mitteilungen kurz nacheinander öffnest, bleibt die zuletzt gewählte im Vordergrund.',r:'team'}]},
   {id:'0.99.1114',v:'0.99.1114',datum:'2026-12-31',titel:'Pump Club',kurz:'Wer feuert dich an?',punkte:[{t:'Tippe im Feed auf die Zahl neben dem Herz. Du siehst, wer dich angefeuert hat. Eigene Beiträge verwaltest du über die drei Punkte.',r:'team'}]},
   {id:'0.99.1113',v:'0.99.1113',datum:'2026-12-31',titel:'Zusammen unterwegs',kurz:'Gemeinsame Läufe im Feed',punkte:[{t:'Bei bestätigten gemeinsamen Läufen siehst du beide Namen in einem Beitrag. Tippe auf die zweite Zeit für die Details.',r:'team'}]},
   {id:'0.99.1112',v:'0.99.1112',datum:'2026-12-31',titel:'Laufchallenge',kurz:'Deine Strecke im Blick',punkte:[{t:'Bei kurzen Läufen siehst du vor dem Speichern, welche Kilometer zählen und ab wann du eine Einheit erreichst.',r:'team'}]},

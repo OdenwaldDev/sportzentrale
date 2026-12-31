@@ -1189,36 +1189,47 @@ if(!window.SVBC?.fitinnDirekt){
   }
   if(typeof svZiel==='function'){
     const weiter=svZiel;
+    let letzteWahl;
     svZiel=async function(){
+      const wahl=letzteWahl={};
       UPD.pushLaedt=(UPD.pushLaedt||0)+1;
       if(typeof I1!=='undefined')I1.pushRevision=(I1.pushRevision||0)+1;
       // Eine bewusst geöffnete Nachricht hat Vorrang vor dem optionalen Einstieg.
       if(typeof pushDialog!=='undefined'&&pushDialog?.el?.open)pushDialog.el.close();
       if(typeof FR!=='undefined'&&!/^#?frage=/.test(String(arguments[0])))FR.ziel=null;
       const clear=typeof svzTicket==='function'?svzTicket(arguments[0]):null;
+      if(clear&&typeof SVZ!=='undefined')wahl.verwerfen=SVZ.ticket?.verwerfen;
       try{
-        const result=await oeffnen.apply(this,arguments);
+        const result=await oeffnen.call(this,wahl,...arguments);
         if(result!==false)clear?.();
         return result;
       }finally{UPD.pushLaedt--;}
     };
-    async function oeffnen(h){
+    async function oeffnen(wahl,h,...args){
+      // Ein späteres Ergebnis darf weder eine neue Auswahl noch das andere Konto überdecken.
+      const konto=typeof SVU!=='undefined'&&SVU?.id;
+      const vorher=typeof SVZ!=='undefined'&&SVZ.wahl;
+      const aktuell=()=>wahl===letzteWahl&&!window.__svbcOut&&
+        (typeof SVZ==='undefined'||vorher===SVZ.wahl)&&
+        (!konto||(konto===SVU?.id&&(!window.__SVBC_USER?.id||konto===window.__SVBC_USER.id)));
       if(fiAusAdresse(h))return true;
       const m=/^#?meldung=(\d{1,20})$/.exec(String(h||''));
       if(m&&window.SVBC.fitMeldungsziel){
         try{
           const id=await window.SVBC.fitMeldungsziel(m[1],true);
+          if(!aktuell()){wahl.verwerfen?.();return false;}
           if(id?.startsWith('#fitinn-treff')&&typeof fwTreffpunkt==='function'){
             await fwTreffpunkt(id.split('=')[1],m[1]);
             return true;
           }
           if(id){await fiGegen(id,m[1]);return true;}
         }catch(e){
+          if(!aktuell()){wahl.verwerfen?.();return false;}
           const box=svModal('<h2>Mitteilung</h2><p role="alert">'+(e?.message==='meldung-fehlt'?'Diese Mitteilung ist für dein Konto nicht verfügbar.':'Die Mitteilung konnte nicht geladen werden. Prüfe deine Verbindung.')+'</p><button class="btn" type="button" data-fi-neu>Erneut versuchen</button>');
           box.querySelector('[data-fi-neu]').onclick=()=>svZiel(h);return true;
         }
       }
-      return weiter.apply(this,arguments);
+      return weiter.call(this,h,...args);
     }
   }
   window.addEventListener('hashchange',e=>{const h=new URL(e.newURL).hash;if(fiAusAdresse(h))history.replaceState(history.state,'',location.pathname+location.search);});

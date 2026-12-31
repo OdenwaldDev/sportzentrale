@@ -1509,10 +1509,11 @@ function svzTicket(h){
     // Ein neuer Tipp in diesem Dokument ersetzt jedes Ziel vom vorigen Start.
     SVZ.startGeprueft=true;
     const ticket=SVZ.ticket={ziel};
+    const forget=()=>{try{if(sessionStorage.getItem('sv-ziel-offen')===token)sessionStorage.removeItem('sv-ziel-offen')}catch{}};
+    ticket.verwerfen=()=>{if(SVZ.ticket===ticket){delete SVZ.ticket;forget();}};
     return ()=>{
       if(SVZ.ticket!==ticket)return;
       delete SVZ.ticket;
-      const forget=()=>{try{if(sessionStorage.getItem('sv-ziel-offen')===token)sessionStorage.removeItem('sv-ziel-offen')}catch{}};
       // Eine Jugendfreigabe liegt oft über der weiterhin geöffneten Meldung.
       // Auch bei erneutem Tipp auf dieselbe Anfrage gehört das Ziel zum Dialog.
       if(ticket.jugend){
