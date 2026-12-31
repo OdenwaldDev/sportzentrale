@@ -1036,7 +1036,7 @@ function hzHealthTour(demo,connect,source,active,live,setup){
   dlg.onclose=()=>{clearInterval(timer);dlg.remove()};
  };
 }
-function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
+function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null,onWatchSample=null){
  // During account changes the native session and the visible menu can update separately.
  const profileId=()=>typeof SVU==='undefined'?null:SVU?.id;
  const sessionId=()=>window.__SVBC_USER?.id;
@@ -1136,6 +1136,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
      link.seen=true;link.retryUntil=0;
      link.expiry=setTimeout(gap,15000-age);
      value.hidden=false;value.textContent=bpm+' bpm';if(status.textContent!=='Live · '+source.name)status.textContent='Live · '+source.name;
+     onWatchSample?.(bpm,link.lastWatch.time-ageMillis);
     }catch(error){if(epoch===link.epoch)gap(error)}
     finally{if(epoch===link.epoch)link.busy=false}
    };

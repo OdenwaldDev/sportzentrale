@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1079',v:'0.99.1079',datum:'2026-12-31',titel:'Fit-Inn',kurz:'Pulsverlauf mit Uhr',punkte:[{t:'Deine Uhrenmessungen ergänzen die Pulskurve, den Durchschnitt und den Höchstwert im Training. Pausen bleiben in der Kurve sichtbar.'}]},
   {id:'0.99.1078',v:'0.99.1078',datum:'2026-12-31',titel:'Fit-Inn',kurz:'Puls im Krafttraining',punkte:[{t:'Die Uhr steht im Training auch dann zur Auswahl, wenn die App keinen Brustgurt unterstützt. Mit deiner HFmax siehst du die aktuelle Zone.'}]},
   {id:'0.99.1077',v:'0.99.1077',datum:'2026-12-31',titel:'Live-Puls',kurz:'Uhrenwerte beim Sport',punkte:[{t:'Bei schwankender Verbindung bleibt die neuere Pulsmessung sichtbar. Alte Werte verlängern die Anzeige nicht.'}]},
   {id:'0.99.1076',v:'0.99.1076',datum:'2026-12-31',titel:'696 Feed',kurz:'Aufgabenfotos',punkte:[{t:'Wenn ein Bild beschädigt ankommt, kannst du es direkt im Feed erneut laden.'}]},

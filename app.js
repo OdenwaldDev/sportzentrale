@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1078', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1079', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20873,6 +20873,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1079',v:'0.99.1079',datum:'2026-12-31',titel:'Fit-Inn',kurz:'Pulsverlauf mit Uhr',punkte:[{t:'Deine Uhrenmessungen ergänzen die Pulskurve, den Durchschnitt und den Höchstwert im Training. Pausen bleiben in der Kurve sichtbar.'}]},
   {id:'0.99.1078',v:'0.99.1078',datum:'2026-12-31',titel:'Fit-Inn',kurz:'Puls im Krafttraining',punkte:[{t:'Die Uhr steht im Training auch dann zur Auswahl, wenn die App keinen Brustgurt unterstützt. Mit deiner HFmax siehst du die aktuelle Zone.'}]},
   {id:'0.99.1077',v:'0.99.1077',datum:'2026-12-31',titel:'Live-Puls',kurz:'Uhrenwerte beim Sport',punkte:[{t:'Bei schwankender Verbindung bleibt die neuere Pulsmessung sichtbar. Alte Werte verlängern die Anzeige nicht.'}]},
   {id:'0.99.1076',v:'0.99.1076',datum:'2026-12-31',titel:'696 Feed',kurz:'Aufgabenfotos',punkte:[{t:'Wenn ein Bild beschädigt ankommt, kannst du es direkt im Feed erneut laden.'}]},
@@ -48089,7 +48090,7 @@ function hzHealthTour(demo,connect,source,active,live,setup){
   dlg.onclose=()=>{clearInterval(timer);dlg.remove()};
  };
 }
-function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
+function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null,onWatchSample=null){
  // During account changes the native session and the visible menu can update separately.
  const profileId=()=>typeof SVU==='undefined'?null:SVU?.id;
  const sessionId=()=>window.__SVBC_USER?.id;
@@ -48189,6 +48190,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
      link.seen=true;link.retryUntil=0;
      link.expiry=setTimeout(gap,15000-age);
      value.hidden=false;value.textContent=bpm+' bpm';if(status.textContent!=='Live · '+source.name)status.textContent='Live · '+source.name;
+     onWatchSample?.(bpm,link.lastWatch.time-ageMillis);
     }catch(error){if(epoch===link.epoch)gap(error)}
     finally{if(epoch===link.epoch)link.busy=false}
    };
@@ -75258,6 +75260,8 @@ function fwSportPuls(owner,valid,running){
  svg.setAttribute('viewBox','0 0 300 44');svg.setAttribute('aria-hidden','true');svg.style.display='none';
  trace.setAttribute('fill','none');trace.setAttribute('stroke','currentColor');trace.setAttribute('stroke-width','2.3');trace.setAttribute('stroke-linejoin','round');trace.setAttribute('stroke-linecap','round');svg.append(trace);
  // Auch ein einzelner neuer Messpunkt nach einer Lücke muss sichtbar sein.
+ const dots=document.createElementNS(svg.namespaceURI,'g');
+ dots.setAttribute('fill','currentColor');svg.append(dots);
  const marker=document.createElementNS(svg.namespaceURI,'circle');
  marker.setAttribute('cx','298');marker.setAttribute('r','2');marker.setAttribute('fill','currentColor');svg.append(marker);
  const zone=document.createElement('span'),limit=document.createElement('input');
@@ -75265,22 +75269,39 @@ function fwSportPuls(owner,valid,running){
  limit.type='number';limit.min='100';limit.max='240';limit.step='1';limit.inputMode='numeric';
  // Auch kurze Trainingspausen trennen die aktiven Abschnitte. Der Sensor bleibt verbunden.
  wrap.pauseTrace=()=>{segment++;svg.style.display='none'};
- const panel=hzDirektPuls(plugin,()=>!ended&&active(),bpm=>{
-  const tick=Math.floor(Date.now()/1000);
+ let watchFrom=Date.now(),lastWatchAt=-Infinity;
+ wrap.resumeTrace=()=>{watchFrom=Date.now()};
+ const record=(bpm,at=Date.now(),watch=false)=>{
+  const tick=Math.floor(at/1000);
   if(!active()||!running()||tick===second||ended)return;
   // Zeitkorrektur: Die bisherige Kurve liegt sonst rechts außerhalb des Zeitfensters.
   if(tick<second){points.length=0;segment++}
   second=tick;sum+=bpm;count++;peak=Math.max(peak,bpm);
   stats.textContent='Ø '+Math.round(sum/count)+' · Max '+peak+' bpm';
   stats.hidden=false;
-  points.push([tick,bpm,segment]);
+  points.push([tick,bpm,segment,watch]);
   while(points.length>60||points[0][0]<tick-59)points.shift();
   const values=points.map(v=>v[1]),lo=Math.min(...values),hi=Math.max(...values);
   const mid=(lo+hi)/2,range=Math.max(40,hi-lo);
-  trace.setAttribute('d',points.map(([t,v,part],i)=>(i&&part===points[i-1][2]&&t>points[i-1][0]&&t-points[i-1][0]<=2?'L':'M')+(298-(tick-t)*296/Math.max(1,tick-points[0][0]))+' '+(22-(v-mid)*38/range).toFixed(1)).join(' '));
+  const joins=i=>i>0&&i<points.length&&points[i][2]===points[i-1][2]&&points[i][0]>points[i-1][0]&&
+   points[i][0]-points[i-1][0]<=(points[i][3]&&points[i-1][3]?5:2);
+  dots.replaceChildren();
+  trace.setAttribute('d',points.map(([t,v],i)=>{
+   const x=298-(tick-t)*296/Math.max(1,tick-points[0][0]),y=(22-(v-mid)*38/range).toFixed(1);
+   if(i<points.length-1&&!joins(i)&&!joins(i+1)){
+    const dot=document.createElementNS(svg.namespaceURI,'circle');
+    dot.setAttribute('cx',x);dot.setAttribute('cy',y);dot.setAttribute('r','1.6');dots.append(dot);
+   }
+   return (joins(i)?'L':'M')+x+' '+y;
+  }).join(' '));
   marker.setAttribute('cy',(22-(bpm-mid)*38/range).toFixed(1));
   svg.style.display=points.length>2?'block':'none';
- },()=>{segment++;if(!ended)svg.style.display='none'});
+ };
+ const panel=hzDirektPuls(plugin,()=>!ended&&active(),record,()=>{segment++;if(!ended)svg.style.display='none'},(bpm,at)=>{
+  // Die Uhr wird alle vier Sekunden abgefragt. Wiederholte Cachewerte mit leichtem Zeitversatz überspringen.
+  if(!Number.isFinite(at)||at<watchFrom||at-lastWatchAt<1000||!running()||ended||!active())return;
+  lastWatchAt=at;record(bpm,at,true);
+ });
  panel.className='fw-sensor';panel.open=true;panel.querySelector('button').textContent='Puls verbinden';
  const section=panel.querySelector('section');
  const note=section.querySelector('p'),help=section.querySelector('details')||document.createElement('details');
@@ -75300,7 +75321,7 @@ function fwSportPuls(owner,valid,running){
  const monitor=new MutationObserver(updateZone);monitor.observe(value,{childList:true,attributes:true,attributeFilter:['hidden']});
  value.after(zone);stats.hidden=true;wrap.append(panel,svg,stats,help);
  const clear=()=>{
-  panel.stop();points.length=0;trace.removeAttribute('d');marker.removeAttribute('cy');
+  panel.stop();points.length=0;dots.replaceChildren();trace.removeAttribute('d');marker.removeAttribute('cy');
   svg.style.display='none';limit.value='';zone.hidden=true;zone.textContent='';
   stats.hidden=true;stats.textContent='';sum=count=peak=0;second=-1;
  };
@@ -76065,7 +76086,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
   }
   if(since!==null)return pause();
   if(automatic&&phaseStart===null){resetMess();mess.querySelector('button').textContent='Uhrwerte abrufen'}
-  const resumed=Date.now();phaseStart??=resumed;
+  const resumed=Date.now();phaseStart??=resumed;pulseDock?.resumeTrace?.();
   if(!run){get('[data-warm]').hidden=true;kurs.querySelector('p').hidden=true;}
   if(automatic){
    mess.querySelector('button').hidden=false;
