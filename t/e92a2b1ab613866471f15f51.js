@@ -1,3 +1,20 @@
+// nach außen die freundliche Welt“).
+// 1) Logos der Firmen als kleine weiße Kacheln in der Partner-Zentrale. Die Liste kennt nur, ob es ein Logo gibt; geholt wird je
+//    Logo einzeln (partner_deck_logo), nur für Zeilen, die zu sehen sind, im Gerät auf 96 Pixel verkleinert und 7 Tage gemerkt.
+// 2) Wer aus der App eine Präsentation öffnet, setzt einen kurzen Merker; partner.html öffnet dann mit einem Vorhang aus Anthrazit
+//    in die helle Partnerwelt (Code in partner.html).
+const PZL = { mem: {}, lauf: {}, io: null, TAGE: 7 };
+function pzlKey(id){ return 'sv_pzlogo:' + id; }
+function pzlCache(id){ if(PZL.mem[id]!==undefined) return PZL.mem[id];
+  try{ const r=JSON.parse(localStorage.getItem(pzlKey(id))||'null'); if(r&&Date.now()-r.t<PZL.TAGE*864e5){ PZL.mem[id]=r.img||''; return PZL.mem[id]; } }catch(e){}
+  return undefined; }
+function pzlMerken(id,img){ PZL.mem[id]=img||''; try{ localStorage.setItem(pzlKey(id),JSON.stringify({t:Date.now(),img:img||''})); }catch(e){} }
+function pzlKlein(src){ return new Promise(res=>{ const im=new Image(); im.onload=()=>{ try{
+    const s=96/Math.max(im.naturalWidth||1,im.naturalHeight||1), w=Math.max(1,Math.round((im.naturalWidth||1)*Math.min(1,s))), h=Math.max(1,Math.round((im.naturalHeight||1)*Math.min(1,s)));
+    const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(im,0,0,w,h); res(c.toDataURL('image/png'));
+  }catch(e){ res(''); } }; im.onerror=()=>res(''); im.src=src; }); }
+async function pzlHolen(deck){ if(PZL.lauf[deck]) return PZL.lauf[deck];
+  PZL.lauf[deck]=(async()=>{ try{ const src=await svtRpc('partner_deck_logo',{p_deck:deck}); const k=src?await pzlKlein(src):''; pzlMerken(deck,k); return k; }
     catch(e){ return ''; } finally{ delete PZL.lauf[deck]; } })();
   return PZL.lauf[deck]; }
 function pzlSetzen(el,img){ if(!img||!el.isConnected) return; el.classList.add('mit-logo'); el.textContent=''; const i=document.createElement('img'); i.src=img; i.alt=''; el.appendChild(i); }

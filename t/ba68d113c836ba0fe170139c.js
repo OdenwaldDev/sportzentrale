@@ -41,7 +41,18 @@
       };
       picker.append(opt);
     }
-    picker.onclick=e=>{if(e.target===picker)picker.close()};
+    // Nach Langdruck kann der Browser den Auslöser-Klick auf den neuen
+    // Dialog umlenken. Nur ein neuer Tipp auf den Hintergrund schließt ihn.
+    let backdropPress=false;
+    if(pointer!=null){
+      let freshPress=false;
+      picker.addEventListener('pointerdown',()=>{freshPress=true},{once:true});
+      picker.addEventListener('click',e=>{
+        if(!freshPress&&e.detail){e.preventDefault();e.stopImmediatePropagation()}
+      },true);
+    }
+    picker.onpointerdown=e=>{backdropPress=e.target===picker};
+    picker.onclick=e=>{if(e.target===picker&&(backdropPress||!e.detail))picker.close()};
     picker.onclose=()=>{
       const restore=!life.signal.aborted&&owner===T.owner()&&b.isConnected&&!document.hidden;
       life.abort();picker.remove();
@@ -117,7 +128,7 @@
     window.addEventListener('resize',layout,watch);
   }
   if(typeof document!=='undefined'&&document.addEventListener){
-    const target=e=>e.target.closest?.('[data-jubel],[data-spiel="daumen"],[data-go^="reagiere/"],[data-ff="like"],[data-ff="unlike"]');
+    const target=e=>e.target.closest?.('[data-pump-reaction],[data-jubel],[data-spiel="daumen"],[data-go^="reagiere/"],[data-ff="like"],[data-ff="unlike"]');
     let hold,blocked;
     const cancel=()=>{clearTimeout(hold?.timer);hold=null};
     document.addEventListener('pointerdown',e=>{
