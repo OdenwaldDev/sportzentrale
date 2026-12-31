@@ -1,5 +1,5 @@
     const goldKarte=(n,oben,art)=>'<div class="p696sp-spielkarte sonder goldkarte'+(art?' '+art:'')+'">'+(oben?'<span class="p696sp-klein">'+oben+'</span>':'')+MUENZE+'<b class="p696sp-plus">+'+goldTxt(n)+'</b><span class="p696sp-goldwort">GOLD</span></div>';
-    const standTxt=()=>'<p class="p696sp-mitte">Neuer Stand: <b>'+goldTxt(r.gold_jetzt)+' Gold</b>'+
+    const standTxt=()=>'<p class="p696sp-mitte">Neuer Stand: <b data-pack-stand>'+goldTxt(r.gold_jetzt)+' Gold</b>'+
       (r.platz_jetzt?' · Platz '+esc(r.platz_jetzt)+(r.platz_vorher&&r.platz_jetzt<r.platz_vorher?', '+(r.platz_vorher-r.platz_jetzt===1?'einen Platz':(r.platz_vorher-r.platz_jetzt)+'\u00a0Plätze')+' hoch':''):'')+'</p>';
     const inhalt=()=>{
       const start=pk.quelle==='start',k=[],leute=start?(r.karten||[]):[];
@@ -157,6 +157,7 @@
       sub.classList.add(reveal?'rc696-loot':'rc696-direct');
       inhalt();
       if(reveal)packFinale(sub,r);
+      if(!probe)packGoldZaehlen(sub,r,gleich);
       if(sub.classList.contains('rc696-wait'))sub.fundPause?.();
     });
     return sub;

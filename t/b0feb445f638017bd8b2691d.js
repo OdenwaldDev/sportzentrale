@@ -58,7 +58,12 @@
       const b=e.target.closest('[data-jubel]');
       if(!aktuell()||!b||b.disabled)return;
       b.disabled=true;
-      try{zeigen(await rpc('jubel',{id:b.dataset.jubel}));}
+      try{
+        const result=await rpc('jubel',{id:b.dataset.jubel});
+        zeigen(result);
+        if(aktuell()&&result.posts?.some(x=>String(x.id)===id&&x.applaudiert))
+          reaktionsMoment([...feed.querySelectorAll('[data-post]')].find(x=>x.dataset.post===id),'👍');
+      }
       catch{if(aktuell()){b.disabled=false;b.textContent='Erneut versuchen';}}
     };
     if(misch)misch.onclick=box.onclick;
@@ -802,7 +807,8 @@
       let r;
       try{r=await job.promise}
       finally{if(b.__fotoAbruf===job)delete b.__fotoAbruf}
-      if(!aktuell(b)||b.dataset.ref!==ref||!/^data:image\/jpeg;base64,/.test(r?.foto))return;
+      if(!aktuell(b)||b.dataset.ref!==ref)return;
+      if(!/^data:image\/jpeg;base64,/.test(r?.foto))throw Error('foto');
       const img=new Image();img.alt='Foto von '+b.dataset.titel;img.src=r.foto;
       try{await img.decode()}catch{
         if(aktuell(b)&&b.dataset.ref===ref){b.textContent='Foto erneut laden';b.setAttribute('aria-label',b.textContent)}
@@ -811,9 +817,9 @@
       if(!aktuell(b)||b.dataset.ref!==ref)return;
       b.replaceChildren(img);
       if(!s.spielleitung&&!ref.endsWith(uid)&&('hochladen' in (s.meinFoto||{}))){
-        const melden=document.createElement('button');melden.type='button';melden.dataset.vormelden='';melden.className='p696sp-textknopf';melden.textContent='Foto melden';
+        const melden=document.createElement('button');melden.type='button';melden.dataset.vormelden='';melden.className='p696sp-textknopf';melden.setAttribute('aria-label','Foto melden');melden.innerHTML='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 21V4h14l-3 5 3 5H5"/></svg>';
         melden.onclick=()=>{if(aktuell(b))fotoMelden(dlg,d,{ref,name:b.dataset.titel,bild:r.foto},msg);};
-        b.parentElement.append(melden);
+        const bar=b.parentElement.querySelector('.unten > .p696sp-zeile');if(bar)bar.prepend(melden);else b.parentElement.append(melden);
       }
     }
     function weiter(){
@@ -851,10 +857,18 @@
     dlg.querySelectorAll('[data-spiel-verlauf] .bonus [data-spiel="foto"]').forEach(b=>{
       if(b.querySelector('img'))return;
       b.classList.add('p696sp-vorfoto');b.setAttribute('aria-label','Foto öffnen');
-      const li=b.closest('li');li.querySelector('.p696sp-evtext').after(b);io.observe(b);
+      io.observe(b);
     });
   }
   function bind(dlg,d,refresh,msg,zeichnen){
+    const sort=dlg.querySelector('[data-rank-sort]'),rangState=states.get(d);
+    if(sort&&rangState){
+      rangSortieren(sort,!!rangState.letzteZuerst,false);
+      sort.onclick=()=>{
+        rangState.letzteZuerst=sort.getAttribute('aria-pressed')!=='true';
+        rangSortieren(sort,rangState.letzteZuerst,true);
+      };
+    }
     const introOwner=P696Tracker.owner();
     if(dlg.querySelector('[data-spiel-start]')&&states.get(d)?.teilnahme&&!d.jugendschutz)
       window.svPackIntro?.('lauf',introOwner,()=>dlg.open&&introOwner===P696Tracker.owner()&&!!dlg.querySelector('[data-spiel-start]'));
@@ -1224,6 +1238,9 @@
           const r=await api2(d,'daumen',{eintrag:b.dataset.eintrag,an,...(emoji?{emoji}:{})});
           const x=s.spielverlauf?.eintraege?.find(y=>y.id===b.dataset.eintrag);
           if(x)Object.assign(x,{daumen:r.daumen,mein_daumen:r.mein_daumen,emojis:r.emojis,mein_emoji:r.mein_emoji});
+          const icon=r.mein_emoji||'👍';
+          if(an&&r.mein_daumen&&icon!==b.dataset.mine&&introOwner===P696Tracker.owner()&&states.get(d)===s)
+            reaktionsMoment(b.closest('.p696sp-ev'),icon);
           b.dataset.mine=r.mein_emoji||'';b.innerHTML=likeIcon(x||r);
           b.setAttribute('aria-pressed',String(!!r.mein_daumen));b.setAttribute('aria-label','Daumen hoch, '+(r.daumen||0));
           const count=b.nextElementSibling;

@@ -766,6 +766,29 @@ const P696Spiel = (() => {
     chip.animate?.([{opacity:0,transform:'perspective(500px) rotateY(-60deg) translateY(36px) scale(.8)'},{opacity:1,transform:'none',offset:.27},{opacity:1,transform:'none',offset:.72},{opacity:0,transform:'translateY(-28px) scale(.94)'}],{duration:1080,easing:'ease-out',fill:'both'});
     packTon(dlg,0,true);
   }
+  // Nur die bestätigte Buchung zeigen, nie den Kontostand im Client ändern.
+  function packGoldZaehlen(sub,r,gleich){
+    const von=r.gold_vorher,bis=r.gold_jetzt,stand=sub.querySelector('[data-pack-stand]');
+    if(!stand||r.neu!==true||!Number.isSafeInteger(von)||!Number.isSafeInteger(bis)||bis<=von||
+       ruhig()||document.hidden||!window.requestAnimationFrame||stand.dataset.gezaehlt)return;
+    stand.dataset.gezaehlt='1';
+    stand.style.fontVariantNumeric='tabular-nums';
+    stand.setAttribute('aria-label',goldTxt(bis)+' Gold');
+    const plus=sub.querySelector('.goldkarte:not(.schatz) .p696sp-plus');
+    let start;
+    const frame=jetzt=>{
+      if(!sub.open||!stand.isConnected||!gleich())return;
+      if(sub.classList.contains('rc696-wait')&&!document.hidden&&!ruhig()){requestAnimationFrame(frame);return}
+      start??=jetzt;
+      const t=ruhig()||document.hidden?1:Math.min(1,(jetzt-start)/760);
+      const fortschritt=1-(1-t)**3;
+      stand.textContent=goldTxt(von+Math.floor((bis-von)*fortschritt))+' Gold';
+      if(plus&&Number.isSafeInteger(r.gold)&&r.gold>0)plus.textContent='+'+goldTxt(Math.floor(r.gold*fortschritt));
+      if(t<1)requestAnimationFrame(frame);
+      else if(!ruhig()&&!document.hidden)stand.animate?.([{color:'#ffcf69',textShadow:'0 0 13px #ffc14a99'},{color:'inherit',textShadow:'none'}],{duration:280,easing:'ease-out'});
+    };
+    requestAnimationFrame(frame);
+  }
   function packOeffnen(dlg,d,pk,refresh,msg,extra,probe){
     const sub=document.createElement('dialog');sub.className='p696-sheet p696sp p696sp-packblatt';sub.setAttribute('aria-label','Pack öffnen');sub.style.setProperty('--licht',lookVon(lookArt(pk))?.[2]||GARN[pk.stufe]||GARN.bronze);
     if(lookVon(lookArt(pk)))sub.classList.add('look-'+lookVon(lookArt(pk))[0]);

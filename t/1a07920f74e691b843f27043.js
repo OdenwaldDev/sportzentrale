@@ -1009,12 +1009,14 @@ function n2HeatZeigen(seite){
    const n=typeof x==='number'?x:Date.parse(x);
    return Number.isSafeInteger(n)&&n>0&&n<=Date.now()+60000?n:0;
  }
- window.svFeedLaden=async key=>{
+ window.svFeedLaden=async(key,erststart=false)=>{
    const s=slot(key);if(!s||s.loaded)return;
    const me=await n2Meine();
    if(slot(key)!==s||!me?.lernen)return;
    s.confirmed=Math.max(s.confirmed,stamp(me.lernen[s.name]));
    s.at=Math.max(s.at,s.confirmed);s.loaded=true;
+   // Beim ersten Clubbesuch gibt es noch keinen früheren Lesestand.
+   if(erststart&&!s.at&&!document.hidden)void window.svFeedGelesen(key,[{at:Date.now()}]);
  };
  window.svFeedNeu=(key,events)=>{
    const s=slot(key);if(!s?.loaded)return null;
@@ -1024,12 +1026,14 @@ function n2HeatZeigen(seite){
    const s=slot(key);if(!s||document.hidden)return;
    const last=events.reduce((a,e)=>e.own?a:Math.max(a,stamp(e.at)),0);
    if(!last)return;
-   await window.svFeedLaden(key);
+   if(!s.loaded)await window.svFeedLaden(key);
    if(slot(key)!==s||!s.loaded||document.hidden)return;
    s.at=Math.max(s.at,last);
    if(s.busy||s.at<=s.confirmed)return;
    s.busy=true;
    try{
+     await Promise.resolve();
+     if(slot(key)!==s)return;
      const sb=SVB.sb,session=(await sb.auth.getSession()).data?.session;
      if(slot(key)!==s||session?.user?.id!==s.uid||!session.access_token)return;
      while(s.at>s.confirmed&&slot(key)===s){

@@ -587,7 +587,7 @@
   function clubSpitze(rows){
     return '<div class="p696sp rc-spitze"><p class="p696sp-lbl">Gold · Top 3</p>'+goldListe(rows.filter(x=>+x.platz<=3))+'</div>';
   }
-  function goldListe(z,distance=false){
+  function goldListe(z,distance=false,sortierbar=false){
     const value=x=>distance?(x.meter/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' km':goldTxt(x.gold);
     const decisive=new Set();
     if(!distance)z.forEach((x,i)=>{
@@ -601,9 +601,40 @@
     const shared=z.slice(1,4).some((x,i)=>+x.platz<=3&&+x.platz===+z[i].platz);
     const offset=shared?0:3;
     const drei=z.slice(0,3),podest=[drei[1],drei[0],drei[2]].filter(Boolean);
-    return (shared?'':'<div class="p696sp-podest2'+(distance?' is-distance':'')+'">'+podest.map(x=>{const f=x===drei[0]?'gold':x===drei[1]?'silber':'bronze';
+    const zeile=x=>'<li data-rank="'+esc(x.platz)+'" class="'+(x.meins?'ich':'')+'"><b class="p696sp-pos2">'+esc(x.platz)+'</b>'+portrait({id:x.spieler,name:x.name})+'<span>'+(x.meins?'<b>Du</b>'+(vor&&!distance?' · noch '+goldTxt(vor.gold-x.gold+1)+' bis Platz '+esc(vor.platz):''):esc(x.name))+'</span><b>'+value(x)+extra(x)+'</b></li>';
+    const schalter=sortierbar&&z.length>1;
+    const anordnung=schalter?'<button type="button" data-rank-sort aria-label="Letzte Plätze zuerst" aria-pressed="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20V4m-4 4 4-4 4 4M17 4v16m-4-4 4 4 4-4"/></svg></button>':'';
+    return anordnung+(shared?'':'<div class="p696sp-podest2'+(distance?' is-distance':'')+'">'+podest.map(x=>{const f=x===drei[0]?'gold':x===drei[1]?'silber':'bronze';
       return '<div class="p696sp-stufe '+f+(x.meins?' ich':'')+'">'+portrait({id:x.spieler,name:x.name},f+' gross')+'<span class="p696sp-pname">'+name(x)+'</span><div class="p696sp-sockel"><b>'+esc(x.platz)+'</b><span>'+value(x)+'</span>'+extra(x)+'</div></div>';}).join('')+'</div>')+
-      (z.length>offset?'<ol class="p696sp-liste2'+(shared?' rc-shared':'')+'">'+z.slice(offset).map(x=>'<li data-rank="'+esc(x.platz)+'" class="'+(x.meins?'ich':'')+'"><b class="p696sp-pos2">'+esc(x.platz)+'</b>'+portrait({id:x.spieler,name:x.name})+'<span>'+(x.meins?'<b>Du</b>'+(vor&&!distance?' · noch '+goldTxt(vor.gold-x.gold+1)+' bis Platz '+esc(vor.platz):''):esc(x.name))+'</span><b>'+value(x)+extra(x)+'</b></li>').join('')+'</ol>':'');
+      (schalter&&offset?'<template data-rank-top>'+drei.map(zeile).join('')+'</template>':'')+
+      (z.length>offset||schalter?'<ol class="p696sp-liste2'+(shared?' rc-shared':'')+'"'+(z.length<=offset?' style="display:none"':'')+'>'+z.slice(offset).map(zeile).join('')+'</ol>':'');
+  }
+  function rangSortieren(btn,umgekehrt,animiert){
+    const sec=btn.closest('[data-spiel-tabelle]'),liste=sec.querySelector('.p696sp-liste2');
+    if(!liste||btn.getAttribute('aria-pressed')===String(umgekehrt))return;
+    const podest=sec.querySelector('.p696sp-podest2'),oben=sec.querySelector('[data-rank-top]')?.content;
+    const bewegen=animiert&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const vorher=new Map();
+    if(bewegen)for(const li of liste.children){
+      vorher.set(li,li.getBoundingClientRect().top);
+      li._rangBewegung?.cancel();
+    }
+    if(podest)podest.style.display=umgekehrt?'none':'';
+    if(oben&&umgekehrt)liste.prepend(oben);
+    if(oben&&!umgekehrt)for(const li of [...liste.children])if(+li.dataset.rank<=3)oben.append(li);
+    // Nur Reihenfolge ändern, bei Gleichstand die ursprüngliche Reihenfolge behalten.
+    const richtung=umgekehrt?-1:1;
+    const zeilen=[...liste.children].sort((a,b)=>richtung*(a.dataset.rank-b.dataset.rank));
+    liste.append(...zeilen);
+    liste.style.display=zeilen.length?'':'none';
+    btn.setAttribute('aria-pressed',String(umgekehrt));
+    if(!bewegen)return;
+    const danach=zeilen.map(li=>li.getBoundingClientRect().top);
+    zeilen.forEach((li,i)=>{
+      const dy=vorher.get(li)-danach[i];
+      if(!dy||!li.animate)return;
+      li._rangBewegung=li.animate([{transform:'translateY('+dy+'px)',opacity:.35},{transform:'translateY(0)',opacity:1}],{duration:280,easing:'cubic-bezier(.2,.8,.2,1)'});
+    });
   }
   function tabelleHtml(d,s){
     const optionen=winterPreise(d)?'<button type="button" class="p696sp-preise" data-spiel="preise" aria-label="'+winterPreisTitel()+'"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>':'';
@@ -618,7 +649,7 @@
     if(tab==='gold'){
       if(!z.length)inhalt='<div class="p696sp-k"><p>Noch steht niemand in der Tabelle.</p></div>';
       else{
-        inhalt=goldListe(z)+
+        inhalt=goldListe(z,false,true)+
           '<p class="p696sp-leise klein">Gold aus Packs, Schätzen, Squad, Wochenwertung und Duell. Bei Gleichstand stehen mehr Laufkilometer vorn.</p>';
       }
     }else if(tab==='km'){
@@ -628,7 +659,7 @@
         if(!i||+x.meter!==+sorted[i-1].meter)rank=i+1;
         return {...x,platz:rank};
       });
-      inhalt=rows.length?goldListe(rows,true):'<p class="p696sp-leise">Noch keine Kilometer in dieser Challenge.</p>';
+      inhalt=rows.length?goldListe(rows,true,true):'<p class="p696sp-leise">Noch keine Kilometer in dieser Challenge.</p>';
     }else if(tab==='woche'){
       const l=wo?.listen||{},preise=(wo?.preise||[]).map(goldTxt),pt=preise.length>1?preise.slice(0,-1).join(', ')+' und '+preise[preise.length-1]:preise.join('');
       const ws=s.wsicht==='gesamt'?'gesamt':'woche';
@@ -654,8 +685,55 @@
   const meldbar=(s,x)=>!x.meins&&x.status!=='gestrichen'&&!!s.teilnahme;
   const meldeKnopf=(s,x,id)=>!meldbar(s,x)?'':x.gemeldet?'<span class="p696sp-gemeldet">'+fahne+'Gemeldet</span>':
     '<button type="button" class="p696sp-melden" data-spiel="melden" data-id="'+esc(id)+'" aria-label="Eintrag von '+esc(x.name)+' melden">'+fahne+'</button>';
+  // Erst nach der Serverbestätigung direkt über dem zugehörigen Bild.
+  const reaktionsEffekte=new WeakMap();
+  function reaktionsMoment(post,icon){
+    if(!post?.isConnected||document.hidden||!post.closest('dialog[open]'))return;
+    reaktionsEffekte.get(post)?.();
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    try{
+      if(typeof svHaptic==='function')svHaptic('light');
+      else if(localStorage.getItem('svHaptik')!=='aus')navigator.vibrate?.(12);
+    }catch{}
+    const bild=post.querySelector(':scope > img,.p696sp-vorfoto img,.rc-effort');
+    if(!bild?.animate)return;
+    const r=bild.getBoundingClientRect(),a=post.getBoundingClientRect();
+    if(!r.width||!r.height||r.bottom<=0||r.top>=innerHeight)return;
+    const old=post.style.position,relative=getComputedStyle(post).position==='static';
+    if(relative)post.style.position='relative';
+    const layer=document.createElement('span'),zeichen=document.createElement('span');
+    layer.className='rc-reaktionsmoment';layer.setAttribute('aria-hidden','true');
+    layer.style.cssText='position:absolute;display:grid;place-items:center;pointer-events:none;overflow:hidden;z-index:3;left:'+
+      (r.left-a.left-post.clientLeft)+'px;top:'+(r.top-a.top-post.clientTop)+'px;width:'+r.width+'px;height:'+r.height+'px';
+    zeichen.textContent=icon;
+    zeichen.style.cssText='line-height:1;font-size:'+Math.min(98,r.height*.52,r.width*.28)+'px;filter:drop-shadow(0 3px 8px #0005)';
+    layer.append(zeichen);post.append(layer);
+    const weg=()=>{
+      if(reaktionsEffekte.get(post)!==weg)return;
+      reaktionsEffekte.delete(post);layer.remove();
+      if(relative&&post.style.position==='relative')post.style.position=old;
+    };
+    reaktionsEffekte.set(post,weg);
+    try{
+      const party=icon==='🥳'||icon==='🎉',herz=icon==='❤️',rakete=icon==='🚀';
+      const pop=zeichen.animate([{transform:'scale(.42) rotate(-12deg)',opacity:0},
+        {transform:'scale(1.1) rotate(4deg)',opacity:1,offset:.21},
+        {transform:'scale(.96)',offset:.39},{transform:herz?'scale(1.08)':'scale(1)',opacity:1,offset:.65},
+        {transform:rakete?'translate(52%,-70%) scale(.8)':'translateY(-14%) scale(.85)',opacity:0}],
+        {duration:party?920:740,easing:'ease-out'});
+      pop.onfinish=pop.oncancel=weg;
+      if(party)for(let i=0;i<20;i++){
+        const bit=document.createElement('span'),winkel=i*2.4,dist=Math.min(145,r.width*.42,r.height*.57)*(.58+i%4*.13);
+        bit.style.cssText='position:absolute;left:50%;top:50%;width:5px;height:9px;border-radius:1px;background:'+['#ff9651','#ffdc6b','#8fe1ff','#d6f5bf'][i%4];
+        layer.append(bit);
+        const x=Math.cos(winkel)*dist,y=Math.sin(winkel)*dist;
+        bit.animate([{transform:'scale(.2)'},{transform:'translate('+x+'px,'+(y-18)+'px) rotate(210deg)',opacity:1,offset:.5},
+          {transform:'translate('+x*1.1+'px,'+(y+28)+'px) rotate(455deg)',opacity:0}],{duration:790,delay:i%4*24,easing:'ease-out'});
+      }
+    }catch{weg()}
+  }
   function zeigeLikes(dlg,rows){blatt(dlg,'Reaktionen','<ul class="rc-likes-list">'+rows.map(r=>'<li><b>'+esc(r.name)+'</b><span>'+esc(r.emoji)+'</span></li>').join('')+'</ul>');}
-  const likeCount=x=>esc(P696Gemeinsam.reactionIcons(x))+' '+esc(x.daumen||'');
+  const likeCount=x=>esc(x.daumen||'');
   const likeIcon=x=>Array.isArray(x.reaktionen)?esc(x.mein_emoji)||daumenSvg:(P696Gemeinsam.reactionIcons(x)||daumenSvg)+'<span>'+esc(x.daumen||'')+'</span>';
   const evDaumen=(s,x)=>(s.teilnahme||s.spielleitung===true&&s.vorschau===true)&&x.typ!=='duell'?'<div class="rc-likes"><button type="button" class="p696sp-daumen" data-spiel="daumen" aria-haspopup="dialog" data-mine="'+esc(x.mein_emoji||'')+'" data-eintrag="'+esc(x.id)+'" aria-pressed="'+(x.mein_daumen?'true':'false')+'" aria-label="Daumen hoch, '+esc(x.daumen)+'">'+likeIcon(x)+'</button><button type="button" data-spiel="reaktionen" data-ref="'+esc(x.id)+'" aria-haspopup="dialog" aria-label="Reaktionen anzeigen"'+(x.daumen&&Array.isArray(x.reaktionen)?'':' hidden')+'>'+likeCount(x)+'</button></div>':'';
   const kopfz=(links,x)=>'<div class="p696sp-zeile zwischen"><b>'+links+'</b><span class="p696sp-leise klein">'+esc(vorTxt(x.am))+'</span></div>';
@@ -720,14 +798,15 @@
     const [von,...mit]=gruppe.filter(Boolean).map(r=>'<button type="button" class="p696sp-link rc-mention" aria-haspopup="dialog" data-rc-person="'+esc(r.spieler)+'">'+esc(r.name)+'</button>');
     if(!mit.length)return '';
     const letzter=mit.pop();
-    return von+' ist mit '+(mit.length?mit.join(', ')+' und ':'')+letzter+' gelaufen';
+    return '<span class="rc-paar">'+von+' <span>mit</span> '+(mit.length?mit.join(', ')+' und ':'')+letzter+'</span>';
   }
   function bonusKarte(s,x){
     const titel=x.quelle==='mauer'?'Schallmauer geknackt':x.quelle==='lager'?'Trainingslager':x.quelle==='gemeinsam'?'Gemeinsam gelaufen':x.quelle==='doppelpass'?'Doppelpass':x.quelle==='aufgabe'?'Foto-Aufgabe':x.quelle==='wochenziel'?'Wochenziel geschafft':x.quelle==='stempel'?'Stempelkarte':'Bonus-Pack';
     const gruppe=laufgruppeText(s,x);
-    return '<li class="p696sp-k p696sp-ev bonus">'+(gruppe?kopfz(gruppe,x):kopfz(esc(titel),x)+'<p class="p696sp-evtext">'+esc(x.name)+' · '+esc(x.text||'')+'</p>')+
-      '<div class="p696sp-zeile zwischen unten"><span class="p696sp-pmarke" style="--garn:'+GARN[x.stufe]+'">'+esc(STUFE[x.stufe].toUpperCase())+'-PACK</span>'+verfallen(x)+'<span class="p696sp-zeile">'+
-      (rundenFoto(x)?'<button type="button" class="p696sp-knopf" data-spiel="foto" data-ref="'+esc(x.foto)+'" data-titel="'+esc(x.name+' · '+(x.text||''))+'">Foto</button>':'')+evDaumen(s,x)+'</span></div>'+gruppenReaktionen(s,x)+fotoKommentare(s,x)+'</li>';
+    return '<li class="p696sp-k p696sp-ev bonus">'+(gruppe?'<div class="rc-gruppenkopf">'+gruppe+'</div>':kopfz(esc(titel),x)+'<p class="p696sp-evtext">'+esc(x.name)+' · '+esc(x.text||'')+'</p>')+
+      (rundenFoto(x)?'<button type="button" class="p696sp-knopf p696sp-vorfoto" data-spiel="foto" data-ref="'+esc(x.foto)+'" data-titel="'+esc(x.name+' · '+(x.text||''))+'" aria-label="Foto öffnen"></button>':'')+
+      '<div class="p696sp-zeile zwischen unten"><span class="p696sp-pmarke" style="--garn:'+GARN[x.stufe]+'">'+esc(STUFE[x.stufe].toUpperCase())+'-PACK</span>'+verfallen(x)+(gruppe?'<span class="p696sp-leise klein">'+esc(vorTxt(x.am))+'</span>':'')+'<span class="p696sp-zeile">'+
+      evDaumen(s,x)+'</span></div>'+gruppenReaktionen(s,x)+fotoKommentare(s,x)+'</li>';
   }
   // Kommentare unter einem Foto der Runde (531). Ein älterer Server liefert keine, dann steht hier nichts.
   // Erwähnungen bleiben im Klartext. Keine Konto-IDs im Beitrag und kein separates Adressbuch.
@@ -759,7 +838,7 @@
   let mentionNr=0;
   function bindKommentare(dlg,d,s,owner,feed=dlg.querySelector('[data-spiel-verlauf]')){
     if(!feed)return;
-    const valid=()=>dlg.open&&feed.isConnected&&owner===P696Tracker.owner()&&states.get(d)===s;
+    const valid=()=>dlg.open&&feed.isConnected&&!window.__svbcOut&&owner&&owner===P696Tracker.owner()&&states.get(d)===s;
     feed.onclick=ev=>{
       const btn=ev.target.closest('button[data-rc-person]');
       if(!btn||!valid()||s.spiel?.vor_start)return;
@@ -786,11 +865,13 @@
         if(!match)return;
         const clean=t=>t.toLocaleLowerCase('de').normalize('NFD').replace(/\p{M}/gu,'');
         const q=clean(match[1]),prefix=before.slice(0,end-match[1].length);
-        const rows=kommentarProfile(s).filter(x=>clean(x.name).includes(q))
-          .sort((a,b)=>a.name.localeCompare(b.name,'de')).slice(0,5);
+        // Alle passenden Vornamen zuerst, danach Nachnamen. Kein Abschneiden nach fünf Treffern.
+        const rang=name=>name.startsWith(q)?0:name.split(/[\s-]+/u).some(teil=>teil.startsWith(q))?1:2;
+        const rows=kommentarProfile(s).map(x=>({...x,rang:rang(clean(x.name))})).filter(x=>x.rang<2)
+          .sort((a,b)=>a.rang-b.rang||a.name.localeCompare(b.name,'de',{sensitivity:'base'}));
         for(const row of rows){
           const value=prefix+row.name+(!tail||!/^\s/u.test(tail)?' ':'')+tail;
-          if(value.length>input.maxLength)continue;
+          if(input.maxLength>=0&&value.length>input.maxLength)continue;
           const el=document.createElement('div');
           el.id=id+'-'+box.childElementCount;el.setAttribute('role','option');el.setAttribute('aria-selected','false');
           el.textContent='@'+row.name;
@@ -804,11 +885,12 @@
           box.append(el);
         }
         if(box.childElementCount){
-          box.hidden=false;input.setAttribute('aria-expanded','true');
+          box.hidden=false;box.scrollTop=0;input.setAttribute('aria-expanded','true');
           if(document.activeElement===input)box.scrollIntoView({block:'nearest'});
         }
       }
       input.addEventListener('input',render);
+      input.addEventListener('compositionend',render);
       input.addEventListener('click',render);
       input.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==input)close()},160));
       input.addEventListener('keydown',e=>{
@@ -1002,13 +1084,18 @@
     }
     const lesen=()=>{
       if(!aktuell()||!feed||!dlg.contains(feed)||document.hidden||!feed.getClientRects().length||
-         dlg.querySelector('dialog[open]')||[...document.querySelectorAll('dialog[open]')].at(-1)!==dlg||
-         !vor&&(!posts||(s.filter||'alle')!=='alle')||!Array.isArray(s.spielverlauf?.eintraege))return;
+         dlg.querySelector('dialog[open]')||(document.activeElement?.closest?.('dialog[open]')||[...document.querySelectorAll('dialog[open]')].at(-1))!==dlg||
+         !vor&&(s.filter||'alle')!=='alle'||!Array.isArray(s.spielverlauf?.eintraege))return;
       const events=feedEreignisse(d,s,posts);
-      if(events.length)Promise.resolve(window.svFeedGelesen?.(key,events)).then(malen).catch(()=>{});
+      if(events.length){
+        // Bereits sichtbare Läufe sofort quittieren. Fotos können später nachladen.
+        const speichern=window.svFeedGelesen?.(key,events);
+        malen();
+        Promise.resolve(speichern).then(malen).catch(()=>{});
+      }
     };
     malen();
-    Promise.resolve(window.svFeedLaden?.(key)).then(()=>{malen();if(feed&&(vor||posts))requestAnimationFrame(lesen)}).catch(()=>{});
+    Promise.resolve(window.svFeedLaden?.(key,true)).then(()=>{malen();if(feed)requestAnimationFrame(lesen)}).catch(()=>{});
   }
   async function feedPosts(dlg,d,s){
     const box=dlg.querySelector('[data-feedposts]'),uid=P696Tracker.owner();
@@ -1040,7 +1127,7 @@
         return '<'+tag+' class="p696sp-k'+(misch?' p696sp-ev':'')+'" data-post="'+esc(x.id)+'" data-am="'+esc(x.am||'')+'">'+kopfz(name,x)+
           (bild?'<img '+(i||misch?'loading="lazy"':'fetchpriority="high"')+' alt="Foto von '+(x.meins?'dir':name)+'" src="'+x.bild+'">':'')+
           '<p data-caption>'+esc(x.inhalt||'')+'</p><div class="rc-post-actions">'+
-          (namen.has(String(x.id))?'<button type="button" class="p696sp-neben" data-jubelliste aria-label="Reaktionen anzeigen">👍 '+esc(x.jubel)+'</button>':'')+
+          (namen.has(String(x.id))?'<button type="button" class="p696sp-neben" data-jubelliste aria-label="Reaktionen anzeigen">'+esc(x.jubel)+'</button>':'')+
           (x.meins?namen.has(String(x.id))?'':'<small>'+esc(x.jubel||0)+' Likes</small>':'<button type="button" class="p696sp-daumen" data-jubel="'+esc(x.id)+'" aria-label="Gefällt mir, '+esc(x.jubel||0)+'" aria-pressed="'+!!x.applaudiert+'"'+(x.applaudiert?' disabled':'')+'>'+daumenSvg+'<span>'+esc(namen.has(String(x.id))?'':x.jubel||0)+'</span></button>')+
           '<button type="button" data-discuss aria-label="Kommentare anzeigen, '+Number(x.antworten||0)+'"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M21 11.4a9 9 0 0 1-12.6 8.25L3 21l1.35-5.4A9 9 0 1 1 21 11.4Z"/></svg><span>'+Number(x.antworten||0)+'</span></button>'+
           (x.meins&&bild?'<button type="button" data-edit-caption>Bildtext</button>':'')+'</div></'+tag+'>';
