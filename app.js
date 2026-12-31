@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1092', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1093', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20887,6 +20887,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1093',v:'0.99.1093',datum:'2026-12-31',titel:'Free Run',kurz:'Laufbilder',punkte:[{t:'Das neueste Bild erscheint zuerst. Ältere Beiträge laden im Hintergrund.'}]},
   {id:'0.99.1092',v:'0.99.1092',datum:'2026-12-31',titel:'Free Run',kurz:'Teamfeed',punkte:[{t:'Du kannst mehrere Teamkollegen direkt hintereinander anfeuern. Wenn eine Reaktion fehlschlägt, siehst du das am jeweiligen Beitrag.'}]},
   {id:'0.99.1091',v:'0.99.1091',datum:'2026-12-31',titel:'Heute',kurz:'Spieleranfragen',punkte:[{t:'Die Vorschau lässt Kontaktdaten weg. Beim Öffnen siehst du direkt, welche Anfrage lädt.'}]},
   {id:'0.99.1090',v:'0.99.1090',datum:'2026-12-31',titel:'Heute',kurz:'Offene Fragen',punkte:[{t:'Du siehst direkt an der Frage, wenn deine Antwort gespeichert wird. Andere Fragen bleiben bedienbar. Bei einem Ladefehler kannst du es erneut versuchen.'}]},
@@ -83183,7 +83184,7 @@ const P696Gemeinsam=(()=>{
       }
     }
     const load=async(before)=>{
-      const data=await call('read',before?{before}:{});
+      const data=await call('read',before?{before}:{first:true});
       if(!current())return;
       if(!['h1','h2'].includes(data?.team)||!Array.isArray(data.rows)||team&&data.team!==team){
         host.textContent='Der Team-Feed ist für dieses Konto nicht verfügbar.';feeds.delete(host);return;
@@ -83213,7 +83214,14 @@ const P696Gemeinsam=(()=>{
           '<div class="ff-actions">'+(x.mine?'<span>'+bolt+x.likes+' × angefeuert</span> '+btn('delete','Löschen'):btn(x.liked?'unlike':'like',cheer(x.liked,x.likes,x),'aria-haspopup="dialog" data-mine="'+esc(x.mein_emoji||'')+'" aria-pressed="'+!!x.liked+'"')+btn('report','Melden'))+'</div>';
         posts.append(row);
       }
-      more.innerHTML=data.rows.length===4?btn('more','Mehr Läufe'):'';
+      const next=!before&&data.rows.length===1&&data.rows[0].next_page===true;
+      more.innerHTML=next||data.rows.length===4?btn('more','Mehr Läufe'):'';
+      if(next){
+        const button=more.firstElementChild;
+        requestAnimationFrame(()=>{
+          if(current()&&button.isConnected&&!button.disabled)void act(button);
+        });
+      }
       note.className='';
       note.textContent='';
       if(!posts.children.length){
@@ -83221,8 +83229,8 @@ const P696Gemeinsam=(()=>{
         note.innerHTML='<strong>Noch keine Beiträge</strong>Nach dem Lauf „696 Selfie“ wählen und dein Bild im Team teilen.';
       }
     };
-    root.addEventListener('click',async e=>{
-      const b=e.target.closest('[data-ff]');
+    root.addEventListener('click',e=>void act(e.target.closest('[data-ff]')));
+    async function act(b){
       if(!b||busy||!current()||b.disabled)return;
       const emoji=takeReaction(b),cmd=emoji?'like':b.dataset.ff,row=b.closest('article'),id=row?.dataset.post;
       if(['delete','report','erase'].includes(cmd)&&b.dataset.confirm!=='yes'){
@@ -83261,7 +83269,7 @@ const P696Gemeinsam=(()=>{
         if(reaction||page)pending--;else busy=false;
         b.removeAttribute('aria-busy');syncLocks();
       }
-    });
+    }
     try{await load()}
     catch{if(current()){note.className='';note.textContent='Team-Feed gerade nicht verfügbar.';more.innerHTML=btn('retry','Erneut versuchen')}}
   }
