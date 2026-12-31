@@ -577,6 +577,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1113',v:'0.99.1113',datum:'2026-12-31',titel:'Zusammen unterwegs',kurz:'Gemeinsame Läufe im Feed',punkte:[{t:'Bei bestätigten gemeinsamen Läufen siehst du beide Namen in einem Beitrag. Tippe auf die zweite Zeit für die Details.',r:'team'}]},
+  {id:'0.99.1112',v:'0.99.1112',datum:'2026-12-31',titel:'Laufchallenge',kurz:'Deine Strecke im Blick',punkte:[{t:'Bei kurzen Läufen siehst du vor dem Speichern, welche Kilometer zählen und ab wann du eine Einheit erreichst.',r:'team'}]},
   {id:'0.99.1111',v:'0.99.1111',datum:'2026-12-31',titel:'Laufen unterwegs',kurz:'Deine Karte lädt nach',punkte:[{t:'Wenn du eine Region in der Laufchallenge anforderst, erscheint die fertige Karte direkt in der geöffneten Ansicht. Deine GPS-Spur bleibt erhalten.',r:'team'}]},
   {id:'0.99.1109',v:'0.99.1109',datum:'2026-12-31',titel:'GPS nach dem Entsperren',kurz:'Erneute Suche bei ausbleibendem Signal',punkte:[{t:'Auf älteren iPhone-Versionen der App prüft der Run Club jetzt auch nach kurzer Bildschirmsperre, ob wieder GPS-Daten ankommen.',r:'team'}]},
   {id:'0.99.1108',v:'0.99.1108',datum:'2026-12-31',titel:'Neues im Feed',kurz:'Roter Zähler am Feed',punkte:[{t:'Im Pump Club siehst du neue Beiträge. In der Laufchallenge zählen auch neue Kommentare. Eigene Beiträge zählen nicht mit.',r:'team'}]},

@@ -1494,6 +1494,10 @@ const P696Club = (() => {
   const esc=s=>String(s).replace(/[&"<>]/g,c=>({'&':'&amp;','"':'&quot;','<':'&lt;','>':'&gt;'}[c]));
   const valid=p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180;
   const project=p=>[(p[1]-baseLongitude)*baseX,-(p[0]-baseLatitude)*baseY];
+  function coversPoint(p){
+    const [x,y]=project(p);
+    return x>=extent[0]&&x<=extent[2]&&y>=extent[1]&&y<=extent[3];
+  }
   const pathData=points=>points.map(([x,y],i)=>(i?'L':'M')+fixed(x)+' '+fixed(y)).join('');
   // Drawing only. Every fix remains an anchor, including the first and last fix of each segment.
   // Shared tangent handles are at most 1.2 m long and never cross a pause or invalid fix.
@@ -1552,7 +1556,7 @@ const P696Club = (() => {
     const all=segments.flat(),live=!!options.live;
     if(!all.length) return '<div class="run-map-empty" role="status" style="display:grid;place-items:center;min-height:145px;background:'+color.base+';color:'+color.ink+'">Warte auf den ersten Standort …</div>';
     // Use the athlete's own latitude away from the offline sheet, including antimeridian crossings.
-    const nearSheet=all.some(p=>{const [x,y]=project(p);return x>=extent[0]&&x<=extent[2]&&y>=extent[1]&&y<=extent[3];});
+    const nearSheet=all.some(coversPoint);
     const origin=nearSheet?[baseLatitude,baseLongitude]:all[0];
     const xMeters=nearSheet?baseX:baseY*Math.max(.001,Math.cos(origin[0]*Math.PI/180));
     const local=p=>nearSheet?project(p):[(((p[1]-origin[1])+540)%360-180)*xMeters,(origin[0]-p[0])*baseY];
@@ -1687,7 +1691,7 @@ const P696Club = (() => {
     }
     state.options=options;state.draw();
   }
-  window.P696RunMap={routes,media,render,anzeigen,controls,displaySegments};
+  window.P696RunMap={routes,media,render,anzeigen,controls,displaySegments,coversPoint};
 })();
 
 // P696Laufkarte (0.99.716, Lukas 23.12.2026): Karte wie man sie kennt, aber ohne fremden Kartendienst.

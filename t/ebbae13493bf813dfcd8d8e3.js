@@ -203,7 +203,7 @@
   function spLauf(run,active,signal,startet){
     const ziel=imZiel(run),b=ziel&&T.bilanz()||null,m=b?b.m:run.preview||0,s=b?b.sec:T.dauer(run),schnitt=m>50&&s>0?s*1000/m:0,ab=einheitMeter();
     const drei='<div class="p696sp-laufdrei"><div><b id="p696zeit">'+clock(s)+'</b><span>Zeit</span></div><div><b id="p696schnitt">'+(schnitt?clock(schnitt):'--:--')+'</b><span>Ø min/km</span></div>'+
-      (ziel?'<div><b>'+(m>=ab?'1':'0')+'</b><span>Einheit</span></div>':'<div><b id="p696jetzt">'+(tempoAktuell(run,active)?clock(run.instant):'--:--')+'</b><span>min/km jetzt</span></div>')+'</div>';
+      (ziel?'<div><b>'+(m>=ab&&run.data.punkte.length>=2?'1':'0')+'</b><span>Einheit</span></div>':'<div><b id="p696jetzt">'+(tempoAktuell(run,active)?clock(run.instant):'--:--')+'</b><span>min/km jetzt</span></div>')+'</div>';
     const zahl='<div class="p696sp-laufzahl"><strong id="p696dist">'+km(m)+'</strong><span>Kilometer</span></div>';
     const karte=ziel&&(m<100||run.data.punkte.length<2)?'':'<div id="p696route" class="p696-map-frame p696sp-laufkarte wartet'+(ziel?' ganz':'')+'"></div><div data-karte-fehlt hidden></div>';
     if(ziel){
@@ -218,14 +218,16 @@
             '<p class="p696sp-leise klein">Speichere nur eines von beiden. Der Screenshot zählt mit der ganzen Strecke.</p><button type="button" class="p696sp-textknopf" data-go="fertig">Trotzdem '+km(m)+' km speichern</button><button type="button" class="p696sp-textknopf" data-go="verwerfen">Verwerfen</button>')+'</div>';
       }
       const grenze=Number(run.grenze)||4.8,schnell=!!b&&(b.flott||b.zuSchnell>0||s>0&&m/s>grenze);
+      const kurz=m<ab&&!schnell&&!(b&&b.gemessen<100);
       let unten;
       if(m<100||run.data.punkte.length<2)unten=pruef('warn','Nichts aufgezeichnet. Es wird nichts gespeichert und nichts geht in die Prüfung.')+'<button type="button" class="p696-btn primary p696sp-haupt" data-go="leer">Schließen</button>'+
         '<button type="button" class="p696sp-textknopf" data-go="falsch">Stattdessen Screenshot eintragen</button>';
       else unten=(schnell?pruef('warn','Auffällig schnell. Der Lauf zählt, sobald die Spielleitung ihn bestätigt hat.'):b&&b.gemessen<100?pruef('warn','Zu wenig am Stück gemessen. Der Lauf zählt, sobald die Spielleitung ihn bestätigt hat.'):
-          m<ab?pruef('warn','Zählt für deine Kilometer. Als Einheit zählt ein Lauf ab '+km(ab)+' km.'):pruef('ok','Plausibel: Tempo und Strecke passen. Der Lauf zählt sofort.'))+
+          kurz?pruef('ok','Kilometer zählen. Einheit ab '+km(ab)+' km.'):pruef('ok','Plausibel: Tempo und Strecke passen. Der Lauf zählt sofort.'))+
         (b?.bruecken?'<p class="p696sp-leise klein">'+(b.bruecken===1?'Eine Lücke':b.bruecken+' Lücken')+' ohne Messung, als gerade Linie gezählt.</p>':'')+
-        '<button type="button" class="p696-btn primary p696sp-haupt" data-go="fertig">'+(m<ab?'Trotzdem speichern':'Speichern')+'</button>'+
-        '<button type="button" class="p696sp-textknopf" data-go="falsch">Falsch aufgezeichnet</button><button type="button" class="p696sp-textknopf" data-go="verwerfen">Verwerfen</button>';
+        '<button type="button" class="p696-btn primary p696sp-haupt" data-go="fertig">'+(kurz?km(m)+' km speichern':'Speichern')+'</button>'+
+        (kurz?'<details style="background:none;border:0;padding:0"><summary class="p696sp-textknopf" style="display:grid;place-items:center;padding:0">Weitere Optionen</summary>':'')+
+        '<button type="button" class="p696sp-textknopf" data-go="falsch">Falsch aufgezeichnet</button><button type="button" class="p696sp-textknopf" data-go="verwerfen">Verwerfen</button>'+(kurz?'</details>':'');
       return karte+'<div class="p696sp-laufpanel ziel"><p class="p696sp-laufstatus">Im Ziel</p>'+zahl+drei+unten+'</div>';
     }
     const status='<p class="p696sp-laufstatus'+(active||startet?'':' pause')+'" role="status">'+(active?(run.data.punkte.length?'Aufzeichnung läuft':'Warte auf Standort'):startet?'Messung startet wieder':'Gerade keine Messung')+'</p>';
@@ -334,7 +336,7 @@
     const state=kartenStand(p),da=state==='offen';
     if(state==='fertig')return '<p class="p696sp-hinweis" role="status">Karte verfügbar. Verbindung und Kartenanzeige prüfen.</p>';
     return da?'<p class="p696sp-hinweis" role="status">Karte angefragt. Sie kommt meist in wenigen Minuten.</p>':
-      '<button type="button" class="p696sp-zeilenknopf" data-go="karteanfragen" data-lat="'+p[0].toFixed(3)+'" data-lon="'+p[1].toFixed(3)+'"><span><b>Karte für deine Gegend anfordern</b><small>'+(state==='fehler'?'Erstellung fehlgeschlagen. Erneut versuchen.':'Regionalkarte aktuell nicht verfügbar.')+'</small></span><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>';
+      '<button type="button" class="p696sp-zeilenknopf" data-go="karteanfragen" data-lat="'+p[0].toFixed(3)+'" data-lon="'+p[1].toFixed(3)+'"><span><b>'+(state==='fehler'?'Kartenanfrage fehlgeschlagen. Erneut versuchen':'Karte anfordern')+'</b></span><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>';
   }
   // Karte zeigen: eigene Laufkarte, wenn es für den Ort eine Region gibt, sonst die Ortskarte mit Spur und „Karte anfragen“
   async function karteZeigen(host,o){
@@ -378,7 +380,9 @@
       const fehlt=host.parentElement?.querySelector('[data-karte-fehlt]');
       if(fehlt){
         // Die lokale Ortskarte kann den ganzen Lauf auch ohne Regionalkacheln abdecken.
-        const covered=spur&&host.querySelector('.run-map[data-coverage="full"]');
+        // Vor dem Start ist die Vorschau eingeklappt, also die Fläche direkt prüfen.
+        const covered=host.dataset.hier!==undefined?window.P696RunMap?.coversPoint?.(p):
+          spur&&host.querySelector('.run-map[data-coverage="full"]');
         if(covered)fehlt.hidden=true;
         else {
           fehlt.hidden=false;

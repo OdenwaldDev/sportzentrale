@@ -653,7 +653,7 @@
   const fahne='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/></svg>';
   const meldbar=(s,x)=>!x.meins&&x.status!=='gestrichen'&&!!s.teilnahme;
   const meldeKnopf=(s,x,id)=>!meldbar(s,x)?'':x.gemeldet?'<span class="p696sp-gemeldet">'+fahne+'Gemeldet</span>':
-    '<button type="button" class="p696sp-melden" data-spiel="melden" data-id="'+esc(id)+'" aria-label="Eintrag von '+esc(x.name)+' melden">'+fahne+'Melden</button>';
+    '<button type="button" class="p696sp-melden" data-spiel="melden" data-id="'+esc(id)+'" aria-label="Eintrag von '+esc(x.name)+' melden">'+fahne+'</button>';
   function zeigeLikes(dlg,rows){blatt(dlg,'Reaktionen','<ul class="rc-likes-list">'+rows.map(r=>'<li><b>'+esc(r.name)+'</b><span>'+esc(r.emoji)+'</span></li>').join('')+'</ul>');}
   const likeCount=x=>esc(P696Gemeinsam.reactionIcons(x))+' '+esc(x.daumen||'');
   const likeIcon=x=>Array.isArray(x.reaktionen)?esc(x.mein_emoji)||daumenSvg:(P696Gemeinsam.reactionIcons(x)||daumenSvg)+'<span>'+esc(x.daumen||'')+'</span>';
@@ -679,6 +679,33 @@
       gruppen.set(x.foto,beitrag);sichtbar.push(beitrag);
     }
     return sichtbar;
+  }
+  // Nur serverseitig bestätigte Gruppen zusammenführen, niemals nach Name, Zeit oder Distanz.
+  function laufPaare(liste){
+    const gruppen=new Map(),gebunden=new Map();
+    for(const x of liste){
+      if(!x.mitlauf||!x.mitlauf_id||x.gestrichen||x.status==='gestrichen')continue;
+      if(!gruppen.has(x.mitlauf))gruppen.set(x.mitlauf,{laeufe:[],packs:[]});
+      const g=gruppen.get(x.mitlauf);
+      if(x.typ==='einheit'&&x.art==='lauf'&&x.einheit&&x.name)g.laeufe.push(x);
+      if(x.typ==='bonus'&&['gemeinsam','lager'].includes(x.quelle)&&!x.foto)g.packs.push(x);
+    }
+    for(const g of gruppen.values()){
+      const ids=new Set(g.laeufe.map(x=>x.mitlauf_id));
+      if(ids.size<2||ids.size!==g.laeufe.length)continue;
+      const packs=g.packs.filter(x=>ids.has(x.mitlauf_id));
+      const rows=[...g.laeufe,...packs],haupt=g.laeufe[0];
+      for(const row of rows)gebunden.set(row,row===haupt?{...haupt,mitlaeufer:g.laeufe.slice(1),gruppenpacks:packs}:null);
+    }
+    return liste.map(x=>gebunden.has(x)?gebunden.get(x):x).filter(Boolean);
+  }
+  function mitlaufKopf(s,x){
+    if(!x.mitlaeufer?.length)return esc(x.name);
+    const person=row=>{
+      const profil=s.tabelle?.zeilen?.find(p=>p.spieler===row.mitlauf_id&&Number.isFinite(p.meter)&&p.meter>=0);
+      return profil&&!s.spiel?.vor_start?'<button type="button" class="p696sp-link rc-mention" aria-haspopup="dialog" data-rc-person="'+esc(profil.spieler)+'">'+esc(row.name)+'</button>':esc(row.name);
+    };
+    return person(x)+' <span class="rc-run-with">Gelaufen mit '+x.mitlaeufer.map(person).join(', ')+'</span>';
   }
   function gruppenReaktionen(s,x){
     if(!x.weitereLikes?.length||!(s.teilnahme||s.spielleitung===true&&s.vorschau===true))return '';
@@ -798,6 +825,7 @@
       },true);
     }
   }
+  const leitungKommentiert=s=>s.vorschau===true&&s.spielleitung===true&&s.spielverlauf?.leitung_kommentiert===true;
   function fotoKommentare(s,x){
     if(!rundenFoto(x)||!Array.isArray(x.kommentare))return '';
     const zeilen=x.kommentare.map(k=>'<p><span><b>'+esc(k.name)+'</b> '+kommentarText(s,k.text)+'</span>'+
@@ -805,7 +833,7 @@
     const mehr=zeilen.length-2;
     const archiv=mehr>0?'<details class="rc-antworten"><summary><span>'+mehr+' '+(mehr===1?'älterer Kommentar':'ältere Kommentare')+'</span><span>Weniger anzeigen</span></summary>'+zeilen.slice(0,-2).join('')+'</details>':'';
     return '<div class="p696sp-kommentare p696sp-fotokommentare" data-fotokommentare="'+esc(x.foto)+'">'+archiv+zeilen.slice(-2).join('')+
-      (s.teilnahme?'<div class="p696sp-kommentarzeile"><input name="fk'+esc(x.id)+'" maxlength="280" autocomplete="off" enterkeyhint="send" aria-label="Kommentar zum Foto von '+esc(x.name)+'" placeholder="Kommentar"><button type="button" class="p696sp-knopf" data-spiel="fotokommentar" data-ref="'+esc(x.foto)+'" aria-label="Senden"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div>':'')+'</div>';
+      (s.teilnahme||leitungKommentiert(s)?'<div class="p696sp-kommentarzeile"><input name="fk'+esc(x.id)+'" maxlength="280" autocomplete="off" enterkeyhint="send" aria-label="Kommentar zum Foto von '+esc(x.name)+'" placeholder="Kommentar"><button type="button" class="p696sp-knopf" data-spiel="fotokommentar" data-ref="'+esc(x.foto)+'" aria-label="Senden"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div>':'')+'</div>';
   }
   // 04 Verlauf mit Daumen. Jedes Ereignis genau einmal. Nie eine Route, nie wer gemeldet hat.
   // „Alle“ ist der Standard und zeigt alles zusammen, neueste zuerst, geteilte Beiträge mitten in der Liste. „Fotos“ zeigt nur Bilder und Beiträge (Lukas, 29.12.2026).
@@ -817,22 +845,23 @@
     const v=f!=='meine'?alle:[...alle.filter(x=>x.meins),...meineOffenen(s).filter(e=>!alle.some(x=>x.einheit===e.id)).map(e=>({...e,typ:'einheit',einheit:e.id,id:'e:'+e.id}))].sort((a,b)=>new Date(b.am)-new Date(a.am));
     // Nie über Uhrzeit oder Namen raten. Ohne sichtbaren Lauf bleibt der Bonus eigenständig.
     const ziele=new Map(v.filter(x=>x.typ==='einheit'&&x.art==='lauf'&&x.einheit&&!x.gestrichen&&x.status!=='gestrichen').map(x=>[x.einheit,[]]));
-    const beitraege=v.filter(x=>{
+    const beitraege=laufPaare(v.filter(x=>{
       if(x.typ!=='bonus'||x.quelle!=='mauer'||!ziele.has(x.mauer_lauf)||x.gestrichen)return true;
       ziele.get(x.mauer_lauf).push(x);
       return false;
-    });
+    }));
     const zeitziele=x=>(ziele.get(x.einheit)||[]).map(b=>
       '<div class="rc-zeitbonus"><div><strong>'+esc(b.text)+'</strong><span style="--garn:'+GARN[b.stufe]+'">'+esc(STUFE[b.stufe])+'-Pack</span>'+verfallen(b)+'</div>'+evDaumen(s,b)+'</div>'
     ).join('');
     const daumen=x=>evDaumen(s,x);
     // Kommentare zum Lauf hängen an der Einheit (0.99.680). Fotos kommen über „Beitrag teilen“ und die Aufgaben, die Laufbilder der alten Laufpost gibt es hier nicht mehr (0.99.732).
     const geteilt=new Map((d.sichtbar||[]).map(r=>[r.id,r]));
-    const team=x=>{const r=x.lauf&&geteilt.get(x.lauf);if(!r)return '';
+    const leitung=leitungKommentiert(s)?new Map((s.spielverlauf.leitung_laeufe||[]).map(r=>[r.einheit,r])):null;
+    const team=x=>{const r=leitung?leitung.get(x.einheit):x.lauf&&geteilt.get(x.lauf);if(!r)return '';
       return '<div class="p696sp-kommentare">'+(r.kommentare||[]).map(k=>'<p><b>'+esc(k.name)+'</b> '+kommentarText(s,k.text)+(d.admin?' <button type="button" class="p696sp-link klein" data-go="moderieren/'+esc(k.id)+'">Entfernen</button>':'')+'</p>').join('')+
-        (s.teilnahme?'<div class="p696sp-kommentarzeile"><input name="text'+esc(r.id)+'" maxlength="450" autocomplete="off" aria-label="Kommentar zu diesem Lauf" placeholder="Kommentar"><button type="button" class="p696sp-knopf" data-go="kommentar/'+esc(r.id)+'" aria-label="Senden"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div>':'')+'</div>';};
+        (s.teilnahme||leitungKommentiert(s)?'<div class="p696sp-kommentarzeile"><input name="text'+esc(r.id)+'" maxlength="450" autocomplete="off" aria-label="Kommentar zu diesem Lauf" placeholder="Kommentar"><button type="button" class="p696sp-knopf" data-go="kommentar/'+esc(r.id)+'" aria-label="Senden"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div>':'')+'</div>';};
     const melde=x=>meldeKnopf(s,x,x.einheit);
-    const karte=x=>{
+    const karte=function eintragRendern(x,kompakt=false){
       if(x.typ==='einheit'){
         const karte=x.meins&&x.laufkarte_einsatz,aktiv=karte&&new Date(karte.aktiviert);
         const wirkung=x.status==='gestrichen'?'Lauf gestrichen':x.pack_grund==='elfmeter'?'verschossen':
@@ -841,11 +870,13 @@
           '<p class="p696sp-leise klein">'+esc(SONDER[karte.sonder][0])+' · '+wirkung+'<br>Aktiviert am '+
           esc(aktiv.toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Berlin'}))+' Uhr</p>':'';
         const was=x.art==='sport'?'<b class="p696sp-heim">'+esc(x.minuten)+' Min.</b> <span>'+esc(SPORT[x.sport]||x.sport)+'</span>':'<b class="p696sp-heim">'+km(x.meter)+' km</b> <span>in '+dauer(x.sekunden)+(x.laufband?' · Laufband':'')+'</span>';
-        return '<li class="p696sp-k p696sp-ev einheit'+(x.status==='gestrichen'?' weg':'')+'"><div class="p696sp-evhaupt">'+kopfz(esc(x.name),x)+'<div class="p696sp-evwert rc-effort '+(x.art==='sport'?'rc-gym':x.laufband?'rc-indoor':'rc-run')+'">'+was+'</div>'+kartenInfo+
+        const weitere=(x.mitlaeufer||[]).map(row=>eintragRendern({...row,gruppenpacks:x.gruppenpacks},true)).join('');
+        const bonus=(x.gruppenpacks||[]).filter(p=>p.mitlauf_id===x.mitlauf_id).map(p=>'<div class="rc-zeitbonus"><div><strong>'+esc(p.text||'Gemeinsam gelaufen')+'</strong><span style="--garn:'+GARN[p.stufe]+'">'+esc(STUFE[p.stufe])+'-Pack</span>'+verfallen(p)+'</div>'+evDaumen(s,p)+'</div>').join('');
+        return (kompakt?'<details class="rc-partner-run"><summary><b>'+esc(x.name)+'</b><span>'+km(x.meter)+' km · '+dauer(x.sekunden)+'</span></summary>':'<li class="p696sp-k p696sp-ev einheit'+(x.status==='gestrichen'?' weg':'')+'">')+'<div class="p696sp-evhaupt">'+(kompakt?'':kopfz(mitlaufKopf(s,x),x)+'<div class="p696sp-evwert rc-effort '+(x.art==='sport'?'rc-gym':x.laufband?'rc-indoor':'rc-run')+'">'+was+'</div>')+kartenInfo+
           '<div class="p696sp-marken">'+(x.pack?'<span class="p696sp-pmarke" style="--garn:'+GARN[x.pack.stufe]+'">'+esc(STUFE[x.pack.stufe].toUpperCase())+'-PACK</span>':'')+verfallen(x.pack)+marke(x)+(x.bild?'<button type="button" class="p696sp-beleg" data-spiel="nachweis" data-id="'+esc(x.einheit)+'">Nachweis</button>':'')+'</div>'+
           (x.status==='gestrichen'&&x.grund?'<p class="p696sp-grund">Grund: '+esc(x.grund)+'</p>':'')+
-          '<div class="p696sp-zeile zwischen unten"><span class="p696sp-leise klein">'+(x.art==='lauf'&&x.meter&&x.sekunden?'Schnitt '+schnitt(x.meter,x.sekunden)+' pro km':'')+'</span><span class="p696sp-zeile">'+melde(x)+daumen(x)+'</span></div>'+zeitziele(x)+'</div>'+
-          team(x)+'</li>';
+          '<div class="p696sp-zeile zwischen unten"><span class="p696sp-leise klein">'+(x.art==='lauf'&&x.meter&&x.sekunden?'Schnitt '+schnitt(x.meter,x.sekunden)+' pro km':'')+'</span><span class="p696sp-zeile">'+melde(x)+daumen(x)+'</span></div>'+zeitziele(x)+bonus+'</div>'+
+          team(x)+weitere+(kompakt?'</details>':'</li>');
       }
       if(x.typ==='schatz')return '<li class="p696sp-k p696sp-ev schatz">'+MUENZE+'<div><p class="p696sp-lbl orange">Schatz gefunden</p><b class="p696sp-heim goldfarbe">'+goldTxt(x.gold)+' Gold</b><span class="p696sp-leise klein">'+esc(x.name)+', aus einem '+esc(STUFE[x.stufe])+'-Pack · '+esc(vorTxt(x.am))+'</span></div>'+daumen(x)+'</li>';
       if(x.typ==='bonus')return bonusKarte(s,x);
@@ -862,9 +893,9 @@
     if(s.spiel?.vor_start)return '<div class="p696sp p696sp-seite" data-spiel-verlauf data-frisch="puls">'+kopf('','Feed',ichKnopf)+fotoAufgabeVor(s)+
       (v.length?'<ul class="p696sp-evliste">'+v.map(karte).join('')+'</ul>':'<div class="p696sp-k"><p>'+(fotoVor(s)?.au.aufgabe?'Noch ist kein Foto da. Mach den Anfang.':'Hier steht noch nichts. Mit dem Start der Runde geht es los.')+'</p></div>')+'</div>';
     const teilen=['alle','fotos'].includes(f)&&(s.teilnahme||spielerBlick(d,s));
-    return '<div class="p696sp p696sp-seite" data-spiel-verlauf data-frisch="puls">'+kopf('','Feed',ichKnopf)+
+    return '<div class="p696sp p696sp-seite" data-spiel-verlauf data-frisch="puls">'+kopf('','Feed',(teilen&&!spielerBlick(d,s)?'<button type="button" class="rc-feed-add" data-spiel="teamfeed" aria-label="Beitrag teilen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>':'')+ichKnopf)+
       '<div class="p696sp-chips2" role="group" aria-label="Filter">'+[['alle','Alle'],['fotos','Fotos'],['team','Team'],['meine','Meine'],['laeufe','Läufe'],...(EX?[['karten','Karten']]:[]),['schaetze','Schätze']].map(([k,t])=>'<button type="button" class="'+(f===k?'an':'')+'" aria-pressed="'+(f===k)+'" data-spiel="filter" data-filter="'+k+'">'+t+'</button>').join('')+'</div>'+
-      (teilen?(spielerBlick(d,s)?'':zeilenKnopf('teamfeed','Beitrag teilen','Ein Foto oder ein paar Worte für die Runde'))+'<section data-feedposts aria-label="Geteilte Beiträge"><p role="status">Beiträge werden geladen …</p></section>':'')+
+      (teilen?'<section data-feedposts aria-label="Geteilte Beiträge"><p role="status">Beiträge werden geladen …</p></section>':'')+
       (v.length||teilen&&f==='alle'?'<ul class="p696sp-evliste">'+beitraege.map(x=>karte(x).replace('<li ','<li data-am="'+esc(x.am||'')+'" ')).join('')+'</ul>':teilen?'':'<div class="p696sp-k"><p>'+(f==='meine'?'Von dir steht hier noch nichts.':'Noch keine Beiträge in dieser Runde.')+'</p></div>')+'</div>';
   }
 
@@ -927,10 +958,10 @@
     const add=(at,own)=>{if(typeof at==='string'&&Number.isFinite(Date.parse(at)))events.push({at,own:own===true})};
     const geteilt=new Map((d.sichtbar||[]).map(r=>[r.id,r]));
     const kommentare=new Set();
-    for(const x of gemeinsameFotos(s.spielverlauf?.eintraege||[])){
+    for(const x of laufPaare(gemeinsameFotos(s.spielverlauf?.eintraege||[]))){
       if(vor?!(rundenFoto(x)&&x.quelle==='aufgabe'):!['einheit','schatz','bonus','duell','angriff','pause'].includes(x.typ)||x.gestrichen||x.status==='gestrichen')continue;
-      if(x.typ!=='bonus'||x.quelle!=='mauer')add(x.am,x.meins);
-      for(const row of [rundenFoto(x)&&x,x.typ==='einheit'&&x.lauf&&geteilt.get(x.lauf)]){
+      if(x.typ!=='bonus'||x.quelle!=='mauer')add(x.am,x.meins||x.mitlaeufer?.some(row=>row.meins));
+      for(const row of [rundenFoto(x)&&x,x.typ==='einheit'&&x.lauf&&geteilt.get(x.lauf),...(x.mitlaeufer||[]).map(row=>geteilt.get(row.lauf))]){
         for(const k of row?.kommentare||[]){
           if(k.id&&kommentare.has(k.id))continue;
           kommentare.add(k.id);add(k.am,k.meins);
@@ -1011,5 +1042,5 @@
           '<p data-caption>'+esc(x.inhalt||'')+'</p><div class="rc-post-actions">'+
           (namen.has(String(x.id))?'<button type="button" class="p696sp-neben" data-jubelliste aria-label="Reaktionen anzeigen">👍 '+esc(x.jubel)+'</button>':'')+
           (x.meins?namen.has(String(x.id))?'':'<small>'+esc(x.jubel||0)+' Likes</small>':'<button type="button" class="p696sp-daumen" data-jubel="'+esc(x.id)+'" aria-label="Gefällt mir, '+esc(x.jubel||0)+'" aria-pressed="'+!!x.applaudiert+'"'+(x.applaudiert?' disabled':'')+'>'+daumenSvg+'<span>'+esc(namen.has(String(x.id))?'':x.jubel||0)+'</span></button>')+
-          '<button type="button" data-discuss>Kommentare · '+Number(x.antworten||0)+'</button>'+
+          '<button type="button" data-discuss aria-label="Kommentare anzeigen, '+Number(x.antworten||0)+'"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M21 11.4a9 9 0 0 1-12.6 8.25L3 21l1.35-5.4A9 9 0 1 1 21 11.4Z"/></svg><span>'+Number(x.antworten||0)+'</span></button>'+
           (x.meins&&bild?'<button type="button" data-edit-caption>Bildtext</button>':'')+'</div></'+tag+'>';
