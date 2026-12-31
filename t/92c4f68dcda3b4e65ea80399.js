@@ -577,6 +577,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1084',v:'0.99.1084',datum:'2026-12-31',titel:'Fit-Inn',kurz:'Pulsquelle im Blick',punkte:[{t:'Neben dem Puls siehst du im Training, ob der Wert von der Uhr oder vom Bluetooth-Sensor kommt.'}]},
+  {id:'0.99.1083',v:'0.99.1083',datum:'2026-12-31',titel:'Health',kurz:'Deine Nacht im Detail',punkte:[{t:'Streiche über den Schlafverlauf. Die ausgewählte Phase leuchtet auf und du siehst, wie lange sie gedauert hat.'}]},
   {id:'0.99.1082',v:'0.99.1082',datum:'2026-12-31',titel:'Run Club',kurz:'Uhrenimport fortsetzen',punkte:[{t:'Wenn du mehrere Läufe übernimmst und der Import unterbricht, merkt sich der automatische Abgleich bereits übernommene Aufnahmen.'}]},
   {id:'0.99.1081',v:'0.99.1081',datum:'2026-12-31',titel:'Free Run',kurz:'Zeit mit Puls',punkte:[{t:'Nach dem Lauf zeigt ein Ring den Anteil deiner Laufzeit mit Pulsmessung. Darunter siehst du die Dauer pro Zone.'}]},
   {id:'0.99.1080',v:'0.99.1080',datum:'2026-12-31',titel:'Free Run',kurz:'Uhrenpuls nach dem Lauf',punkte:[{t:'Die Auswertung zeigt, wie lange deine Uhr Puls geliefert hat. Mit deiner HFmax siehst du die Zeit pro Zone.'}]},

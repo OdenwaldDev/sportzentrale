@@ -778,6 +778,12 @@ function hzNightControl(track,merged,first,last,time,duration){
   const phase=merged[next];
   if(!phase)return;
   const gap=at<phase.start;
+  const target=gap?null:bars[next];
+  if(cursorBar!==target){
+   cursorBar?.removeAttribute('data-cursor');
+   target?.setAttribute('data-cursor','');
+   cursorBar=target;
+  }
   const from=gap?(merged[next-1]?.stop??first):phase.start,to=gap?phase.start:phase.stop;
   const precise=to-from<60000;
   const text=time(at,precise)+' · '+(gap?'Phase fehlt':names[phase.kind]||'Phase fehlt')+' · '+time(from,from%60000!==0)+' bis '+time(to,to%60000!==0)+' · '+duration(to-from);
@@ -788,6 +794,7 @@ function hzNightControl(track,merged,first,last,time,duration){
   control.setAttribute('aria-valuetext',text);
  }
  const bars=track.querySelectorAll('i');
+ let cursorBar=null;
  let picked=null;
  function clearPick(){
   if(!picked)return;

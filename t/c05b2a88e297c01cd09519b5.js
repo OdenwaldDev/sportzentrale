@@ -47,7 +47,7 @@ function fwWatchToggle(){
  };
  const render=()=>{
   const value=watch.value();
-  host.querySelectorAll('[data-fw-puls]').forEach(x=>{x.hidden=!value;x.querySelector('b').textContent=value||''});
+  host.querySelectorAll('[data-fw-puls]').forEach(x=>{x.hidden=!value;x.dataset.source='watch';x.querySelector('b').textContent=value||''});
   fwGurtZeigen();
  };
  const clear=()=>{
@@ -264,13 +264,16 @@ function fwPulsSetzen(w,info='Kein Signal · Sitz prüfen'){
   FW.kurve=[];FW.signalfolge=null;
   if(FW.zeit?.aktiv&&FW.zeit.anzahl){FW.zeit.luecke=true;FW.zeit.unterbrochen=true}
  }
- document.querySelectorAll('#fwHub [data-fw-puls]').forEach(x=>{x.hidden=!FW.puls;x.querySelector('b').textContent=FW.puls||''});
+ document.querySelectorAll('#fwHub [data-fw-puls]').forEach(x=>{x.hidden=!FW.puls;x.dataset.source='sensor';x.querySelector('b').textContent=FW.puls||''});
  fwGurtZeigen();fwPauseHinweis();
 }
 const fwPulsHtml = () => {
  if(FW.puls&&!fwPulsAktuell())fwPulsVeraltet();
  const value=FW.watchPulse?FW.watchPulse.value():FW.puls;
- return `<span class="fw-puls" data-fw-puls ${value ? '' : 'hidden'}><i></i><b>${value || ''}</b> Puls</span>`;
+ return `<span class="fw-puls" data-fw-puls data-source="${FW.watchPulse?'watch':'sensor'}" ${value ? '' : 'hidden'}>
+  <svg class="fw-source-watch" role="img" aria-label="Puls von der Uhr" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="4"/><path d="M8 5l1-3h6l1 3M8 19l1 3h6l1-3M8 12h2l2-3 2 6 1-3h1"/></svg>
+  <svg class="fw-source-sensor" role="img" aria-label="Puls vom Bluetooth-Sensor" viewBox="0 0 24 24"><path d="M20 5C17 2 14 3 12 6 10 3 7 2 4 5c-5 5 1 11 8 16 7-5 13-11 8-16Z"/><path d="M5 12h4l2-4 2 8 2-4h4"/></svg>
+  <b>${value || ''}</b> bpm</span>`;
 };
 
 /* ---------- Bildschirme ---------- */
