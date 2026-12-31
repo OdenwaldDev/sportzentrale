@@ -17,7 +17,11 @@
         '</div>'+minipack(au.stufe||'gold',false,true)+'</button>'):'';
     const lauf=(s.meine||[]).some(e=>e.tag===s.heute&&e.art==='lauf'&&e.status!=='gestrichen'&&e.zaehlt!==false);
     const gemWoche=gemZahl({woche_zahl:sp.gemeinsam_zahl,woche_max:sp.gemeinsam_max});
-    const gemeinsam=lauf&&sp.offen&&!sp.pause?'<button type="button" class="p696sp-k p696sp-zeile" data-gemeinsam data-spiel="gemeinsam"><div><b>Mit anderen gelaufen?</b>'+(gemWoche?'<span class="p696sp-leise klein" data-gemzahl>'+gemWoche+'</span>':'')+'</div><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>':'';
+    // Der lokale Stand kann nach einem Lauf noch hinterherhinken. Erst beim Öffnen prüft der Server den heutigen Lauf.
+    const gemeinsam=sp.teilnahme&&!s.vorschau&&sp.offen&&!sp.pause&&!sp.vorbei?
+      '<button type="button" class="p696sp-k p696sp-zeile" '+(lauf?'data-gemeinsam':'data-gemeinsam-info')+' data-spiel="gemeinsam">'+ikon('kamera')+
+      '<div><b>Gemeinsamer Lauf</b><span class="p696sp-leise klein">'+(lauf?'Mit anderen gelaufen?':'Nach deinem heutigen Challenge-Lauf')+'</span>'+
+      (gemWoche?'<span class="p696sp-leise klein" data-gemzahl>'+gemWoche+'</span>':'')+'</div><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>':'';
     const ab=s.abschluss;
     const abschluss=ab&&(ab.summe||ab.duell)&&!localStorage.getItem(abschlussKey(d,ab.woche))&&!sonntag.length?'<div class="p696sp-k p696sp-zeile p696sp-packkarte" data-abschluss><div><p class="p696sp-lbl">Wochenabschluss · Woche '+esc(ab.woche_nr)+'</p><b>'+
       (ab.summe>0?'+'+goldTxt(ab.summe)+' Gold aus Wertung und Duell':'Deine Woche ist abgerechnet')+'</b></div><button type="button" class="p696sp-knopf" data-spiel="abschluss">Ansehen</button></div>':'';
@@ -390,6 +394,10 @@
     const uid=P696Tracker.owner();
     const g=await P696Tracker.rpc('p696_spiel',{c:d.id,aktion:'gemeinsam_stand',p:{}},uid);
     if(!dlg.open||uid!==P696Tracker.owner())return;
+    if(g.lauf_heute!==true){
+      blatt(dlg,'Gemeinsamer Lauf','<p data-gemeinsam-hinweis>Tragt heute beide euren Challenge-Lauf ein. Danach kannst du hier deine Mitläufer auswählen. Ein gemeinsames Foto reicht.</p>');
+      return;
+    }
     const leute=(g.mitspieler||[]).slice().sort((a,b)=>(b.laeuft_heute-a.laeuft_heute)||String(a.name).localeCompare(b.name,'de')),mit=new Set((g.mein?.mit||[]).filter(id=>leute.some(x=>x.id===id)));
     const gem=gemStufen(states.get(d)?.spiel?.gemeinsam);
     // Ab 517 zählt ein Foto nur für Läufe zur selben Zeit. Ein älterer Server liefert zeit_passt nicht, dann bleibt alles wie vorher.
