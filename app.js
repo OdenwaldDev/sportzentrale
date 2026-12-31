@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1085', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1086', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20873,6 +20873,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1086',v:'0.99.1086',datum:'2026-12-31',titel:'Run Club',kurz:'Verbindung zur Uhr',punkte:[{t:'Antwortet die Uhr nicht, siehst du den nächsten Verbindungsversuch. Nach einer Minute ohne Erfolg kannst du die Uhr neu verbinden.'}]},
   {id:'0.99.1085',v:'0.99.1085',datum:'2026-12-31',titel:'Fit-Inn',kurz:'Pulssignal im Blick',punkte:[{t:'Wenn die Uhr oder der Sensor keine aktuellen Werte mehr liefert, siehst du das auch bei zugeklappter Pulsanzeige. Dein Training läuft weiter.'}]},
   {id:'0.99.1084',v:'0.99.1084',datum:'2026-12-31',titel:'Fit-Inn',kurz:'Pulsquelle im Blick',punkte:[{t:'Neben dem Puls siehst du im Training, ob der Wert von der Uhr oder vom Bluetooth-Sensor kommt.'}]},
   {id:'0.99.1083',v:'0.99.1083',datum:'2026-12-31',titel:'Health',kurz:'Deine Nacht im Detail',punkte:[{t:'Streiche über den Schlafverlauf. Die ausgewählte Phase leuchtet auf und du siehst, wie lange sie gedauert hat.'}]},
@@ -48164,6 +48165,12 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null,onWatchSample=n
    const unwatch=fwGurtWach(wake);
    link.cleanup=()=>{unwatch();watch.hidden=false;button.hidden=!plugin};
    watch.hidden=true;button.hidden=false;button.textContent='Trennen';status.textContent=source.apple?fwAppleWatchHint():'Suche Uhr …';
+   // Die monotone Frist begrenzt die Suche auch bei zurückgestellter Systemzeit.
+   const expired=()=>link.retryUntil&&(Date.now()>=link.retryUntil||performance.now()>=link.retryTick);
+   const beginRetry=()=>{
+    if(link.retryUntil)return;
+    link.retryUntil=Date.now()+60000;link.retryTick=performance.now()+60000;
+   };
    const gap=error=>{
     if(current!==link)return;
     if(suspended()){wake();return}
@@ -48172,8 +48179,8 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null,onWatchSample=n
     if(!link.seen&&!source.apple){stop('Auf der Uhr auf den Puls tippen und teilen.');return}
     clearTimeout(link.expiry);
     if(!value.hidden){value.hidden=true;value.textContent='';onGap?.()}
-    link.retryUntil ||= Date.now()+60000;
-    if(Date.now()>=link.retryUntil){stop('Uhr getrennt.');return}
+    beginRetry();
+    if(expired()){stop('Uhr getrennt.');return}
     const hint=source.apple?fwAppleWatchHint(error?.code||(link.seen?'waiting':'')):'Verbinde Uhr erneut …';
     if(status.textContent!==hint)status.textContent=hint;
    };
@@ -48181,9 +48188,13 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null,onWatchSample=n
     if(current!==link)return;
     if(suspended()){wake();return}
     if(!valid()){stop();return}
-    if(link.retryUntil&&Date.now()>=link.retryUntil){stop('Uhr getrennt.');return}
+    if(expired()){stop('Uhr getrennt.');return}
     const elapsed=()=>Math.max(Date.now()-link.sent,performance.now()-link.tick);
-    if(link.busy&&elapsed()<15000)return;
+    if(link.busy){
+     if(elapsed()<15000)return;
+     beginRetry();
+     status.textContent='Keine Antwort · Verbinde Uhr erneut …';
+    }
     const epoch=++link.epoch;link.busy=true;
     link.sent=Date.now();link.tick=performance.now();
     try{
@@ -48191,6 +48202,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null,onWatchSample=n
      if(current!==link||epoch!==link.epoch)return;
      if(suspended()){wake();return}
      if(!valid()){stop();return}
+     if(expired()){stop('Uhr getrennt.');return}
      const {ageMillis,bpm}=sample;
      const age=ageMillis+elapsed();
      if(!Number.isInteger(ageMillis)||ageMillis<0||age>=15000||Date.now()<link.sent||!Number.isInteger(bpm)||bpm<25||bpm>250)throw Error();
