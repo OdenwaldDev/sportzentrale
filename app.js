@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1130', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1131', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20915,6 +20915,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1131',v:'0.99.1131',datum:'2026-12-31',titel:'Run Club',kurz:'GPS-Aufzeichnung',punkte:[{t:'Wenn die Bestätigung gesicherter GPS-Punkte fehlschlägt, versucht die App es einmal erneut.',r:'team'}]},
   {id:'0.99.1130',v:'0.99.1130',datum:'2026-12-31',titel:'Run Club',kurz:'GPS nach dem Entsperren',punkte:[{t:'Bei laufender Aufzeichnung erkennt die App auf dem iPhone die Rückkehr aus der Bildschirmsperre über weitere Signale.',r:'team'}]},
   {id:'0.99.1129',v:'0.99.1129',datum:'2026-12-31',titel:'Dein Training',kurz:'Free Run, Pump Club und Health',punkte:[{t:'Zurück im Free-Run-Feed führt zum Start. Im Pump Club beginnt beim Gruppenwechsel ein neuer Entwurf. Dein Schlafvergleich kann schon nach der ersten Nacht der Woche erscheinen.',r:'team'}]},
   {id:'0.99.1127',v:'0.99.1127',datum:'2026-12-31',titel:'Neuigkeiten',kurz:'Aktueller Zähler',punkte:[{t:'Die Übersicht der Leitung zählt abgelaufene Hinweise auch bei längeren Listen heraus.',r:'team'}]},
@@ -82177,7 +82178,14 @@ const P696Tracker = (() => {
              void persisted.then(async()=>{
                if(gen!==generation||!allowed())return;
                const watchId=id??await registration;
-               if(watchId!=null&&gen===generation&&allowed())return native.ack({...binding,id:watchId,time:batch.time});
+               if(watchId==null||gen!==generation||!allowed())return;
+               const receipt={...binding,id:watchId,time:batch.time};
+               try{await native.ack(receipt)}
+               catch{
+                 // Both recorders acknowledge through a timestamp. Retry only the
+                 // latest committed batch, never a later unsaved point.
+                 if(gen===generation&&allowed()&&ackBatch===batch)return native.ack(receipt);
+               }
              }).catch(()=>{});
            }
          };

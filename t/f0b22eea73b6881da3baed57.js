@@ -766,7 +766,14 @@ const P696Tracker = (() => {
              void persisted.then(async()=>{
                if(gen!==generation||!allowed())return;
                const watchId=id??await registration;
-               if(watchId!=null&&gen===generation&&allowed())return native.ack({...binding,id:watchId,time:batch.time});
+               if(watchId==null||gen!==generation||!allowed())return;
+               const receipt={...binding,id:watchId,time:batch.time};
+               try{await native.ack(receipt)}
+               catch{
+                 // Both recorders acknowledge through a timestamp. Retry only the
+                 // latest committed batch, never a later unsaved point.
+                 if(gen===generation&&allowed()&&ackBatch===batch)return native.ack(receipt);
+               }
              }).catch(()=>{});
            }
          };
