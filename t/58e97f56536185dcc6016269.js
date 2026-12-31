@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1103',v:'0.99.1103',datum:'2026-12-31',titel:'Bildarchiv',kurz:'Mehr Platz für Fotos',punkte:[{t:'Die Vorschau ist auf großen Bildschirmen größer. Ein verspäteter Vorschlag bleibt beim ursprünglichen Bild.',r:'team'}]},
   {id:'0.99.1102',v:'0.99.1102',datum:'2026-12-31',titel:'Pump Club',kurz:'Pulsverlauf auf einen Blick',punkte:[{t:'Unter Live-Puls siehst du die letzten Sekunden von deiner Uhr. Nach einer Messpause beginnt die Kurve neu.'}]},
   {id:'0.99.1101',v:'0.99.1101',datum:'2026-12-31',titel:'Puls von der Uhr',kurz:'Mehr Zeit zum Verbinden',punkte:[{t:'Die Laufansicht sucht weiter, während du den Puls auf der Galaxy Watch freigibst.'}]},
   {id:'0.99.1100',v:'0.99.1100',datum:'2026-12-31',titel:'Uhrenhilfe',kurz:'Weiter nach dem Store-Wechsel',punkte:[{t:'Wenn die App neu startet, kannst du innerhalb von 30 Minuten beim letzten Testschritt weitermachen.'}]},
