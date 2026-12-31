@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1118', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1119', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20888,6 +20888,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1119',v:'0.99.1119',datum:'2026-12-31',titel:'Pump Club',kurz:'Mannschaftswechsel',punkte:[{t:'Beim Wechsel zu den Senioren bleiben gezogene Karten erhalten. Offene Jugendpacks werden erneut geprüft.',r:'team'}]},
   {id:'0.99.1118',v:'0.99.1118',datum:'2026-12-31',titel:'Pump Club',kurz:'B-Jugend',punkte:[{t:'Für bestätigtes Athletiktraining gibt es pro Trainingstag ein Silber-Pack mit drei Karten.',r:'team'}]},
   {id:'0.99.1117',v:'0.99.1117',datum:'2026-12-31',titel:'Teamwertung',kurz:'Gemeinsames Podest',punkte:[{t:'Die Jugendrangliste nutzt das Podest des Run Clubs. Du kannst die Reihenfolge umdrehen.',r:'team'}]},
   {id:'0.99.1116',v:'0.99.1116',datum:'2026-12-31',titel:'Lauffeed',kurz:'Reaktionen und Kommentare',punkte:[{t:'Tippe auf die Zahl neben der Reaktion, um die Namen zu sehen.',r:'team'}]},
