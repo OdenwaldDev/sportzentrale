@@ -360,7 +360,7 @@
       }
     };
     const btn=(cmd,title,extra='')=>'<button type="button" class="p696-btn" data-ff="'+cmd+'" '+extra+'>'+title+'</button>';
-    host.innerHTML='<section class="fr-team" data-free-posts><h3>Teamfeed</h3><p role="status">Läufe werden geladen …</p><div data-leaders></div><div data-posts></div><div data-next></div><details><summary>Meine Beiträge verwalten</summary><p>Entfernt alle deine Free-Run-Beiträge und Reaktionen, auch aus früheren Mannschaften. Persönliche Läufe bleiben erhalten.</p>'+btn('erase','Alle Beiträge und Reaktionen löschen')+'</details></section>';
+    host.innerHTML='<section class="fr-team" data-free-posts><h3>Teamfeed</h3><p role="status" class="ff-loading">Läufe werden geladen …</p><div data-leaders></div><div data-posts></div><div data-next></div><details><summary>Meine Beiträge verwalten</summary><p>Entfernt alle deine Free-Run-Beiträge und Reaktionen, auch aus früheren Mannschaften. Persönliche Läufe bleiben erhalten.</p>'+btn('erase','Alle Beiträge und Reaktionen löschen')+'</details></section>';
     const root=host.firstElementChild,query=s=>root.querySelector(s),note=query('[role=status]'),posts=query('[data-posts]'),more=query('[data-next]');
     const stat=row=>'<dl class="ff-metrics">'+[
       ['Strecke',km.format(row.m/1000)+' km'],['Zeit',freeTime(row.s)],['Pace',freeTime(Math.round(1000*row.s/row.m))+' /km']
@@ -374,7 +374,14 @@
     const chart=icon('M4 20v-6h5v6M9 20V4h6v16M15 20V9h5v11M2 20h20');
     const bolt=icon('M14 2 4 14h7l-1 8 10-12h-7z');
     const cheer=(liked,count,x)=>'<span aria-hidden="true">'+(reactionIcons(x)||'👍')+'</span> '+(liked?'Angefeuert':'Anfeuern')+' · '+count;
-    let busy=false,team=null;
+    let busy=false,team=null,pending=0;
+    function syncLocks(){
+      for(const button of root.querySelectorAll('[data-ff]')){
+        const action=button.dataset.ff;
+        button.disabled=busy||button.hasAttribute('aria-busy')||
+          (pending>0&&['delete','report','erase'].includes(action));
+      }
+    }
     const load=async(before)=>{
       const data=await call('read',before?{before}:{});
       if(!current())return;
@@ -407,7 +414,12 @@
         posts.append(row);
       }
       more.innerHTML=data.rows.length===4?btn('more','Mehr Läufe'):'';
-      note.textContent=posts.children.length?'':'Noch keine Beiträge. Teile dein erstes Selfie nach dem Lauf.';
+      note.className='';
+      note.textContent='';
+      if(!posts.children.length){
+        note.className='ff-empty';
+        note.innerHTML='<strong>Noch keine Beiträge</strong>Nach dem Lauf „696 Selfie“ wählen und dein Bild im Team teilen.';
+      }
     };
     root.addEventListener('click',async e=>{
       const b=e.target.closest('[data-ff]');
@@ -419,16 +431,19 @@
         b.onblur=()=>{b.dataset.confirm='';b.textContent=original};
         return;
       }
-      busy=true;b.disabled=true;
+      const reaction=cmd==='like'||cmd==='unlike',page=cmd==='more';
+      if(reaction||page)pending++;else busy=true;
+      row?.querySelector('.ff-error')?.remove();
+      b.setAttribute('aria-busy','true');syncLocks();
       try{
         if(cmd==='more')await load(posts.lastElementChild.dataset.post);
         else if(cmd==='retry')await load();
         else if(cmd==='erase'){
           await call('erase');if(!current())return;
           posts.replaceChildren();query('[data-leaders]').replaceChildren();b.closest('details').open=false;
-          await load();if(current())note.textContent='Deine Beiträge und Reaktionen sind gelöscht.';
+          await load();if(current()){note.className='';note.textContent='Deine Beiträge und Reaktionen sind gelöscht.';}
         }else if(cmd==='delete'||cmd==='report'){
-          await call(cmd,{id});if(!current())return;row.remove();await load();if(current())note.textContent=cmd==='delete'?'Gelöscht.':'Gemeldet und ausgeblendet.';
+          await call(cmd,{id});if(!current())return;row.remove();await load();if(current()){note.className='';note.textContent=cmd==='delete'?'Gelöscht.':'Gemeldet und ausgeblendet.';}
         }else if(cmd==='like'||cmd==='unlike'){
           const before=b.getAttribute('aria-pressed')==='true',count=Number(b.textContent.split(' · ').pop());
           const result=await call(cmd,{id,...(emoji?{emoji}:{})});if(!current())return;
@@ -437,11 +452,18 @@
           b.dataset.ff=liked?'unlike':'like';b.setAttribute('aria-pressed',String(liked));
           b.innerHTML=cheer(liked,result?.likes??Math.max(0,count+Number(liked)-Number(before)),result||{});
         }
-      }catch{if(current())note.textContent='Aktion fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.'}
-      finally{busy=false;b.disabled=false}
+      }catch{
+        if(current()&&reaction){
+          const error=document.createElement('small');error.className='ff-error';error.setAttribute('role','status');
+          error.textContent='Reaktion nicht gespeichert. Noch mal tippen.';row.append(error);
+        }else if(current())note.textContent='Aktion fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.';
+      }finally{
+        if(reaction||page)pending--;else busy=false;
+        b.removeAttribute('aria-busy');syncLocks();
+      }
     });
     try{await load()}
-    catch{if(current()){note.textContent='Team-Feed gerade nicht verfügbar.';more.innerHTML=btn('retry','Erneut versuchen')}}
+    catch{if(current()){note.className='';note.textContent='Team-Feed gerade nicht verfügbar.';more.innerHTML=btn('retry','Erneut versuchen')}}
   }
 
 
