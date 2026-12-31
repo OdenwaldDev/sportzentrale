@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1106',v:'0.99.1106',datum:'2026-12-31',titel:'Direkt zur Anfrage',kurz:'Deine Nachricht hat Vorrang',punkte:[{t:'Eine verspätete Erinnerung verdeckt die gerade geöffnete Anfrage nicht mehr.',r:'team'}]},
   {id:'0.99.1105',v:'0.99.1105',datum:'2026-12-31',titel:'Mitteilungen',kurz:'Bleib am Ball',punkte:[{t:'Sind Mitteilungen aus, erinnert dich die App frühestens nach sieben Tagen wieder. Beim Training bleibt der Hinweis verborgen.',r:'team'}]},
   {id:'0.99.1104',v:'0.99.1104',datum:'2026-12-31',titel:'Uhr verbinden',kurz:'Mehr Übersicht beim Einrichten',punkte:[{t:'Die Schritte zur Verbindung deiner Uhr sind auf kleinen und großen Bildschirmen klarer gegliedert.',r:'team'}]},
   {id:'0.99.1103',v:'0.99.1103',datum:'2026-12-31',titel:'Bildarchiv',kurz:'Mehr Platz für Fotos',punkte:[{t:'Die Vorschau ist auf großen Bildschirmen größer. Ein verspäteter Vorschlag bleibt beim ursprünglichen Bild.',r:'team'}]},

@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1105', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1106', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20887,6 +20887,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1106',v:'0.99.1106',datum:'2026-12-31',titel:'Direkt zur Anfrage',kurz:'Deine Nachricht hat Vorrang',punkte:[{t:'Eine verspätete Erinnerung verdeckt die gerade geöffnete Anfrage nicht mehr.',r:'team'}]},
   {id:'0.99.1105',v:'0.99.1105',datum:'2026-12-31',titel:'Mitteilungen',kurz:'Bleib am Ball',punkte:[{t:'Sind Mitteilungen aus, erinnert dich die App frühestens nach sieben Tagen wieder. Beim Training bleibt der Hinweis verborgen.',r:'team'}]},
   {id:'0.99.1104',v:'0.99.1104',datum:'2026-12-31',titel:'Uhr verbinden',kurz:'Mehr Übersicht beim Einrichten',punkte:[{t:'Die Schritte zur Verbindung deiner Uhr sind auf kleinen und großen Bildschirmen klarer gegliedert.',r:'team'}]},
   {id:'0.99.1103',v:'0.99.1103',datum:'2026-12-31',titel:'Bildarchiv',kurz:'Mehr Platz für Fotos',punkte:[{t:'Die Vorschau ist auf großen Bildschirmen größer. Ein verspäteter Vorschlag bleibt beim ursprünglichen Bild.',r:'team'}]},
@@ -27229,15 +27230,22 @@ async function pushStart(){
     return;
   }
   if(pushPrueft||!pushBereit())return;
-  const id=pushKonto();
+  const id=pushKonto(),stand=I1.pushRevision;
+  const aktuell=()=>stand===I1.pushRevision&&!document.hidden&&id===pushKonto()&&pushBereit();
   pushPrueft=true;
   try{
     if(typeof n2Meine==='function'){
       const me=await n2Meine();
-      if(id!==pushKonto()||!pushBereit()||!me?.lernen)return;
+      if(!aktuell()||!me?.lernen)return;
       if(typeof jkSportBerechtigt==='function'&&jkSportBerechtigt(id)){
         if(sportFaellig(id,me.lernen,Date.now(),true)&&jkSportDialog(id))return;
-      }else if(sportEinstieg(id,me.lernen))return;
+      }else if(sportEinstieg(id,me.lernen)){
+        if(pushDialog?.el?.open||!sportStand(id,me.lernen)['sport:fertig'])return;
+        // Nach dem Einrichten nicht sofort erneut nach Mitteilungen fragen.
+        if(!me.lernen['push:zeit']&&pushStand(id)<=1){
+          pushMerken(id);void pushHinweisSpeichern(id);return;
+        }
+      }
       const remote=me.lernen['push:zeit'];
       if(Number.isSafeInteger(remote)&&remote>pushStand(id)&&remote<=Date.now())pushMerken(id,remote);
       if(me.lernen['push:gesehen']===true&&pushStand(id)<=1&&!remote){
@@ -27248,7 +27256,7 @@ async function pushStart(){
     if(pushStand(id)===1){pushMerken(id);void pushHinweisSpeichern(id);return}
     const state=await svPushState();
     if(state==='on')return;
-    if(id!==pushKonto()||!pushBereit()||pushTermin(id)||!['off','denied'].includes(state))return;
+    if(!aktuell()||pushTermin(id)||!['off','denied'].includes(state))return;
     const el=document.createElement('dialog');
     el.className='sv-push-week';
     el.setAttribute('aria-labelledby','pushWeekTitle');
@@ -27296,10 +27304,11 @@ function pushEinstieg(){
   if(I1.pushPausiert||I1.pushTimer)return;
   I1.pushTimer=setTimeout(()=>{I1.pushTimer=null;pushStart().catch(()=>{})},1200);
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)pushEinstieg()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)I1.pushRevision=(I1.pushRevision||0)+1;else pushEinstieg()});
 window.addEventListener('pageshow',pushEinstieg);
 // Die Store-Hüllen melden kurze Wechsel in die Einstellungen auch ohne pageshow.
 function pushAktiv(aktiv){
+  if(!aktiv)I1.pushRevision=(I1.pushRevision||0)+1;
   I1.pushPausiert=!aktiv;
   if(aktiv)pushEinstieg();
   else{clearTimeout(I1.pushTimer);I1.pushTimer=null}
@@ -64342,6 +64351,7 @@ if(!window.SVBC?.fitinnDirekt){
     const weiter=svZiel;
     svZiel=async function(){
       UPD.pushLaedt=(UPD.pushLaedt||0)+1;
+      if(typeof I1!=='undefined')I1.pushRevision=(I1.pushRevision||0)+1;
       // Eine bewusst geöffnete Nachricht hat Vorrang vor dem optionalen Einstieg.
       if(typeof pushDialog!=='undefined'&&pushDialog?.el?.open)pushDialog.el.close();
       if(typeof FR!=='undefined'&&!/^#?frage=/.test(String(arguments[0])))FR.ziel=null;

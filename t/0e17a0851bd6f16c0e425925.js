@@ -12,15 +12,22 @@ async function pushStart(){
     return;
   }
   if(pushPrueft||!pushBereit())return;
-  const id=pushKonto();
+  const id=pushKonto(),stand=I1.pushRevision;
+  const aktuell=()=>stand===I1.pushRevision&&!document.hidden&&id===pushKonto()&&pushBereit();
   pushPrueft=true;
   try{
     if(typeof n2Meine==='function'){
       const me=await n2Meine();
-      if(id!==pushKonto()||!pushBereit()||!me?.lernen)return;
+      if(!aktuell()||!me?.lernen)return;
       if(typeof jkSportBerechtigt==='function'&&jkSportBerechtigt(id)){
         if(sportFaellig(id,me.lernen,Date.now(),true)&&jkSportDialog(id))return;
-      }else if(sportEinstieg(id,me.lernen))return;
+      }else if(sportEinstieg(id,me.lernen)){
+        if(pushDialog?.el?.open||!sportStand(id,me.lernen)['sport:fertig'])return;
+        // Nach dem Einrichten nicht sofort erneut nach Mitteilungen fragen.
+        if(!me.lernen['push:zeit']&&pushStand(id)<=1){
+          pushMerken(id);void pushHinweisSpeichern(id);return;
+        }
+      }
       const remote=me.lernen['push:zeit'];
       if(Number.isSafeInteger(remote)&&remote>pushStand(id)&&remote<=Date.now())pushMerken(id,remote);
       if(me.lernen['push:gesehen']===true&&pushStand(id)<=1&&!remote){
@@ -31,7 +38,7 @@ async function pushStart(){
     if(pushStand(id)===1){pushMerken(id);void pushHinweisSpeichern(id);return}
     const state=await svPushState();
     if(state==='on')return;
-    if(id!==pushKonto()||!pushBereit()||pushTermin(id)||!['off','denied'].includes(state))return;
+    if(!aktuell()||pushTermin(id)||!['off','denied'].includes(state))return;
     const el=document.createElement('dialog');
     el.className='sv-push-week';
     el.setAttribute('aria-labelledby','pushWeekTitle');
@@ -79,10 +86,11 @@ function pushEinstieg(){
   if(I1.pushPausiert||I1.pushTimer)return;
   I1.pushTimer=setTimeout(()=>{I1.pushTimer=null;pushStart().catch(()=>{})},1200);
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)pushEinstieg()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)I1.pushRevision=(I1.pushRevision||0)+1;else pushEinstieg()});
 window.addEventListener('pageshow',pushEinstieg);
 // Die Store-Hüllen melden kurze Wechsel in die Einstellungen auch ohne pageshow.
 function pushAktiv(aktiv){
+  if(!aktiv)I1.pushRevision=(I1.pushRevision||0)+1;
   I1.pushPausiert=!aktiv;
   if(aktiv)pushEinstieg();
   else{clearTimeout(I1.pushTimer);I1.pushTimer=null}
