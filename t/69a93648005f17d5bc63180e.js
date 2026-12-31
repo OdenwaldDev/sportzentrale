@@ -1,3 +1,47 @@
+      if(e?.code==='42501'){hinweis('Für diesen Wechsel fehlt die Freigabe.');return;}
+      hinweis(e?.code==='P0001'?e.message:'Der aktuelle Stand konnte nicht bestätigt werden. Bitte lade das Trainerteam neu.',true);
+    }
+    try{
+      const antwort=await svtRpc('jugend_trainerwechsel',{p_von:m});
+      if(!aktuell())return;
+      if(!antwort.trainer.length)return hinweis('Für '+quelle+' ist kein Wechsel möglich. Prüfe die Trainerzuordnung mit der Administration.');
+      if(!antwort.ziele.length)return hinweis('Dir ist keine weitere Jugendmannschaft freigegeben.');
+      const {trainer,ziele}=antwort;
+      form.innerHTML='<h2>Trainer wechseln</h2><p></p><label>Trainer<select required name="trainer"></select></label>'+
+        '<label>Neue Mannschaft<select required name="ziel"></select></label><p role="status"></p>'+
+        '<button type="submit" class="btn" disabled>Wechsel bestätigen</button><button type="button" class="btn ghost">Abbrechen</button>';
+      form.querySelector('p').textContent='Bisherige Mannschaft: '+quelle;
+      const [person,ziel]=form.querySelectorAll('select'),[ok,ab]=form.querySelectorAll('button'),status=form.querySelector('[role=status]');
+      ab.onclick=zurueck;
+      person.add(new Option('Trainer auswählen',''));
+      trainer.forEach((t,i)=>person.add(new Option((t.name||'XX')+' · '+(t.funktion==='co'?'Co-Trainer':'Haupttrainer'),String(i))));
+      ziel.add(new Option('Mannschaft auswählen',''));
+      ziele.forEach((t,i)=>ziel.add(new Option(t.name,String(i))));
+      let laeuft=false;
+      const auswahl=()=>{
+        const t=trainer[person.value],z=ziele[ziel.value];
+        const konflikt=t?.funktion==='haupttrainer'&&z?.besetzt;
+        ok.disabled=laeuft||!t||!z||konflikt;
+        status.textContent=konflikt?'Die Zielmannschaft hat bereits einen Haupttrainer. Niemand wird ersetzt.':
+          t&&z?'Der Zugriff auf „'+quelle+'“ endet. Die Funktion bleibt gleich.':'';
+        return {t,z};
+      };
+      form.onchange=auswahl;
+      form.onsubmit=async ev=>{
+        ev.preventDefault();
+        if(!aktuell()||laeuft)return;
+        const {t,z}=auswahl();
+        if(ok.disabled)return;
+        laeuft=true;person.disabled=ziel.disabled=ok.disabled=ab.disabled=true;
+        status.textContent='Wechsel wird gespeichert …';
+        try{
+          const r=await svtRpc('jugend_trainerwechsel',{p_von:m,p_nach:z.id,p_trainer:t.id,p_funktion:t.funktion});
+          if(!aktuell())return;
+          if(r?.ok!==true)throw Error();
+          hinweis((t.name||'XX')+' gehört jetzt zum Team „'+z.name+'“. Der Zugriff auf „'+quelle+'“ ist beendet.');
+        }catch(e){fehler(e);}
+      };
+      person.focus({preventScroll:true});
     }catch(e){fehler(e);}
   }
 })();
