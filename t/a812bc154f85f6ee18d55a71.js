@@ -462,8 +462,28 @@ function svHist(tab){
 }
 function svLayerOpened(kind){ if(!SVH.ready||SVH.layer)return; SVH.layer=kind; try{ history.pushState({sv:'layer',kind},'',location.href); }catch(e){} }
 function svLayerClosed(kind){ if(!SVH.ready||SVH.layer!==kind)return; SVH.layer=null; if(history.state&&history.state.sv==='layer'){ SVH.ignore++; try{ history.back(); }catch(e){ SVH.ignore--; } } }
+function svReturnMotion(el){
+  if(el?.animate&&!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)
+    el.animate([{opacity:.84,translate:'-12px 0'},{opacity:1,translate:'0 0'}],{duration:180,easing:'cubic-bezier(.2,.8,.2,1)'});
+}
+function svBackDialog(){
+  const open=Array.from(document.querySelectorAll('dialog[open]')).filter(x=>x.getClientRects().length);
+  if(!open.length)return false;
+  const focused=document.activeElement?.closest?.('dialog[open]');
+  const top=focused&&!focused.querySelector('dialog[open]')?focused:open.at(-1);
+  if(top.closest('.p696'))return false;
+  // Der Browser hat den Eintrag schon entfernt. Die Seite unter dem Dialog behalten.
+  const tab=svCurTab();
+  const state=SVH.layer?{sv:'layer',kind:SVH.layer}:{sv:'tab',tab};
+  try{history.pushState(state,'',svUrl(tab));}catch{}
+  if(typeof top.requestClose==='function')top.requestClose();
+  else if(top.dispatchEvent(new Event('cancel',{cancelable:true}))&&top.open)top.close();
+  if(!top.open)svReturnMotion(document.activeElement?.closest?.('dialog[open]')||document.querySelector('main .panel.active'));
+  return true;
+}
 function svOnPop(e){
   if(SVH.ignore>0){ SVH.ignore--; return; }
+  if(svBackDialog()){e.stopImmediatePropagation();return;}
   const st=e.state||{};
   if(SVH.layer){
     const k=SVH.layer; SVH.layer=null;
@@ -473,7 +493,7 @@ function svOnPop(e){
     } else svSheet(false);
     return;
   }
-  if(st.sv==='tab'){ SVH.pop=true; try{ goTab(st.tab); }finally{ SVH.pop=false; } return; }
+  if(st.sv==='tab'){ SVH.pop=true; try{ goTab(st.tab); svReturnMotion(document.querySelector('main .panel.active')); }finally{ SVH.pop=false; } return; }
   // ganz unten im Verlauf
   if(svCurTab()!=='home'){ SVH.pop=true; try{ goTab('home'); }finally{ SVH.pop=false; } try{ history.pushState({sv:'tab',tab:'home'},'',svUrl('home')); }catch(x){} return; }
   if(Date.now()-SVH.exitAt<2200){ SVH.ignore=0; try{ history.back(); }catch(x){} return; }

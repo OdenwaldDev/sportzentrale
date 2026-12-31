@@ -688,6 +688,8 @@
         return;
       }
       if(cmd==='tab'||cmd==='wochenziele'||cmd==='wochenfund'){
+        if(btn.matches('.p696sp-zurueck')&&spielRunde()){previousRunPage();return;}
+        rememberRunPage(cmd==='tab'?id:'locker');
         if(cmd==='tab'&&id==='profil'&&tab!=='profil')profilVon=tab;
         tab=cmd==='tab'?id:'locker';notice='';render();live();dlg.querySelector('.p696-body').scrollTop=0;
         const thisDay=day(Date.now()),monday=new Date(thisDay+'T12:00Z');
@@ -710,7 +712,7 @@
         Array.from(dlg.querySelectorAll('[data-go]')).find(el=>el.dataset.go===btn.dataset.go)?.focus({preventScroll:true});return;
       }
       if(cmd==='laufeintrag'){
-        tab='profil';notice='';render();
+        rememberRunPage('profil');tab='profil';notice='';render();
         const row=Array.from(dlg.querySelectorAll('[data-run-id]')).find(el=>el.dataset.runId===id);
         if(row){row.open=true;row.scrollIntoView({block:'start'});row.querySelector('summary').focus({preventScroll:true});}return;
       }
@@ -724,7 +726,7 @@
         const nav=dlg.querySelector('[data-go="monat/'+id+'"]:not(:disabled)')||dlg.querySelector('#p696calendar button:not(:disabled)');nav?.focus();return;
       }
       if(cmd==='laufwechsel'){await open(T.state().run?.c,'lauf');return;}
-      if(cmd==='wechsel'){month='';tab='team';await refresh(f.challenge);return;}
+      if(cmd==='wechsel'){runTrail.length=0;month='';tab='team';await refresh(f.challenge);return;}
       if(cmd==='beitritt'){if(d.jugendschutz)return;if(!f.consent)throw new Error('Bitte lies den Hinweis und bestätige deine Teilnahme.');
         try{await rpc('p696_beitreten',{c:d.id,fassung:'696-1',sichtbar:!d.jugendschutz&&!!f.teilen,wolfpack:!d.jugendschutz&&!!f.pack,bestaetigte_tage:d.tage});}
         catch(error){if(error.code==='P0696')await refresh(d.id);throw error;}tab='lauf';}
@@ -999,6 +1001,24 @@
     if(runHistory||removingHistory||!runLayers.some(el=>el.open))return;
     try{history.pushState({...history.state,sv696:true},'',location.href);runHistory=true}catch{}
   }
+  const runTrail=[];
+  function rememberRunPage(next){
+    if(!spielRunde()||next===tab)return;
+    if(next==='team'){runTrail.length=0;return;}
+    runTrail.push({tab,round:d.id,owner:me(),y:dlg.querySelector('.p696-body')?.scrollTop||0});
+    if(runTrail.length>24)runTrail.shift();
+  }
+  function previousRunPage(){
+    const prev=runTrail.pop();
+    const valid=prev&&prev.owner===me()&&prev.round===d.id&&P696Spiel.reiter(d).erlaubt.includes(prev.tab);
+    tab=valid?prev.tab:tab==='profil'&&profilVon&&profilVon!=='profil'?profilVon:'team';
+    notice='';render();live();
+    const body=dlg.querySelector('.p696-body');
+    if(!body)return;
+    body.scrollTop=valid?prev.y:0;
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      body.animate?.([{opacity:.78,translate:'-14px 0'},{opacity:1,translate:'0 0'}],{duration:190,easing:'cubic-bezier(.2,.8,.2,1)'});
+  }
   function runLayer(el){
     if(!runLayers.includes(el)){
       runLayers.push(el);
@@ -1153,6 +1173,14 @@
       dlg.addEventListener('close',()=>{stopPrivate?.();stopPrivate=null;clearTimeout(setupTimer);stopGpsWatch?.();stopGpsWatch=null;stopLesefeed();fixMessage='';if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
       // Das oberste Menü zuerst schließen. Unterdialoge behalten ihr eigenes Zurück.
       const openOptions=()=>dlg.querySelector(':scope > header .rc-options[open]');
+      // Wiederholtes Escape kann im Browser ein nicht abbrechbares cancel auslösen.
+      dlg.addEventListener('keydown',e=>{
+        if(e.key!=='Escape'||e.defaultPrevented||e.isComposing||e.target.closest('dialog')!==dlg||
+           dlg.querySelector('dialog[open]')||e.target.closest('select, input[type="search"], [role="combobox"]'))return;
+        if(!d||!spielRunde()||tab==='team')return;
+        e.preventDefault();
+        if(!e.repeat)dlg.dispatchEvent(new Event('cancel',{cancelable:true}));
+      });
       dlg.addEventListener('cancel',e=>{
         if(dismissRunTools(e,dlg))return;
         const menu=openOptions();
@@ -1163,8 +1191,7 @@
           if(goal){e.preventDefault();goal.open=false;goal.querySelector('summary').focus({preventScroll:true});return;}
           if(d&&tab!=='team'&&spielRunde()){
             e.preventDefault();
-            tab=tab==='profil'&&profilVon&&profilVon!=='profil'?profilVon:'team';
-            render();live();return;
+            previousRunPage();return;
           }
           return;
         }
@@ -1201,7 +1228,7 @@
       dlg.innerHTML='<header><b>696 RUN CLUB</b><button type="button" aria-label="Schließen">×</button></header><div data-laden-alt style="background:#15202c url(partner/laufkurve.webp) right center/cover;border-radius:18px;padding:90px 20px 20px;color:white"><strong style="font:32px Anton,system-ui;text-shadow:0 2px 6px black">LAUFCHALLENGE</strong><p role="status">Laufchallenge wird geladen</p></div>';
       dlg.querySelector('button').onclick=()=>dlg.close();
     }
-    gpsGeprueft='';anleitungStatus=null;fixMessage='';notice='';tab=initialTab;month='';course=0;week=null;d=null;locker=null;admin=null;photos={};scores={};season={};queue=[];offline=false;
+    runTrail.length=0;gpsGeprueft='';anleitungStatus=null;fixMessage='';notice='';tab=initialTab;month='';course=0;week=null;d=null;locker=null;admin=null;photos={};scores={};season={};queue=[];offline=false;
     const cached=cachedStand(uid);
     async function localView(activeRun){
       const eigener=activeRun&&(cachedStand(uid,activeRun.c)||{id:activeRun.c,name:'Eigener Lauf',teilnahme:true,darf:true,spielrunde:activeRun.spiel===true});
