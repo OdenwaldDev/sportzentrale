@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1087',v:'0.99.1087',datum:'2026-12-31',titel:'Termine',kurz:'Deine Antwort auf einen Blick',punkte:[{t:'Erst nach dem Speichern erscheint ein Häkchen bei deiner Zu- oder Absage. Ein weiterer Tipp auf dieselbe Antwort sendet sie nicht doppelt.'}]},
   {id:'0.99.1086',v:'0.99.1086',datum:'2026-12-31',titel:'Run Club',kurz:'Verbindung zur Uhr',punkte:[{t:'Antwortet die Uhr nicht, siehst du den nächsten Verbindungsversuch. Nach einer Minute ohne Erfolg kannst du die Uhr neu verbinden.'}]},
   {id:'0.99.1085',v:'0.99.1085',datum:'2026-12-31',titel:'Fit-Inn',kurz:'Pulssignal im Blick',punkte:[{t:'Wenn die Uhr oder der Sensor keine aktuellen Werte mehr liefert, siehst du das auch bei zugeklappter Pulsanzeige. Dein Training läuft weiter.'}]},
   {id:'0.99.1084',v:'0.99.1084',datum:'2026-12-31',titel:'Fit-Inn',kurz:'Pulsquelle im Blick',punkte:[{t:'Neben dem Puls siehst du im Training, ob der Wert von der Uhr oder vom Bluetooth-Sensor kommt.'}]},

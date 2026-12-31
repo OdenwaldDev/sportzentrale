@@ -130,32 +130,34 @@ async function s102Antwort(i){
     box.innerHTML = `<p class="s102-st">${s102E(i.info || '')}</p><button type="button" class="btn ghost" id="s102Zur">Zur Abstimmung</button>`;
     box.querySelector('#s102Zur').onclick = () => { closeOverlay(); try{ if(typeof mnCtxSet === 'function') mnCtxSet(i.m === 'h2' ? '2' : '1'); }catch(e){} goTab('kabine'); };
     return; }
+  const aktiv=kalAntwortAktiv(box);if(!aktiv())return;
   box.setAttribute('aria-live','polite');
   box.innerHTML = '<p class="note">Lade deine Antwort …</p>';
   let f = null; try{ const r = await SVB.sb.from('push_fragen').select('id,antwort').eq('art', 'poll').contains('ziel', { poll:i.poll }).order('created_at', { ascending:false }).limit(1); if(r.error) throw r.error; f = (r.data || [])[0] || null; }catch(e){
-    if(!box.isConnected)return;
+    if(!aktiv())return;
     box.innerHTML='<p class="note">Deine Antwort konnte nicht geladen werden.</p><button class="btn ghost" type="button" data-ev-retry>Erneut versuchen</button>';
-    box.querySelector('button').onclick=()=>{box.remove();s102Antwort(i);};
+    box.querySelector('button').onclick=()=>{if(!aktiv())return;box.remove();s102Antwort(i);};
     return;
   }
-  if(!box.isConnected) return;
+  if(!aktiv()) return;
   const mal = () => { const a = f && f.antwort;
     if(typeof kalZusageAlarm==='function')kalZusageAlarm(box,i,a);
     box.innerHTML = `<p class="s102-st ${a === 'ja' ? 'ja' : a === 'nein' ? 'nein' : 'offen'}">${a === 'ja' ? 'Du hast zugesagt.' : a === 'nein' ? 'Du hast abgesagt.' : 'Deine Antwort ist noch offen.'}</p>`
       + (vorbei ? '<p class="note">Das Training ist vorbei oder die Abstimmung ist geschlossen.</p>' : !f ? '<p class="note">Für dieses Training gibt es noch keine Frage an dich. Melde dich bitte beim Trainerteam.</p>'
         : `<div class="s102-kn"><button type="button" class="btn${a === 'ja' ? '' : ' ghost'}" data-s102a="ja" aria-pressed="${a === 'ja'}">Ich bin dabei</button><button type="button" class="btn${a === 'nein' ? '' : ' ghost'}" data-s102a="nein" aria-pressed="${a === 'nein'}">Ich kann nicht</button></div><p class="note small">Ändern kannst du bis zum Training.</p>`);
     box.querySelectorAll('[data-s102a]').forEach(b => b.onclick = () => paEinmal(b, async () => {
-      if(box.dataset.saving==='1')return;
+      if(!aktiv()||box.dataset.saving==='1'||b.getAttribute('aria-pressed')==='true')return;
       box.dataset.saving='1';
       const other=box.querySelector('[data-s102a]:not([data-s102a="'+b.dataset.s102a+'"])');
       if(other)other.disabled=true;
       try{
       // Seit 0.99.66: Absage zu Training und Spiel nur mit Grund (svm117.js)
-      if(b.dataset.s102a === 'nein' && typeof s117AbsageWenn === 'function'){ try{ if(await s117AbsageWenn(f.id, w => { f.antwort = w; i.info = w === 'ja' ? 'Du hast zugesagt.' : 'Du hast abgesagt.'; mal(); })) return; }catch(e){} }
-      try{ const r = await SVB.sb.rpc('frage_antwort', { p_id:f.id, p_wert:b.dataset.s102a, p_via:'app' }); if(r.error) throw r.error; f.antwort = b.dataset.s102a;
+      if(b.dataset.s102a === 'nein' && typeof s117AbsageWenn === 'function'){ try{ if(await s117AbsageWenn(f.id, w => { f.antwort = w; i.info = w === 'ja' ? 'Du hast zugesagt.' : 'Du hast abgesagt.'; mal(); },aktiv)) return; }catch(e){if(aktiv())kToast('Bitte versuche es erneut.');return} }
+      if(!aktiv())return;
+      try{ const r = await SVB.sb.rpc('frage_antwort', { p_id:f.id, p_wert:b.dataset.s102a, p_via:'app' }); if(!aktiv())return; if(r.error) throw r.error; f.antwort = b.dataset.s102a;
         i.info = f.antwort === 'ja' ? 'Du hast zugesagt.' : 'Du hast abgesagt.'; mal(); kToast(f.antwort === 'ja' ? 'Zusage ist gespeichert.' : 'Absage ist gespeichert.');
         try{ if(svCurTab() === 'kalender') kalRender(); }catch(e){} try{ if(typeof frLaden === 'function') frLaden(true).then(() => { try{ frKarte(); }catch(e){} }); }catch(e){} }
-      catch(e){ kToast(typeof svFehlerText === 'function' ? svFehlerText(e) : e.message); }
+      catch(e){ if(aktiv())kToast(typeof svFehlerText === 'function' ? svFehlerText(e) : e.message); }
       }finally{delete box.dataset.saving;if(other)other.disabled=false;}
     }, 'Speichert …')); };
   mal();

@@ -168,6 +168,20 @@ function kalDetail(id){
 }
 
 /* ---------- ICS ---------- */
+// Eine offene Terminfrage gehört genau zu diesem Konto und diesem Dialog.
+function kalAntwortAktiv(box){
+  const konto=()=>typeof SVU==='undefined'?null:SVU?.id;
+  const id=konto(),modal=box.closest('#modal');
+  return ()=>{
+    if(!box.isConnected||!modal||modal!==document.getElementById('modal')||!modal.contains(box))return false;
+    if(!id||konto()!==id||window.__svbcOut||
+       (window.__SVBC_USER?.id&&window.__SVBC_USER.id!==id)||
+       (window.SVBC?.profile?.id&&window.SVBC.profile.id!==id)){
+      box.remove();return false;
+    }
+    return true;
+  };
+}
 function kalZusageAlarm(box,i,a){
   const btn=box.closest('.kal-det')?.querySelector('#kalIcs');
   if(!btn||!i.z)return;

@@ -533,7 +533,12 @@ function s117Absage(id,fertig){
   return M;
 }
 // Öffnet das Fenster, wenn die Frage einen Grund braucht. Gibt zurück, ob es das getan hat.
-async function s117AbsageWenn(id,fertig){ if(!(await s117Noetig(id)))return false; s117Absage(id,fertig); return true; }
+async function s117AbsageWenn(id,fertig,aktiv){
+  const noetig=await s117Noetig(id);
+  if(aktiv&&!aktiv())return true;
+  if(!noetig)return false;
+  s117Absage(id,fertig);return true;
+}
 
 // Alle Wege zur Antwort laufen über svFrageAntwort (Startseite, Mitteilung in der App)
 { const _fa117=svFrageAntwort; svFrageAntwort=async function(id,wert,via){

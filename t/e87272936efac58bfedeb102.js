@@ -109,15 +109,16 @@ async function min153EvAntwort(i, ep){
   const M = document.getElementById('modal'); if(!M || M.querySelector('#minEvAntw')) return; const akt = M.querySelector('.kal-akt');
   const box = document.createElement('div'); box.className = 's102-antw'; box.id = 'minEvAntw'; if(akt) akt.before(box); else M.appendChild(box);
   const vorbei = (i.bis || i.d) < kalHeute() || !!ep.zu;
+  const aktiv=kalAntwortAktiv(box);if(!aktiv())return;
   box.setAttribute('aria-live','polite');
   box.innerHTML = '<p class="note">Lade deine Antwort …</p>';
   let f = null; try{ const r = await SVB.sb.from('push_fragen').select('id,antwort').eq('art', 'poll').contains('ziel', { poll:ep.poll }).order('created_at', { ascending:false }).limit(1); if(r.error) throw r.error; f = (r.data || [])[0] || null; }catch(e){
-    if(!box.isConnected)return;
+    if(!aktiv())return;
     box.innerHTML='<p class="note">Deine Antwort konnte nicht geladen werden.</p><button type="button" class="btn ghost" data-ev-retry>Erneut versuchen</button>';
-    box.querySelector('button').onclick=()=>{ box.remove(); min153EvAntwort(i,ep); };
+    box.querySelector('button').onclick=()=>{ if(!aktiv())return;box.remove(); min153EvAntwort(i,ep); };
     return;
   }
-  if(!box.isConnected) return;
+  if(!aktiv()) return;
   const mal = () => { const a = f ? f.antwort : ep.antwort;
     if(typeof kalZusageAlarm==='function')kalZusageAlarm(box,i,a);
     box.innerHTML = `<p class="s102-st ${a === 'ja' ? 'ja' : a === 'nein' ? 'nein' : 'offen'}">${a === 'ja' ? 'Du hast zugesagt.' : a === 'nein' ? 'Du hast abgesagt.' : 'Deine Antwort ist noch offen.'}</p>`
@@ -125,17 +126,18 @@ async function min153EvAntwort(i, ep){
         : `<div class="s102-kn"><button type="button" class="btn${a === 'ja' ? '' : ' ghost'}" data-min-eva="ja" aria-pressed="${a === 'ja'}">Ich bin dabei</button><button type="button" class="btn${a === 'nein' ? '' : ' ghost'}" data-min-eva="nein" aria-pressed="${a === 'nein'}">Ich kann nicht</button></div><p class="note small">Ändern kannst du bis zum Termin.</p>`);
     box.querySelectorAll('[data-min-eva]').forEach(b => b.onclick = () => paEinmal(b, async () => {
       const w = b.dataset.minEva;
-      if(box.dataset.saving==='1')return;
+      if(!aktiv()||box.dataset.saving==='1'||b.getAttribute('aria-pressed')==='true')return;
       box.dataset.saving='1';
       const other=box.querySelector('[data-min-eva]:not([data-min-eva="'+w+'"])');
       if(other)other.disabled=true;
       try{
       // Veranstaltungen brauchen keinen Grund; s117AbsageWenn fragt den Server und öffnet nur bei Training und Spiel das Fenster
-      if(w === 'nein' && typeof s117AbsageWenn === 'function'){ try{ if(await s117AbsageWenn(f.id, x => { f.antwort = x; ep.antwort = x; mal(); })) return; }catch(e){} }
-      try{ const r = await SVB.sb.rpc('frage_antwort', { p_id:f.id, p_wert:w, p_via:'app' }); if(r.error) throw r.error; f.antwort = w; ep.antwort = w; mal();
+      if(w === 'nein' && typeof s117AbsageWenn === 'function'){ try{ if(await s117AbsageWenn(f.id, x => { f.antwort = x; ep.antwort = x; mal(); },aktiv)) return; }catch(e){if(aktiv())kToast('Bitte versuche es erneut.');return} }
+      if(!aktiv())return;
+      try{ const r = await SVB.sb.rpc('frage_antwort', { p_id:f.id, p_wert:w, p_via:'app' }); if(!aktiv())return; if(r.error) throw r.error; f.antwort = w; ep.antwort = w; mal();
         kToast(w === 'ja' ? 'Zusage ist gespeichert.' : 'Absage ist gespeichert.');
         try{ if(typeof frLaden === 'function') frLaden(true).then(() => { try{ frKarte(); }catch(e){} }); }catch(e){} }
-      catch(e){ kToast(min153Fehler(e)); }
+      catch(e){ if(aktiv())kToast(min153Fehler(e)); }
       }finally{ delete box.dataset.saving; if(other)other.disabled=false; }
     }, 'Speichert …')); };
   mal();
