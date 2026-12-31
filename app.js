@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1098', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1099', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20887,6 +20887,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1099',v:'0.99.1099',datum:'2026-12-31',titel:'Jetzt verbinden',kurz:'Deine Uhr im Training',punkte:[{t:'Die Einrichtung zeigt dir den passenden Weg für dein Handy.'}]},
   {id:'0.99.1098',v:'0.99.1098',datum:'2026-12-31',titel:'Live-Puls',kurz:'Deine Uhr einrichten',punkte:[{t:'Nach der Health-Auswahl führt dich die Anleitung auf unterstützten Geräten durch die Schritte auf deiner Uhr.'}]},
   {id:'0.99.1097',v:'0.99.1097',datum:'2026-12-31',titel:'Run Club und Pump Club',kurz:'Mörlini und Wochenvergleich',punkte:[{t:'Der Wrestling-Link im Laufalbum entfällt.'},{t:'Tippe im Trainingsverlauf auf einen Balken. Du siehst den genauen Zeitraum, Trainingstage und Sätze sowie erfasste Satzzeiten und deine Einschätzungen.'}]},
   {id:'0.99.1096',v:'0.99.1096',datum:'2026-12-31',titel:'Pump Club',kurz:'Deine Entwicklung',punkte:[{t:'Tippe auf die Kurve oder streiche darüber, um Datum und Wert eines Trainingstags zu sehen. Fehlende Gewichte sind als offen markiert.'}]},
@@ -27174,7 +27175,14 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
    betaLink(setup.os==='ios'?'Apple Watch testen':'Galaxy Watch testen',()=>beta(connect));
   }
   if(manual&&direkt)connect();
-  else show('intro','696 · HEALTH','Dein Training','Verbinde deine Uhr und richte Läufe und Teamnachrichten ein. Du entscheidest bei jedem Schritt.','Uhr synchronisieren',connect,()=>close(false));
+  else {
+   const ios=setup.os==='ios';
+   const live=typeof fwWatchSource==='function'&&fwWatchSource();
+   show('intro','696 · '+source,live?'Dein Puls im Training':'Deine Uhr im Team',
+    live?'Sieh deinen Puls von der '+live.name+' beim Laufen und im Gym direkt auf dem Handy.':
+     'Hol dir Schlaf, Puls und Aktivenergie aus '+source+'. Wir zeigen dir auch, wie du '+(ios?'die Apple Watch':'die Galaxy Watch')+' testen kannst.',
+    'Jetzt verbinden',connect,()=>close(false));
+  }
   el.oncancel=e=>{e.preventDefault();close(false)};
   el.onclose=()=>{rev++;el.remove();if(pushDialog?.el===el)pushDialog=null};
   document.body.append(el);

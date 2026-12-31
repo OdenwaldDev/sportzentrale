@@ -688,7 +688,14 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
    betaLink(setup.os==='ios'?'Apple Watch testen':'Galaxy Watch testen',()=>beta(connect));
   }
   if(manual&&direkt)connect();
-  else show('intro','696 · HEALTH','Dein Training','Verbinde deine Uhr und richte Läufe und Teamnachrichten ein. Du entscheidest bei jedem Schritt.','Uhr synchronisieren',connect,()=>close(false));
+  else {
+   const ios=setup.os==='ios';
+   const live=typeof fwWatchSource==='function'&&fwWatchSource();
+   show('intro','696 · '+source,live?'Dein Puls im Training':'Deine Uhr im Team',
+    live?'Sieh deinen Puls von der '+live.name+' beim Laufen und im Gym direkt auf dem Handy.':
+     'Hol dir Schlaf, Puls und Aktivenergie aus '+source+'. Wir zeigen dir auch, wie du '+(ios?'die Apple Watch':'die Galaxy Watch')+' testen kannst.',
+    'Jetzt verbinden',connect,()=>close(false));
+  }
   el.oncancel=e=>{e.preventDefault();close(false)};
   el.onclose=()=>{rev++;el.remove();if(pushDialog?.el===el)pushDialog=null};
   document.body.append(el);
