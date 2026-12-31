@@ -27,10 +27,11 @@
       (ab.summe>0?'+'+goldTxt(ab.summe)+' Gold aus Wertung und Duell':'Deine Woche ist abgerechnet')+'</b></div><button type="button" class="p696sp-knopf" data-spiel="abschluss">Ansehen</button></div>':'';
     return '<div class="p696sp p696sp-seite p696sp-start" data-spiel-start'+(sp.vorbei?'':' data-frisch="team"')+'>'+kopf('696 Run Club',sp.vorbei?'Runde vorbei':'Woche '+esc(sp.woche_nr)+' von '+esc(sp.wochen),ichKnopf)+
       mannschaftsziel(sp,s.tabelle?.zeilen)+
+      (haupt.includes('rc-schnellstart')?haupt:uhrSolo)+
       (winterPreise(d)&&sp.teilnahme&&!sp.pause&&!d.jugendschutz&&typeof P696Turnier!=='undefined'?
         '<button type="button" data-spiel="zu-duell" data-cup-start class="cup-start"><small>Top 16 · 13. bis 24. Januar</small><strong>Der 696 Pokal</strong><span>3 Legenden-Packs für den Sieger →</span></button>':'')+
       (Array.isArray(s.tabelle?.zeilen)&&s.tabelle.zeilen.length?clubSpitze(s.tabelle.zeilen):'')+
-      '<button type="button" hidden data-go="tab/lauf" data-lauf-weg></button>'+(haupt.includes('rc-schnellstart')?haupt:'')+(sp.vorbei?'':ablaufBand(sp))+gestrichenHtml(d,s)+
+      '<button type="button" hidden data-go="tab/lauf" data-lauf-weg></button>'+(sp.vorbei?'':ablaufBand(sp))+gestrichenHtml(d,s)+
       jahrPlatz(d,s)+'<div class="rc-packrail">'+
       (geschenk&&!sp.pause?nullGeschenk(d,s,geschenk)?nullKarte(geschenk):istWeihnacht(geschenk)?packKarte(geschenk,'Dein Weihnachtspack',geschenkSatz(geschenk,sp.heute),'data-geschenk'):packKarte(geschenk,esc(geschenk.text),'Ein '+esc(STUFE[geschenk.stufe]||'Silber')+'-Pack für alle.'+(geschenk.text!=='Geschenk zu Silvester'?' Frohes neues Jahr.':geschenk.tag===sp.heute?' Morgen gibt es noch eins.':''),'data-geschenk'):'')+
       (tages.length&&!sp.pause&&!sp.vorbei?packKarte(tages[0],tages.length>1?tages.length+' Tagespacks warten':'Dein Tagespack',tagespackSatz(sp),'data-tagespack'):'')+

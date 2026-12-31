@@ -120,6 +120,7 @@
         sichtbar.disabled=!bereit;
       }
     },'Loslaufen');
+    sub.classList.add('rc-start-check');
     if(zubehoerDa()){sub.dataset.wege='1';void geraeteWahl(sub).catch(()=>{});}
     void lockDisplay(sub.querySelector('[data-lock-display]'),uid,()=>sub.open&&!gestartet);
     const sichtbar=sub.querySelector('[name="zeigen"]');

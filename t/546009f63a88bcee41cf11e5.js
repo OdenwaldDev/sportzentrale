@@ -682,7 +682,12 @@
       if(cmd==='spieleransicht'&&d?.admin){showFeed(d.id);return;}
       if(cmd==='clubstart'){
         if(!spielRunde()||!activePeriod(d)||!runCurrent()||d.jugendschutz||P696Spiel.state?.(d)?.spiel?.pause)return;
+        rememberRunPage('lauf');
         tab='lauf';notice='';render();live();
+        const body=dlg.querySelector('.p696-body');
+        body.scrollTop=0;
+        if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+          body.animate?.([{opacity:.78,translate:'14px 0'},{opacity:1,translate:'0 0'}],{duration:190,easing:'cubic-bezier(.2,.8,.2,1)'});
         const start=dlg.querySelector('[data-go="start"]:enabled');
         if(start&&!T.state().run&&runCurrent()&&!dlg.querySelector('dialog[open]'))startBlatt();
         return;

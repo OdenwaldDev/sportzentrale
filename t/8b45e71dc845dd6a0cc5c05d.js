@@ -748,11 +748,11 @@ function fwSportwahl(h,d,kabine){
  #fwHub .fw-kabine > button small{display:block;color:#e0eae4;font:500 14px/1.5 system-ui;text-transform:none;margin-top:6px}
  #fwHub .fw-kabine > button span{font:600 14px system-ui;background:#bee1c9;color:#14251c;text-transform:none;border-radius:13px;padding:12px 16px;margin-top:22px}
  #fwHub .fw-back{font:500 16px system-ui;text-transform:none;padding:8px 0;min-height:44px;background:transparent;color:#bddac7}
- </style><h2 tabindex="-1">Was trainierst du heute?</h2>
- <button type="button"><img src="fitness/studio.webp" alt="">Krafttraining<small>${fwE(d.plan.titel)} · ${d.plan.paare.flat().length} Übungen</small><span>Zum Plan →</span></button>
- <button type="button"><img src="partner/fitinn-cardio.webp" alt="">Cardio<small>Laufband · Zeit und Strecke</small><span>Zum Laufband →</span></button>
- <button type="button"><img src="partner/fitinn-rolle.webp" alt="">Athletikkurs mit&nbsp;Niklas<small>10 bis 15 Minuten aufwärmen</small><span>Zum Kurs →</span></button>
- ${d.plan.id==='probe'?'':'<button type="button"><img src="partner/fitinn-eigen.webp" alt="">Individuell<small>Sprint · Zweikampf · Schussstärke und eigene Pläne</small><span>Meine Pläne →</span></button>'}`;
+ </style><h2 tabindex="-1">696 Pump Club</h2>
+ <button type="button" class="fw-mainlift"><img src="fitness/studio.webp" fetchpriority="high" alt="">Krafttraining<small>${fwE(d.plan.titel)} · ${d.plan.paare.flat().length} Übungen</small><span>${d.einheit?.fertig?'Ergebnis':d.saetze?.length?'Weiter zum Plan':'Zum Plan'} →</span></button>
+ <button type="button"><img src="partner/fitinn-cardio.webp" alt="">Cardio<small>Laufband</small></button>
+ <button type="button"><img src="partner/fitinn-rolle.webp" alt="">Athletikkurs<small>Mit Niklas</small></button>
+ ${d.plan.id==='probe'?'':'<button type="button"><img src="partner/fitinn-eigen.webp" alt="">Individuell<small>Meine Pläne</small></button>'}`;
  const back=document.createElement('button');back.type='button';back.className='fw-back';back.textContent='‹ Trainingsart';
  pane.querySelector('.fw-kopf2').after(menu,back);
  const show=on=>{
@@ -763,22 +763,24 @@ function fwSportwahl(h,d,kabine){
  };
  back.onclick=()=>show(true);
  const modes=root.querySelectorAll('button');
- menu.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>{if(!i||blocked())show(false);else if(i===3)fwEigen(h,owner,valid);else modes[i-1].click()});
- if(!FW.demo)menu.querySelector('h2').insertAdjacentHTML('beforebegin',fwTrainingLevel(d.verlauf?.einheiten,d.verlauf?.bonus_xp));
+ menu.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>{if(!valid())return;if(!i||blocked())show(false);else if(i===3)fwEigen(h,owner,valid);else modes[i-1].click()});
+ if(!FW.demo)menu.querySelector('.fw-mainlift').insertAdjacentHTML('afterend',fwTrainingLevel(d.verlauf?.einheiten,d.verlauf?.bonus_xp));
  show(true);
  if(!FW.demo&&d.plan.id!=='probe'&&typeof hzFitEinstieg==='function')hzFitEinstieg(h,menu,owner,valid);
  fwTeamLeiste(menu,valid);
  if(!FW.demo&&d.plan.id!=='probe'){
-  const b=document.createElement('button');b.type='button';
-  b.innerHTML='<img src="partner/fitinn-treff.webp" alt="">Social Pump<small>Wer geht mit ins Fit-Inn?</small><span>Gruppe finden →</span>';
-  b.onclick=()=>{if(valid())void fwTreffpunkt()};menu.append(b);
-  const feed=document.createElement('button');feed.type='button';
-  feed.innerHTML='<img src="project696/media/696-studio.webp" alt="">696 Pump Club<span>Feed →</span>';
-  feed.onclick=()=>{if(valid())void window.svSportFeed(owner)};menu.append(feed);window.svFeedBadge?.(feed,owner);
+  const nav=document.createElement('nav');nav.className='fw-dock';nav.setAttribute('aria-label','Pump Club');menu.append(nav);
+  const tab=(label,path,click)=>{
+   const btn=document.createElement('button');btn.type='button';
+   btn.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+path+'"/></svg>'+label;
+   btn.onclick=()=>{if(valid())click()};nav.append(btn);return btn;
+  };
+  tab('Start','M3 10 12 3l9 7v11h-7v-7h-4v7H3Z',()=>show(true)).setAttribute('aria-current','page');
+  const feed=tab('Feed','M3 4h18v13H9l-6 4Z M8 9h8M8 13h5',()=>window.svSportFeed(owner));window.svFeedBadge?.(feed,owner);
+  tab('Gruppe','M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21a7 7 0 0 1 14 0M16 5a4 4 0 0 1 0 7M18 15q4 1 4 6',()=>fwTreffpunkt());
   if(window.svRingside&&fwSb()?.auth){
    window.svPackIntro?.('fit',owner,valid);
-   const album=document.createElement('button');album.type='button';
-   album.innerHTML='<img src="partner/fitinn-treff.webp" alt="">Mörlini<small>Wrestling Legends</small><span>Album öffnen →</span>';
+   const album=tab('Bank','M2 11h20v4H2Z M6 15l-2 5h4M18 15l2 5h-4M5 7h14M5 5v4M19 5v4M2 6v2M22 6v2',()=>{});album.setAttribute('aria-label','Bank · Trainingsbank und Mörlini');
    album.onclick=()=>{if(valid())window.svRingside(valid,xp=>{
     if(!valid()||!d.verlauf)return;
     d.verlauf.bonus_xp=xp;
@@ -793,7 +795,7 @@ function fwSportwahl(h,d,kabine){
       if(!valid())return;
       show(false);const sensor=h.querySelector('.fw-geraet:not([hidden])');
       if(sensor){sensor.open=true;sensor.querySelector('summary')?.focus();sensor.scrollIntoView({block:'start'})}
-     }:null})};menu.append(album);
+     }:null})};
   }
   if(typeof fwSb==='function'&&fwSb()?.auth)fwTeamLevel(menu,owner,valid);
  }
