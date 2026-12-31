@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1072',v:'0.99.1072',datum:'2026-12-31',titel:'Orga',kurz:'Neuigkeiten nach Rollenwechsel',punkte:[{t:'Beim Wechsel der Leitungsrolle öffnet sich keine Meldung mehr aus der veralteten Vorschau.'}]},
   {id:'0.99.1071',v:'0.99.1071',datum:'2026-12-31',titel:'B-Jugend',kurz:'Spieleranfragen klarer prüfen.',punkte:[{t:'Die Freigabe hebt die Zuordnung zum Kader hervor. Vor der Entscheidung kannst du die Auswahl noch einmal prüfen.'}]},
   {id:'0.99.1070',v:'0.99.1070',datum:'2026-12-31',titel:'Schlaf im Wochenvergleich',kurz:'Frühere Nächte bleiben abrufbar.',punkte:[{t:'Auch wenn heute noch kein Wert vorliegt, siehst du die Schlafdauer beim Antippen einer früheren Nacht.'}]},
   {id:'0.99.1069',v:'0.99.1069',datum:'2026-12-31',titel:'GPS beim Start',kurz:'Du siehst, wenn dein Standort noch zu ungenau ist.',punkte:[{t:'Die Aufzeichnung beginnt automatisch mit dem ersten brauchbaren GPS-Punkt.'}]},

@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1071', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1072', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20873,6 +20873,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1072',v:'0.99.1072',datum:'2026-12-31',titel:'Orga',kurz:'Neuigkeiten nach Rollenwechsel',punkte:[{t:'Beim Wechsel der Leitungsrolle öffnet sich keine Meldung mehr aus der veralteten Vorschau.'}]},
   {id:'0.99.1071',v:'0.99.1071',datum:'2026-12-31',titel:'B-Jugend',kurz:'Spieleranfragen klarer prüfen.',punkte:[{t:'Die Freigabe hebt die Zuordnung zum Kader hervor. Vor der Entscheidung kannst du die Auswahl noch einmal prüfen.'}]},
   {id:'0.99.1070',v:'0.99.1070',datum:'2026-12-31',titel:'Schlaf im Wochenvergleich',kurz:'Frühere Nächte bleiben abrufbar.',punkte:[{t:'Auch wenn heute noch kein Wert vorliegt, siehst du die Schlafdauer beim Antippen einer früheren Nacht.'}]},
   {id:'0.99.1069',v:'0.99.1069',datum:'2026-12-31',titel:'GPS beim Start',kurz:'Du siehst, wenn dein Standort noch zu ungenau ist.',punkte:[{t:'Die Aufzeichnung beginnt automatisch mit dem ersten brauchbaren GPS-Punkt.'}]},
@@ -48867,7 +48868,10 @@ function hzNeuigkeiten(home,hello){
  const list=box.querySelector('div'),badge=box.querySelector('span'),note=box.querySelector('p'),more=box.querySelector('button');
  let last=-Infinity,busy=false,firstPage=false,retryOnline=false,again=false,rows=[],moreAuto=false,observer,dirty=false;
  const abort=new AbortController();
- const valid=()=>home.hzPost?.box===box&&box.isConnected&&SVU?.id===uid&&!hzKontoGesperrt()&&leitung===(HZ.k==='leitung');
+ // Die serverseitige Rolle kann vor dem nächsten hzOrdnen wechseln.
+ const valid=()=>home.hzPost?.box===box&&box.isConnected&&SVU?.id===uid&&!hzKontoGesperrt()
+  &&leitung===(HZ.k==='leitung')
+  &&(typeof SVR==='undefined'||!SVR.loaded||!SVR.konto||!SVR.role||leitung===(hzSicht()==='leitung'));
  const active=()=>valid()&&!document.hidden&&!box.hidden&&home.dataset.bereich==='orga'&&home.classList.contains('active');
  let expiry,folgender=null;
  function planeAblauf(){
@@ -48887,6 +48891,11 @@ function hzNeuigkeiten(home,hello){
   // Die lokale Sieben-Tage-Grenze gilt auch innerhalb des Abrufintervalls.
   if(active()&&(abgelaufen()||dirty||performance.now()-last>60000))load();
  },stop(){abort.abort();observer?.disconnect();clearInterval(timer);clearTimeout(expiry);box.remove()}};
+ box.addEventListener('click',event=>{
+  if(valid())return;
+  event.preventDefault();event.stopImmediatePropagation();
+  state.stop();
+ },{capture:true,signal:abort.signal});
  function button(m){
   const b=document.createElement('button');b.type='button';b.dataset.newsId=String(m.id);
   const t=document.createElement('b'),d=document.createElement('small');
@@ -48963,7 +48972,8 @@ function hzNeuigkeiten(home,hello){
     clearTimeout(timeout);abort.signal.removeEventListener('abort',cancel);
    }
    const {data,count,error}=response;
-   if(!valid()||again)return;
+   if(!valid()){state.stop();return}
+   if(again)return;
    if(error||!Array.isArray(data))throw Error();
    const offen=data.filter(m=>!gelesen.has(String(m.id)));
    const part=offen.slice(0,size);
