@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1068',v:'0.99.1068',datum:'2026-12-31',titel:'Laufuhr im Querformat',kurz:'Zeit links, Tasten rechts.',punkte:[{t:'Auf kleinen Handys erreichst du im Querformat Pause, Beenden und Zwischenzeit ohne Scrollen.'}]},
   {id:'0.99.1067',v:'0.99.1067',datum:'2026-12-31',titel:'Laufuhr im Vollbild',kurz:'Mehr Platz für deine Zeit.',punkte:[{t:'Unter Mein Lauf kannst du die Jugend-Laufuhr vergrößern. Beim Zurückwechseln läuft sie weiter.'}]},
   {id:'0.99.1066',v:'0.99.1066',datum:'2026-12-31',titel:'Mein Training',kurz:'Deine Laufuhr bleibt im Blick.',punkte:[{t:'Tippst du in der A- oder B-Jugend erneut auf Training starten, kommst du zurück zur offenen Laufuhr oder zum Tagescheck.'}]},
   {id:'0.99.1065',v:'0.99.1065',datum:'2026-12-31',titel:'Laufband und Athletik',kurz:'Mehr Platz für deine Trainingszeit.',punkte:[{t:'Die Uhr steht im Mittelpunkt. Beim Athletikkurs kannst du direkt einsteigen oder dich erst mit Cardio aufwärmen.'}]},
