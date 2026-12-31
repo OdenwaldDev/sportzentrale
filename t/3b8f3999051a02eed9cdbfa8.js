@@ -373,14 +373,10 @@
     if(!owner||!dlg.open||states.get(d)!==s)return;
     const sub=blatt(dlg,'Mörlini','<div class="ml-book" tabindex="0" aria-label="Mörlini durchblättern"><button class="ml-cover" type="button" aria-label="Mörlini aufschlagen"></button><div class="ml-paper"><div class="ub-buch"></div></div></div><div class="ny-nav"><button type="button" aria-label="Vorige Seite">‹</button><output aria-live="polite"></output><button type="button" aria-label="Nächste Seite">›</button></div>');
     sub.classList.add('ml-album','ub-album');sub.ohneNeuladen=true;
-    if(!s.verein&&window.svRingside){
-      const fit=document.createElement('button');fit.type='button';fit.textContent='Fit-Inn · Wrestling Legends →';
-      fit.onclick=()=>window.svRingside(()=>sub.open&&dlg.open&&owner===albumOwner(s)&&states.get(d)===s);
-      sub.querySelector('.ny-nav').after(fit);
-      if(window.svKontoAlbum&&!d.admin){
-       const own=document.createElement('button');own.type='button';own.textContent='Mein Vereinsalbum →';
-       own.onclick=()=>window.svKontoAlbum(()=>sub.open&&dlg.open&&owner===albumOwner(s)&&states.get(d)===s);fit.after(own);
-      }
+    if(!s.verein&&window.svKontoAlbum&&!d.admin){
+      const own=document.createElement('button');own.type='button';own.textContent='Mein Vereinsalbum →';
+      own.onclick=()=>window.svKontoAlbum(()=>sub.open&&dlg.open&&owner===albumOwner(s)&&states.get(d)===s);
+      sub.querySelector('.ny-nav').after(own);
     }
     const book=sub.querySelector('.ml-book'),cover=book.firstChild,last=book.lastChild;
     const [prev,next]=sub.querySelectorAll('.ny-nav button'),count=sub.querySelector('output');

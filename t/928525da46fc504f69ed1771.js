@@ -5,6 +5,52 @@
  },()=>{});
 };
 
+function fiPumpWeeks(weeks){
+ if(!Array.isArray(weeks)||weeks.length!==4)return null;
+ const day=86400000,fmt=x=>x.split('-').reverse().join('.');
+ const periods=[];
+ for(const w of weeks){
+  if(!Number.isSafeInteger(w?.saetze)||w.saetze<0||!Number.isInteger(w.tage)||w.tage<0||w.tage>7||
+    !/^\d{4}-\d{2}-\d{2}$/.test(w.bis))return null;
+  const end=Date.parse(w.bis);
+  if(!Number.isFinite(end)||new Date(end).toISOString().slice(0,10)!==w.bis||
+     (periods.length&&end-periods.at(-1).end!==7*day))return null;
+  const start=new Date(end-6*day).toISOString().slice(0,10);
+  if(w.von!=null&&w.von!==start)return null;
+  periods.push({end,range:fmt(start)+' – '+fmt(w.bis)});
+ }
+ const trend=document.createElement('details');trend.className='fi-trend';
+ const add=(parent,tag,text='')=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el};
+ const stats=w=>w.saetze+(w.saetze===1?' Satz':' Sätze')+' · '+w.tage+(w.tage===1?' Tag':' Tage');
+ const title=add(trend,'summary','7 Tage · '+stats(weeks[3]));
+ const panel=add(trend,'div');panel.className='fi-week-panel';
+ const bars=add(panel,'div');bars.className='fi-weeks';
+ bars.setAttribute('role','group');bars.setAttribute('aria-label','Sätze je 7 Tage');
+ const top=Math.max(1,...weeks.map(w=>w.saetze));
+ const info=add(panel,'div');info.className='fi-week-info';info.setAttribute('aria-live','polite');info.setAttribute('aria-atomic','true');
+ const choose=i=>{
+  const w=weeks[i];
+  Array.from(bars.children).forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)));
+  title.textContent=trend.open?'Sätze · letzte 28 Tage':'7 Tage · '+stats(weeks[3]);
+  info.replaceChildren();
+  add(info,'small',periods[i].range);add(info,'strong',stats(w));
+  if(Number.isSafeInteger(w.minuten)&&w.minuten>0)add(info,'span',w.minuten+' Min. Cardio');
+  if(Number.isInteger(w.gemessen)&&w.gemessen>0&&w.gemessen<=w.saetze&&Number.isSafeInteger(w.satzzeit)&&w.satzzeit>0){
+   const t=w.satzzeit;
+   add(info,'span',(t<60?t+' s':Math.floor(t/60)+' min '+String(t%60).padStart(2,'0')+' s')+' · '+w.gemessen+' von '+w.saetze+(w.saetze===1?' Satz':' Sätzen')+' gemessen');
+  }
+  if(w.tage&&Number.isFinite(w.rpe)&&w.rpe>0&&w.rpe<=10&&Number.isSafeInteger(w.rpe_anzahl)&&w.rpe_anzahl>0)
+   add(info,'span','Ø Anstrengung '+w.rpe.toLocaleString('de-DE')+'/10 · '+w.rpe_anzahl+(w.rpe_anzahl===1?' Angabe':' Angaben'));
+ };
+ weeks.forEach((w,i)=>{
+  const button=add(bars,'button');button.type='button';
+  button.setAttribute('aria-label',periods[i].range+' · '+stats(w));
+  add(button,'b',w.saetze);const bar=add(button,'i');bar.style.height=72*w.saetze/top+'px';
+  add(button,'span',fmt(w.bis).slice(0,5));button.onclick=()=>choose(i);
+ });
+ choose(3);trend.ontoggle=()=>choose(3);
+ return trend;
+}
 function fiPumpJournal(parent,gear,training,valid){
  const pad=document.createElement('button');pad.type='button';pad.className='fi-pad';
  pad.setAttribute('aria-label','Trainingsplan und Fortschritt öffnen');
@@ -53,15 +99,8 @@ function fiPumpJournal(parent,gear,training,valid){
    }else{
     const anchor=add('div','');anchor.className='fw-optionen';training.history(body);
     const history=body.querySelector('.fw-historie');if(history)history.open=true;
-    const weeks=training.blocks;
-    if(Array.isArray(weeks)&&weeks.length===4&&weeks.every(w=>Number.isSafeInteger(w?.saetze)&&w.saetze>=0&&Number.isInteger(w.tage)&&w.tage>=0&&w.tage<=7)){
-     const last=weeks[3],top=Math.max(1,...weeks.map(w=>w.saetze));
-     const trend=add('details','');trend.className='fi-trend';
-     const title=document.createElement('summary');title.textContent='7 Tage · '+last.saetze+' Sätze · '+last.tage+' '+(last.tage===1?'Tag':'Tage');trend.append(title);
-     const bars=document.createElement('div');trend.append(bars);bars.className='fi-weeks';
-     weeks.forEach(w=>{const col=document.createElement('div'),bar=document.createElement('i');bar.style.height=60*w.saetze/top+'px';col.append(String(w.saetze),bar,String(w.bis||'').slice(5).split('-').reverse().join('.'));bars.append(col)});
-     if(Number.isFinite(last.rpe)&&last.rpe>0&&last.rpe<=10&&last.rpe_anzahl>0)trend.append('Ø Anstrengung · '+last.rpe.toLocaleString('de-DE')+'/10');
-    }
+    const weeks=fiPumpWeeks(training.blocks);
+    if(weeks)body.append(weeks);
     if(training.health)go('Trackerwerte →',training.health);
    }
   }
