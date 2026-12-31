@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1137', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1138', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20915,6 +20915,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1138',v:'0.99.1138',datum:'2026-12-31',titel:'Pump Club',kurz:'Deine Bank',punkte:[{t:'Tippe unten auf Bank für Trainingsplan, Uhr, Packs und Mörlini.',r:'team'}]},
   {id:'0.99.1137',v:'0.99.1137',datum:'2026-12-31',titel:'Run Club und Fit-Inn',kurz:'Dein Training',punkte:[{t:'Starte deinen Lauf direkt unter dem Mannschaftsziel. Im Fit-Inn steht dein nächster Trainingsschritt im Mittelpunkt.',r:'team'}]},
   {id:'0.99.1135',v:'0.99.1135',datum:'2026-12-31',titel:'Mörlini',kurz:'Sonderkarten',punkte:[{t:'Fresh New Start findest du unter Sonderkarten. Bewege den Finger über die Karte, um die Folie schimmern zu lassen.',r:'team'}]},
   {id:'0.99.1134',v:'0.99.1134',datum:'2026-12-31',titel:'Mörlini',kurz:'Fresh New Start',punkte:[{t:'Lauf am 1. Januar für deine Challenge. Jede gewertete Strecke bringt dir die Neujahrskarte ins Album.',r:'team'}]},
