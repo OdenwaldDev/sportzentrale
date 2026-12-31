@@ -43,7 +43,17 @@ async function s117AbsageWenn(id,fertig,aktiv,termin){
 
 // Alle Wege zur Antwort laufen über svFrageAntwort (Startseite, Mitteilung in der App)
 { const _fa117=svFrageAntwort; svFrageAntwort=async function(id,wert,via){
-  if(wert==='nein'&&via!=='push'){ try{ if(await s117AbsageWenn(id))return false; }catch(e){ kToast('Absage nicht gesendet. Bitte erneut versuchen.');return false; } }
+  if(wert==='nein'&&via!=='push'){
+    const uid=frAbgleich(),pending=FR.laeuft,key=String(id);
+    const dialog=()=>document.querySelector('#overlay.open #modal')?.firstElementChild;
+    const vorher=dialog();
+    const active=()=>uid&&uid===frKonto()&&pending===FR.laeuft&&dialog()===vorher;
+    if(!uid||pending.has(key))return false;
+    pending.add(key);
+    frBusy(document.querySelector(`.fr-z[data-fr="${CSS.escape(key)}"]`),true);
+    try{ if(await s117AbsageWenn(id,null,active)||!active())return false; }catch(e){ if(active())kToast('Absage nicht gesendet. Bitte erneut versuchen.');return false; }
+    finally{pending.delete(key);if(pending===FR.laeuft)frBusy(document.querySelector(`.fr-z[data-fr="${CSS.escape(key)}"]`),false)}
+  }
   const owner=typeof SVU==='undefined'?null:SVU?.id;
   const ziel=typeof FR==='undefined'?null:FR.ziel;
   const ok=await _fa117.apply(this,arguments);
