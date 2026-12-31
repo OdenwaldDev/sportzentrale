@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1132', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1133', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20915,6 +20915,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1133',v:'0.99.1133',datum:'2026-12-31',titel:'Free Run',kurz:'Distanz für die Jugend',punkte:[{t:'Mit Eltern- und Gerätefreigabe kannst du im Jugend-Free-Run deine Strecke per GPS messen, solange der Bildschirm aktiv und die App geöffnet bleibt.',r:'team'}]},
   {id:'0.99.1132',v:'0.99.1132',datum:'2026-12-31',titel:'Run Club',kurz:'Gerätewechsel',punkte:[{t:'Beim Wechsel zwischen Uhr und Handy wartet die Geräteanzeige auf deine neue Auswahl.',r:'team'}]},
   {id:'0.99.1131',v:'0.99.1131',datum:'2026-12-31',titel:'Run Club',kurz:'GPS-Aufzeichnung',punkte:[{t:'Wenn die Bestätigung gesicherter GPS-Punkte fehlschlägt, versucht die App es einmal erneut.',r:'team'}]},
   {id:'0.99.1130',v:'0.99.1130',datum:'2026-12-31',titel:'Run Club',kurz:'GPS nach dem Entsperren',punkte:[{t:'Bei laufender Aufzeichnung erkennt die App auf dem iPhone die Rückkehr aus der Bildschirmsperre über weitere Signale.',r:'team'}]},
@@ -89275,6 +89276,79 @@ const P696Zubehoer=(()=>{
   return {lesen,merken,sensor,status,reset};
 })();
 
+// Jugend: nur die Distanz im offenen Dialog, kein Routenarchiv und kein Upload.
+function juniorGpsSession(uid,valid,onMeters){
+  let generation=0,watch=null,timer,last=null,meters=0,until=0;
+  const current=()=>valid()&&typeof jkSportBerechtigt==='function'&&jkSportBerechtigt(uid);
+  async function allowed(){
+    if(!current()||!navigator.geolocation?.watchPosition||document.hidden)return false;
+    const controller=new AbortController();
+    let timeout;
+    try{
+      const check=async()=>{
+        const session=(await sb.auth.getSession()).data?.session;
+        if(!current()||session?.user?.id!==uid||!session.access_token)return false;
+        const {data,error}=await sb.rpc('jugend_sport_freigaben',{})
+          .setHeader('Authorization','Bearer '+session.access_token).abortSignal(controller.signal);
+        return !error&&data?.gps===true&&current()&&!document.hidden;
+      };
+      return await Promise.race([check(),new Promise(resolve=>{
+        timeout=setTimeout(()=>{controller.abort();resolve(false);},5000);
+      })]);
+    }catch{return false;}finally{clearTimeout(timeout);}
+  }
+  function stop(){
+    generation++;clearTimeout(timer);last=null;meters=0;
+    document.removeEventListener('visibilitychange',visibility);
+    window.removeEventListener('pagehide',fail);
+    if(watch!==null)navigator.geolocation.clearWatch(watch);
+    watch=null;
+  }
+  function fail(){stop();if(valid())onMeters(null);}
+  function visibility(){if(document.hidden)fail();}
+  async function start(){
+    stop();
+    const id=generation;
+    if(!await allowed()||id!==generation||!current()||document.hidden)return false;
+    const renew=async()=>{
+      if(id!==generation)return;
+      const ok=await allowed();
+      if(id!==generation)return;
+      if(!ok)return fail();
+      until=Date.now()+35000;timer=setTimeout(renew,30000);
+    };
+    function point({coords,timestamp:t}){
+      if(id!==generation)return;
+      if(!current()||document.hidden||Date.now()>=until)return fail();
+      const {latitude:x,longitude:y,accuracy:a}=coords;
+      if(![x,y,a,t].every(Number.isFinite)||Math.abs(x)>90||Math.abs(y)>180||
+         a<=0||a>25||Math.abs(Date.now()-t)>10000)return;
+      if(last){
+        const dt=(t-last.t)/1000;
+        if(dt<=0)return;
+        if(dt<=20){
+          const rad=Math.PI/180;
+          const h=Math.sin((x-last.x)*rad/2)**2+Math.cos(x*rad)*Math.cos(last.x*rad)*Math.sin((y-last.y)*rad/2)**2;
+          const d=12742000*Math.asin(Math.sqrt(Math.min(1,h)));
+          if(d<Math.max(3,(a+last.a)/2)||d>dt*11)return;
+          meters+=d;
+        }
+      }
+      last={x,y,t,a};onMeters(Math.round(meters));
+    }
+    try{
+      until=Date.now()+35000;
+      watch=navigator.geolocation.watchPosition(point,()=>{if(id===generation)fail();},
+        {enableHighAccuracy:true,maximumAge:0,timeout:30000});
+      document.addEventListener('visibilitychange',visibility);
+      window.addEventListener('pagehide',fail);
+      timer=setTimeout(renew,30000);
+      return true;
+    }catch{stop();return false;}
+  }
+  return {allowed,start,stop};
+}
+
 /* Der 696 Run Club öffnet innerhalb der angemeldeten Vereins-App. */
 const P696 = (() => {
   const T=P696Tracker,E=P696Engine, rpc=T.rpc;
@@ -93145,6 +93219,40 @@ const P696 = (() => {
       if(t&&valid())notice.scrollIntoView({block:'nearest'});
     };
     const distanceError='Strecke fehlt oder ist ungültig. Bitte bis 300 km eingeben.';
+    // Junior Free Run stays a stopwatch. Only a voluntary distance suggestion
+    // lives in this dialog, never a route or an automatic challenge entry.
+    let jrGps=null,jrMeters=0,jrStatus='';
+    function stopJuniorGps(){
+      const session=jrGps;
+      jrGps=null;jrMeters=0;jrStatus='';
+      session?.stop();
+    }
+    async function offerJuniorGps(tip,caption){
+      if(!tip||typeof juniorGpsSession!=='function')return;
+      const session=juniorGpsSession(uid,()=>valid()&&session===jrGps,meters=>{
+        if(!valid()||session!==jrGps||!started||ended)return;
+        if(meters===null){
+          stopJuniorGps();jrStatus='GPS unterbrochen · Stoppuhr läuft';
+        }else if(Number.isSafeInteger(meters)&&meters>=0&&meters<=300000){
+          jrMeters=meters;jrStatus=freeKm(meters)+' km · GPS';
+        }
+      });
+      jrGps=session;
+      try{
+        if(!await session.allowed()||!valid()||session!==jrGps||started||!tip.isConnected)return;
+        tip.innerHTML=check('juniorGps','GPS-Distanz · nur im Vordergrund',false)+'<span>Bei Sperre oder App-Wechsel läuft nur die Stoppuhr weiter.</span>';
+        const option=tip.querySelector('input');
+        option.onchange=()=>{caption.textContent=option.checked?'Stoppuhr · GPS':'Stoppuhr · ohne GPS'};
+      }catch{if(session===jrGps)stopJuniorGps()}
+    }
+    async function startJuniorGps(session){
+      if(!session)return;
+      jrStatus='GPS wird gesucht …';
+      try{if(await session.start())return}catch{}
+      if(session!==jrGps)return;
+      stopJuniorGps();jrStatus='GPS nicht verfügbar · Stoppuhr läuft';
+    }
+    if(junior)modal.addEventListener('close',stopJuniorGps,{once:true});
     function enteredMeters(field){
       const value=field.value.trim().replace(',','.');
       if(!/^(?:[0-9]+(?:\.[0-9]{1,3})?|\.[0-9]{1,3})$/.test(value))return 0;
@@ -93577,6 +93685,10 @@ const P696 = (() => {
         area.querySelector('.fr-goal-edit').replaceWith(editor);
         editing?.focus({preventScroll:true});
       }else area.querySelector('[data-goal-km]').value=goal?String(goal/1000).replace('.',','):'';
+      if(junior){
+        stopJuniorGps();
+        if(!saved)void offerJuniorGps(area.querySelector('.fr-tip'),hero.querySelector('span'));
+      }
       if(saved)finishPanel();
       attachPulse();
     }
@@ -93612,7 +93724,11 @@ const P696 = (() => {
           if(!done)area.querySelector('[data-go=end]').insertAdjacentHTML('beforebegin','<button type="button" class="jr-split" data-go="juniorSplit">Zwischenzeit</button>');
           else area.insertAdjacentHTML('beforeend',lapRows(splits,s));
         }
-        if(done&&junior&&draftMeters)area.querySelector('[name=km]').value=String(draftMeters/1000).replace('.',',');
+        if(done&&junior&&(draftMeters||jrMeters)){
+          area.querySelector('[name=km]').value=String((draftMeters||jrMeters)/1000).replace('.',',');
+          if(jrMeters)area.querySelector('label').append('GPS-Vorschlag · bitte prüfen');
+          jrMeters=0;
+        }
         if(!done){
           const toggle=area.querySelector('.fr-live-toggle');
           if(toggle){
@@ -93658,7 +93774,7 @@ const P696 = (() => {
       }
       if(!done){
         const gps=area.querySelector('[data-gps]');
-        const status=gps.querySelector('p'),info=junior?'Stoppuhr läuft':gpsHinweis(r,active,signal);
+        const status=gps.querySelector('p'),info=junior?(jrStatus||'Stoppuhr läuft'):gpsHinweis(r,active,signal);
         if(!junior)status.dataset.empfang=gpsWarnung(r,active,signal);
         if(status.textContent!==info)status.textContent=info;
         const screen=area.querySelector('[data-screen]');
@@ -93865,7 +93981,11 @@ const P696 = (() => {
           if(!valid()||T.state().run!==r)return;
         }
         if(cmd==='go'||cmd==='switchRun'){
-          if(junior){draftMeters=0;splits=[];started=Date.now();saveTimer()}
+          if(junior){
+            draftMeters=0;splits=[];started=Date.now();saveTimer();
+            if(area.querySelector('[name=juniorGps]')?.checked)void startJuniorGps(jrGps);
+            else stopJuniorGps();
+          }
           else{say('GPS wird gesucht …');await T.start({id:'free-run',free:true,spiel:true,darf:true,ende:new Date(Date.now()+86400000).toISOString()},{liveActivity:!!area.querySelector('[name=lockDisplay]')?.checked});finishCard=null;say('')}
           finishedRun=null;preparingNext=false;
         }
@@ -93874,7 +93994,9 @@ const P696 = (() => {
           if(!await ask('Lauf beenden?','Weiterlaufen','Beenden'))return;
           if(junior){
             if(!started||ended)return;
-            ended=Date.now();saveTimer();
+            const suggestion=jrMeters;
+            ended=Date.now();stopJuniorGps();saveTimer();
+            jrMeters=suggestion;
           }else if(r?.free&&T.state().run===r&&r.phase==='recording')await T.beenden();
         }
         if(cmd==='drop'&&!await ask('Diesen Lauf verwerfen?'))return;

@@ -589,6 +589,79 @@ const P696Zubehoer=(()=>{
   return {lesen,merken,sensor,status,reset};
 })();
 
+// Jugend: nur die Distanz im offenen Dialog, kein Routenarchiv und kein Upload.
+function juniorGpsSession(uid,valid,onMeters){
+  let generation=0,watch=null,timer,last=null,meters=0,until=0;
+  const current=()=>valid()&&typeof jkSportBerechtigt==='function'&&jkSportBerechtigt(uid);
+  async function allowed(){
+    if(!current()||!navigator.geolocation?.watchPosition||document.hidden)return false;
+    const controller=new AbortController();
+    let timeout;
+    try{
+      const check=async()=>{
+        const session=(await sb.auth.getSession()).data?.session;
+        if(!current()||session?.user?.id!==uid||!session.access_token)return false;
+        const {data,error}=await sb.rpc('jugend_sport_freigaben',{})
+          .setHeader('Authorization','Bearer '+session.access_token).abortSignal(controller.signal);
+        return !error&&data?.gps===true&&current()&&!document.hidden;
+      };
+      return await Promise.race([check(),new Promise(resolve=>{
+        timeout=setTimeout(()=>{controller.abort();resolve(false);},5000);
+      })]);
+    }catch{return false;}finally{clearTimeout(timeout);}
+  }
+  function stop(){
+    generation++;clearTimeout(timer);last=null;meters=0;
+    document.removeEventListener('visibilitychange',visibility);
+    window.removeEventListener('pagehide',fail);
+    if(watch!==null)navigator.geolocation.clearWatch(watch);
+    watch=null;
+  }
+  function fail(){stop();if(valid())onMeters(null);}
+  function visibility(){if(document.hidden)fail();}
+  async function start(){
+    stop();
+    const id=generation;
+    if(!await allowed()||id!==generation||!current()||document.hidden)return false;
+    const renew=async()=>{
+      if(id!==generation)return;
+      const ok=await allowed();
+      if(id!==generation)return;
+      if(!ok)return fail();
+      until=Date.now()+35000;timer=setTimeout(renew,30000);
+    };
+    function point({coords,timestamp:t}){
+      if(id!==generation)return;
+      if(!current()||document.hidden||Date.now()>=until)return fail();
+      const {latitude:x,longitude:y,accuracy:a}=coords;
+      if(![x,y,a,t].every(Number.isFinite)||Math.abs(x)>90||Math.abs(y)>180||
+         a<=0||a>25||Math.abs(Date.now()-t)>10000)return;
+      if(last){
+        const dt=(t-last.t)/1000;
+        if(dt<=0)return;
+        if(dt<=20){
+          const rad=Math.PI/180;
+          const h=Math.sin((x-last.x)*rad/2)**2+Math.cos(x*rad)*Math.cos(last.x*rad)*Math.sin((y-last.y)*rad/2)**2;
+          const d=12742000*Math.asin(Math.sqrt(Math.min(1,h)));
+          if(d<Math.max(3,(a+last.a)/2)||d>dt*11)return;
+          meters+=d;
+        }
+      }
+      last={x,y,t,a};onMeters(Math.round(meters));
+    }
+    try{
+      until=Date.now()+35000;
+      watch=navigator.geolocation.watchPosition(point,()=>{if(id===generation)fail();},
+        {enableHighAccuracy:true,maximumAge:0,timeout:30000});
+      document.addEventListener('visibilitychange',visibility);
+      window.addEventListener('pagehide',fail);
+      timer=setTimeout(renew,30000);
+      return true;
+    }catch{stop();return false;}
+  }
+  return {allowed,start,stop};
+}
+
 /* Der 696 Run Club öffnet innerhalb der angemeldeten Vereins-App. */
 const P696 = (() => {
   const T=P696Tracker,E=P696Engine, rpc=T.rpc;

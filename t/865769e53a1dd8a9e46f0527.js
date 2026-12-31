@@ -345,6 +345,40 @@
       if(t&&valid())notice.scrollIntoView({block:'nearest'});
     };
     const distanceError='Strecke fehlt oder ist ungültig. Bitte bis 300 km eingeben.';
+    // Junior Free Run stays a stopwatch. Only a voluntary distance suggestion
+    // lives in this dialog, never a route or an automatic challenge entry.
+    let jrGps=null,jrMeters=0,jrStatus='';
+    function stopJuniorGps(){
+      const session=jrGps;
+      jrGps=null;jrMeters=0;jrStatus='';
+      session?.stop();
+    }
+    async function offerJuniorGps(tip,caption){
+      if(!tip||typeof juniorGpsSession!=='function')return;
+      const session=juniorGpsSession(uid,()=>valid()&&session===jrGps,meters=>{
+        if(!valid()||session!==jrGps||!started||ended)return;
+        if(meters===null){
+          stopJuniorGps();jrStatus='GPS unterbrochen · Stoppuhr läuft';
+        }else if(Number.isSafeInteger(meters)&&meters>=0&&meters<=300000){
+          jrMeters=meters;jrStatus=freeKm(meters)+' km · GPS';
+        }
+      });
+      jrGps=session;
+      try{
+        if(!await session.allowed()||!valid()||session!==jrGps||started||!tip.isConnected)return;
+        tip.innerHTML=check('juniorGps','GPS-Distanz · nur im Vordergrund',false)+'<span>Bei Sperre oder App-Wechsel läuft nur die Stoppuhr weiter.</span>';
+        const option=tip.querySelector('input');
+        option.onchange=()=>{caption.textContent=option.checked?'Stoppuhr · GPS':'Stoppuhr · ohne GPS'};
+      }catch{if(session===jrGps)stopJuniorGps()}
+    }
+    async function startJuniorGps(session){
+      if(!session)return;
+      jrStatus='GPS wird gesucht …';
+      try{if(await session.start())return}catch{}
+      if(session!==jrGps)return;
+      stopJuniorGps();jrStatus='GPS nicht verfügbar · Stoppuhr läuft';
+    }
+    if(junior)modal.addEventListener('close',stopJuniorGps,{once:true});
     function enteredMeters(field){
       const value=field.value.trim().replace(',','.');
       if(!/^(?:[0-9]+(?:\.[0-9]{1,3})?|\.[0-9]{1,3})$/.test(value))return 0;
@@ -777,6 +811,10 @@
         area.querySelector('.fr-goal-edit').replaceWith(editor);
         editing?.focus({preventScroll:true});
       }else area.querySelector('[data-goal-km]').value=goal?String(goal/1000).replace('.',','):'';
+      if(junior){
+        stopJuniorGps();
+        if(!saved)void offerJuniorGps(area.querySelector('.fr-tip'),hero.querySelector('span'));
+      }
       if(saved)finishPanel();
       attachPulse();
     }
@@ -812,7 +850,11 @@
           if(!done)area.querySelector('[data-go=end]').insertAdjacentHTML('beforebegin','<button type="button" class="jr-split" data-go="juniorSplit">Zwischenzeit</button>');
           else area.insertAdjacentHTML('beforeend',lapRows(splits,s));
         }
-        if(done&&junior&&draftMeters)area.querySelector('[name=km]').value=String(draftMeters/1000).replace('.',',');
+        if(done&&junior&&(draftMeters||jrMeters)){
+          area.querySelector('[name=km]').value=String((draftMeters||jrMeters)/1000).replace('.',',');
+          if(jrMeters)area.querySelector('label').append('GPS-Vorschlag · bitte prüfen');
+          jrMeters=0;
+        }
         if(!done){
           const toggle=area.querySelector('.fr-live-toggle');
           if(toggle){
@@ -858,7 +900,7 @@
       }
       if(!done){
         const gps=area.querySelector('[data-gps]');
-        const status=gps.querySelector('p'),info=junior?'Stoppuhr läuft':gpsHinweis(r,active,signal);
+        const status=gps.querySelector('p'),info=junior?(jrStatus||'Stoppuhr läuft'):gpsHinweis(r,active,signal);
         if(!junior)status.dataset.empfang=gpsWarnung(r,active,signal);
         if(status.textContent!==info)status.textContent=info;
         const screen=area.querySelector('[data-screen]');
@@ -1065,7 +1107,11 @@
           if(!valid()||T.state().run!==r)return;
         }
         if(cmd==='go'||cmd==='switchRun'){
-          if(junior){draftMeters=0;splits=[];started=Date.now();saveTimer()}
+          if(junior){
+            draftMeters=0;splits=[];started=Date.now();saveTimer();
+            if(area.querySelector('[name=juniorGps]')?.checked)void startJuniorGps(jrGps);
+            else stopJuniorGps();
+          }
           else{say('GPS wird gesucht …');await T.start({id:'free-run',free:true,spiel:true,darf:true,ende:new Date(Date.now()+86400000).toISOString()},{liveActivity:!!area.querySelector('[name=lockDisplay]')?.checked});finishCard=null;say('')}
           finishedRun=null;preparingNext=false;
         }
@@ -1074,7 +1120,9 @@
           if(!await ask('Lauf beenden?','Weiterlaufen','Beenden'))return;
           if(junior){
             if(!started||ended)return;
-            ended=Date.now();saveTimer();
+            const suggestion=jrMeters;
+            ended=Date.now();stopJuniorGps();saveTimer();
+            jrMeters=suggestion;
           }else if(r?.free&&T.state().run===r&&r.phase==='recording')await T.beenden();
         }
         if(cmd==='drop'&&!await ask('Diesen Lauf verwerfen?'))return;
