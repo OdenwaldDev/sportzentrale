@@ -1241,12 +1241,16 @@ window.svKontoAlbum=async function(valid){
    im.alt=title+' · '+(own?'In deiner Sammlung':'Im Verein entdeckt');el.append(im);
    if(own)el.className='besitz';
    el.onclick=()=>{const view=document.createElement('dialog');view.className='ringbuch';view.innerHTML='<section class="detail"><button type="button">Zurück</button></section>';
-    view.querySelector('section').prepend(im.cloneNode(),document.createTextNode(im.alt));view.querySelector('button').onclick=()=>view.close();view.onclose=()=>view.remove();dlg.append(view);view.showModal()};
+    view.querySelector('section').prepend(im.cloneNode(),document.createTextNode(im.alt));view.querySelector('button').onclick=()=>view.close();view.onclose=()=>view.remove();dlg.append(view);view.showModal();if(special)window.sv696Folie?.(view.querySelector('img'))};
   }
   ids.forEach((id,i)=>{const a=data.unikate.find(x=>x.motiv===id);slot('u'+i,i,a?.entdeckt,a?.meins)});
-  if(data.motive.length||data.neujahr2027===true){
+  if(data.neujahr2027===true){
+   const heading=document.createElement('h2');heading.textContent='Sonderkarten';heading.style.gridColumn='1/-1';page.append(heading);
+   slot('neujahr2027',0,true,true);
+  }
+  if(data.motive.length){
    const title=document.createElement('h2');title.textContent='Meine Motive';page.append(title);title.style.gridColumn='1/-1';
-   if(data.neujahr2027===true)slot('neujahr2027',0,true,true);
+
    normal.forEach((id,i)=>slot(id,i,data.motive.includes(i+1),data.motive.includes(i+1)));
   }
  }catch{

@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1135',v:'0.99.1135',datum:'2026-12-31',titel:'Mörlini',kurz:'Sonderkarten',punkte:[{t:'Fresh New Start findest du unter Sonderkarten. Bewege den Finger über die Karte, um die Folie schimmern zu lassen.',r:'team'}]},
   {id:'0.99.1134',v:'0.99.1134',datum:'2026-12-31',titel:'Mörlini',kurz:'Fresh New Start',punkte:[{t:'Lauf am 1. Januar für deine Challenge. Jede gewertete Strecke bringt dir die Neujahrskarte ins Album.',r:'team'}]},
   {id:'0.99.1133',v:'0.99.1133',datum:'2026-12-31',titel:'Free Run',kurz:'Distanz für die Jugend',punkte:[{t:'Mit Eltern- und Gerätefreigabe kannst du im Jugend-Free-Run deine Strecke per GPS messen, solange der Bildschirm aktiv und die App geöffnet bleibt.',r:'team'}]},
   {id:'0.99.1132',v:'0.99.1132',datum:'2026-12-31',titel:'Run Club',kurz:'Gerätewechsel',punkte:[{t:'Beim Wechsel zwischen Uhr und Handy wartet die Geräteanzeige auf deine neue Auswahl.',r:'team'}]},

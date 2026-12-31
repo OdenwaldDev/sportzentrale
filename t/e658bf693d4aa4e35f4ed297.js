@@ -414,8 +414,8 @@
       }
     }
     const owned=new Set((s.vorschau?[]:s.spiel?.hand||[]).map(k=>k.sonder));
-    chapter('Sonderkarten',(s.verein?patchKeys.slice(0,9):Object.keys(SONDER)).map(key=>owned.has(key)?heimdruck(key):'<span aria-label="Noch nicht gesammelt">?</span>'));
-    if(s.verein&&s.neujahr)chapter('Neujahr',['<img class="ml-null" src="'+nullBild+'" alt="Fresh New Start" aria-label="Fresh New Start">']);
+    chapter('Booster',(s.verein?patchKeys.slice(0,9):Object.keys(SONDER)).map(key=>owned.has(key)?heimdruck(key):'<span aria-label="Noch nicht gesammelt">?</span>'));
+    if(s.verein&&s.neujahr)chapter('Sonderkarten',['<img class="ml-null" src="'+nullBild+'" alt="Fresh New Start" aria-label="Fresh New Start">']);
     if(s.jahr==='gesammelt')chapter('Silvester',jahrKarten.map(([id,t],i)=>'<div class="ml-ny" data-motiv="'+id+'" style="background-position:'+i*50+'% center" role="img" aria-label="'+esc(t)+'"></div>'));
     function bindSlots(){
     for(const slot of book.querySelectorAll('.ml-slot:not(:has(.ml-stick))')){
@@ -426,7 +426,7 @@
       button.onclick=()=>{
         if(owner!==albumOwner(s)||!sub.open)return;
         if(!art.matches('.rc-print,.ml-archive,.ml-null')){sammelBuch(sub,s,false,art);return}
-        const detail=blatt(sub,label,'<div class="ub-gross">'+art.outerHTML+'</div>');detail.ohneNeuladen=true;
+        const detail=blatt(sub,label,'<div class="ub-gross">'+art.outerHTML+'</div>');detail.ohneNeuladen=true;folienKarte(detail.querySelector('img.ml-null'));
       };
       slot.append(button);
     }
@@ -490,7 +490,7 @@
         for(const paper of pages.slice(1,-1))if(paper.hasAttribute('data-archive')){pages.splice(pages.indexOf(paper),1);paper.remove()}
         fillArchive(extra);pages.pop();
         if(data.neujahr2027===true&&!book.querySelector('.ml-null')){
-          chapter('Neujahr',['<img class="ml-null" src="'+nullBild+'" alt="Fresh New Start" aria-label="Fresh New Start">']);
+          chapter('Sonderkarten',['<img class="ml-null" src="'+nullBild+'" alt="Fresh New Start" aria-label="Fresh New Start">']);
         }
         chapter('Archiv',extra);pages.push(last);
         at=bookmark!==null&&end?Math.min(bookmark,pages.length-1):end?pages.length-1:Math.min(at,pages.length-1);bookmark=null;

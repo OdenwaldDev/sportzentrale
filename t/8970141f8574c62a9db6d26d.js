@@ -26,6 +26,7 @@
         '<button type="button" class="p696-btn primary p696sp-haupt" data-zu2>'+(start?'Zum Squad':'Fertig')+'</button>',(r.schatz_gold>0||show(pk.stufe)?'show':'')+(start?' start':''));
       // „Zum Squad“ führt wirklich hin (Lukas, 23.12.2026)
       const grid=sub.querySelector('[data-inhalt]'),list=[...grid.children],collect=sub.querySelector('[data-zu2]');
+      folienKarte(grid.querySelector('img.ml-null'));
       collect.textContent=start&&!probe?'Sammeln · Zum Squad':'Sammeln';
       if(start&&!probe&&leute.length){
         const note=sub.querySelector('.p696sp-schritt>.p696sp-hinweis');
@@ -645,6 +646,20 @@
   }
   const gemSatz=g=>{const x=gemStufen(g);return 'Zu zweit ein '+x.stufe+'-Pack, ab '+x.ab+' '+x.gross+', ab '+x.lagerAb+' einmal pro Woche das Trainingslager.';};
   // 01 Start
+  function folienKarte(img){
+    if(!img||img.closest('.ml-folie'))return;
+    const frame=document.createElement('span');
+    frame.className='ml-folie';img.replaceWith(frame);frame.append(img);
+    const reset=()=>{frame.style.removeProperty('--licht-x');frame.style.removeProperty('--licht-y');};
+    frame.onpointermove=e=>{
+      if(ruhig())return;
+      const b=frame.getBoundingClientRect();
+      frame.style.setProperty('--licht-x',100*(e.clientX-b.left)/b.width+'%');
+      frame.style.setProperty('--licht-y',100*(e.clientY-b.top)/b.height+'%');
+    };
+    frame.onpointerleave=frame.onpointercancel=frame.onpointerup=reset;
+  }
+  window.sv696Folie=folienKarte;
   const nullBild='https://svbsc.kaderwerk.pro/project696/media/696-null.webp?v=1134';
   function nullGeschenk(d,s,pk){
     return d.id==='00000000-0696-4000-8000-000000000002'&&d.jugendschutz===false&&s.spiel.teilnahme&&!s.vorschau&&
