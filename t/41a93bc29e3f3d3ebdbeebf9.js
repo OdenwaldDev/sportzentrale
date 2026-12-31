@@ -303,6 +303,21 @@
         enabled=false;enabledSince=undefined;
       }
       let localId;
+      // Vor der nächsten asynchronen Übergabe sichern. Auch bei Abbruch darf die
+      // alternative Aufnahme des bereits übernommenen Laufs nicht nachrücken.
+      function rememberSelection(){
+        if(!selected.automatisch||!current())return;
+        const config=autoOption(uid,challenge,membership);
+        if(config&&config.since===enabledSince&&(chosen.length||!!config.freeUnreadable!==!!latest.freeUnreadable)){
+          // Auch die alternative Aufnahme überspringen, bis die Serverliste aktualisiert ist.
+          const seen=new Set(Array.isArray(config.seen)?config.seen:[]);
+          for(const row of runs){
+            if(row.extern&&[...completed].some(x=>x===row||sameWorkout(x,row)))seen.add(row.quelle+'/'+row.extern);
+          }
+          const review=runs.some((row,i)=>matches[i]?.gleich===false||holds[i]?.review||(!matches[i]&&!waiting[i]&&!seen.has(row.quelle+'/'+row.extern)&&otherRecording(row,runs)));
+          localStorage.setItem(healthKey(uid,challenge),JSON.stringify({...config,seen:[...seen],review,freeUnreadable:!!latest.freeUnreadable}));
+        }
+      }
       const before=completed.size;
       try{
         for(const [index,r] of chosen.entries()){
@@ -315,6 +330,7 @@
           }
           localId=await T.enqueue(challenge,r,uid);
           completed.add(r);
+          rememberSelection();
           if(popup&&!popup.open)return;
           if(!current())throw new Error('Teilnahme geändert. Öffne den Uhrenimport erneut.');
           runs.forEach((other,i)=>{
@@ -331,18 +347,7 @@
         throw new Error(done+' von '+chosen.length+' Läufen übernommen. '+error.message);
       }
       if(!current())return;
-      if(selected.automatisch){
-        const config=autoOption(uid,challenge,membership);
-        if(config&&config.since===enabledSince&&(chosen.length||!!config.freeUnreadable!==!!latest.freeUnreadable)){
-          // Auch die alternative Aufnahme überspringen, bis die Serverliste aktualisiert ist.
-          const seen=new Set(Array.isArray(config.seen)?config.seen:[]);
-          for(const row of runs){
-            if(row.extern&&[...completed].some(x=>x===row||sameWorkout(x,row)))seen.add(row.quelle+'/'+row.extern);
-          }
-          const review=runs.some((row,i)=>matches[i]?.gleich===false||holds[i]?.review||(!matches[i]&&!waiting[i]&&!seen.has(row.quelle+'/'+row.extern)&&otherRecording(row,runs)));
-          localStorage.setItem(healthKey(uid,challenge),JSON.stringify({...config,seen:[...seen],review,freeUnreadable:!!latest.freeUnreadable}));
-        }
-      }
+      if(!chosen.length)rememberSelection();
       if(chosen.length===1)lastReceipt={owner:uid,c:challenge,id:localId,source:chosen[0].quelle,start:chosen[0].beginn};
       msg(chosen.length?chosen.length+' Training'+(chosen.length===1?'':'s')+' übernommen.':selected.automatisch?'Automatischer Uhrenimport eingeschaltet.':'Automatischer Uhrenimport ausgeschaltet.');
     }

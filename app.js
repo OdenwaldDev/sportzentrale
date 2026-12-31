@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1081', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1082', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20873,6 +20873,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1082',v:'0.99.1082',datum:'2026-12-31',titel:'Run Club',kurz:'Uhrenimport fortsetzen',punkte:[{t:'Wenn du mehrere Läufe übernimmst und der Import unterbricht, merkt sich der automatische Abgleich bereits übernommene Aufnahmen.'}]},
   {id:'0.99.1081',v:'0.99.1081',datum:'2026-12-31',titel:'Free Run',kurz:'Zeit mit Puls',punkte:[{t:'Nach dem Lauf zeigt ein Ring den Anteil deiner Laufzeit mit Pulsmessung. Darunter siehst du die Dauer pro Zone.'}]},
   {id:'0.99.1080',v:'0.99.1080',datum:'2026-12-31',titel:'Free Run',kurz:'Uhrenpuls nach dem Lauf',punkte:[{t:'Die Auswertung zeigt, wie lange deine Uhr Puls geliefert hat. Mit deiner HFmax siehst du die Zeit pro Zone.'}]},
   {id:'0.99.1079',v:'0.99.1079',datum:'2026-12-31',titel:'Fit-Inn',kurz:'Pulsverlauf mit Uhr',punkte:[{t:'Deine Uhrenmessungen ergänzen die Pulskurve, den Durchschnitt und den Höchstwert im Training. Pausen bleiben in der Kurve sichtbar.'}]},
@@ -89838,6 +89839,21 @@ const P696 = (() => {
         enabled=false;enabledSince=undefined;
       }
       let localId;
+      // Vor der nächsten asynchronen Übergabe sichern. Auch bei Abbruch darf die
+      // alternative Aufnahme des bereits übernommenen Laufs nicht nachrücken.
+      function rememberSelection(){
+        if(!selected.automatisch||!current())return;
+        const config=autoOption(uid,challenge,membership);
+        if(config&&config.since===enabledSince&&(chosen.length||!!config.freeUnreadable!==!!latest.freeUnreadable)){
+          // Auch die alternative Aufnahme überspringen, bis die Serverliste aktualisiert ist.
+          const seen=new Set(Array.isArray(config.seen)?config.seen:[]);
+          for(const row of runs){
+            if(row.extern&&[...completed].some(x=>x===row||sameWorkout(x,row)))seen.add(row.quelle+'/'+row.extern);
+          }
+          const review=runs.some((row,i)=>matches[i]?.gleich===false||holds[i]?.review||(!matches[i]&&!waiting[i]&&!seen.has(row.quelle+'/'+row.extern)&&otherRecording(row,runs)));
+          localStorage.setItem(healthKey(uid,challenge),JSON.stringify({...config,seen:[...seen],review,freeUnreadable:!!latest.freeUnreadable}));
+        }
+      }
       const before=completed.size;
       try{
         for(const [index,r] of chosen.entries()){
@@ -89850,6 +89866,7 @@ const P696 = (() => {
           }
           localId=await T.enqueue(challenge,r,uid);
           completed.add(r);
+          rememberSelection();
           if(popup&&!popup.open)return;
           if(!current())throw new Error('Teilnahme geändert. Öffne den Uhrenimport erneut.');
           runs.forEach((other,i)=>{
@@ -89866,18 +89883,7 @@ const P696 = (() => {
         throw new Error(done+' von '+chosen.length+' Läufen übernommen. '+error.message);
       }
       if(!current())return;
-      if(selected.automatisch){
-        const config=autoOption(uid,challenge,membership);
-        if(config&&config.since===enabledSince&&(chosen.length||!!config.freeUnreadable!==!!latest.freeUnreadable)){
-          // Auch die alternative Aufnahme überspringen, bis die Serverliste aktualisiert ist.
-          const seen=new Set(Array.isArray(config.seen)?config.seen:[]);
-          for(const row of runs){
-            if(row.extern&&[...completed].some(x=>x===row||sameWorkout(x,row)))seen.add(row.quelle+'/'+row.extern);
-          }
-          const review=runs.some((row,i)=>matches[i]?.gleich===false||holds[i]?.review||(!matches[i]&&!waiting[i]&&!seen.has(row.quelle+'/'+row.extern)&&otherRecording(row,runs)));
-          localStorage.setItem(healthKey(uid,challenge),JSON.stringify({...config,seen:[...seen],review,freeUnreadable:!!latest.freeUnreadable}));
-        }
-      }
+      if(!chosen.length)rememberSelection();
       if(chosen.length===1)lastReceipt={owner:uid,c:challenge,id:localId,source:chosen[0].quelle,start:chosen[0].beginn};
       msg(chosen.length?chosen.length+' Training'+(chosen.length===1?'':'s')+' übernommen.':selected.automatisch?'Automatischer Uhrenimport eingeschaltet.':'Automatischer Uhrenimport ausgeschaltet.');
     }
