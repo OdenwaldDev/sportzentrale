@@ -27,10 +27,12 @@
       (ab.summe>0?'+'+goldTxt(ab.summe)+' Gold aus Wertung und Duell':'Deine Woche ist abgerechnet')+'</b></div><button type="button" class="p696sp-knopf" data-spiel="abschluss">Ansehen</button></div>':'';
     return '<div class="p696sp p696sp-seite p696sp-start" data-spiel-start'+(sp.vorbei?'':' data-frisch="team"')+'>'+kopf('696 Run Club',sp.vorbei?'Runde vorbei':'Woche '+esc(sp.woche_nr)+' von '+esc(sp.wochen),ichKnopf)+
       mannschaftsziel(sp,s.tabelle?.zeilen)+
+      (winterPreise(d)&&sp.teilnahme&&!sp.pause&&!d.jugendschutz&&typeof P696Turnier!=='undefined'?
+        '<button type="button" data-spiel="zu-duell" data-cup-start class="cup-start"><small>Top 16 · 13. bis 24. Januar</small><strong>Der 696 Pokal</strong><span>3 Legenden-Packs für den Sieger →</span></button>':'')+
       (Array.isArray(s.tabelle?.zeilen)&&s.tabelle.zeilen.length?clubSpitze(s.tabelle.zeilen):'')+
       '<button type="button" hidden data-go="tab/lauf" data-lauf-weg></button>'+(sp.vorbei?'':ablaufBand(sp))+gestrichenHtml(d,s)+
       jahrPlatz(d,s)+'<div class="rc-packrail">'+
-      (geschenk&&!sp.pause?istWeihnacht(geschenk)?packKarte(geschenk,'Dein Weihnachtspack',geschenkSatz(geschenk,sp.heute),'data-geschenk'):packKarte(geschenk,esc(geschenk.text),'Ein '+esc(STUFE[geschenk.stufe]||'Silber')+'-Pack für alle.'+(geschenk.text!=='Geschenk zu Silvester'?' Frohes neues Jahr.':geschenk.tag===sp.heute?' Morgen gibt es noch eins.':''),'data-geschenk'):'')+
+      (geschenk&&!sp.pause?nullGeschenk(d,s,geschenk)?nullKarte(geschenk):istWeihnacht(geschenk)?packKarte(geschenk,'Dein Weihnachtspack',geschenkSatz(geschenk,sp.heute),'data-geschenk'):packKarte(geschenk,esc(geschenk.text),'Ein '+esc(STUFE[geschenk.stufe]||'Silber')+'-Pack für alle.'+(geschenk.text!=='Geschenk zu Silvester'?' Frohes neues Jahr.':geschenk.tag===sp.heute?' Morgen gibt es noch eins.':''),'data-geschenk'):'')+
       (tages.length&&!sp.pause&&!sp.vorbei?packKarte(tages[0],tages.length>1?tages.length+' Tagespacks warten':'Dein Tagespack',tagespackSatz(sp),'data-tagespack'):'')+
       (startpack&&!sp.pause?packKarte(startpack,'Dein Startpack','Gold und vier zufällige Mitspieler für dein erstes Squad.','data-startpack'):'')+
       (sonntag.length&&!sp.pause?'<div class="p696sp-k p696sp-packkarte" data-sonntag><div class="rc-sunday-art" aria-hidden="true">'+packSvg('bronze',false,'sonntag')+'</div><div><p class="p696sp-lbl">Squad · Wochenziel</p><b>'+sonntag.length+' Bronze-Pack'+(sonntag.length===1?'':'s')+'</b></div>'+ablaufHtml(sonntag[0],sp)+'<button type="button" class="p696sp-gross-knopf" data-spiel="sonntag">'+(sonntag.length===1?'Pack öffnen':'Alle '+sonntag.length+' öffnen')+'</button></div>':'')+
@@ -645,6 +647,48 @@
       li._rangBewegung=li.animate([{transform:'translateY('+dy+'px)',opacity:.35},{transform:'translateY(0)',opacity:1}],{duration:280,easing:'cubic-bezier(.2,.8,.2,1)'});
     });
   }
+  const turnierStand=new WeakMap(),turnierLaedt=new WeakSet();
+  function turnierErlaubt(d,s){
+    return d.jugendschutz===false&&(d.teilnahme&&s.teilnahme||spielerBlick(d,s))&&s.tabTab==='duell';
+  }
+  function turnierPlatz(d,s){
+    if(!turnierErlaubt(d,s))return '';
+    const alt=turnierStand.get(s);
+    return alt?.html&&alt.uid===P696Tracker.owner()&&alt.rolle===window.svRole?.()&&alt.c===d.id?'<div data-turnier-platz>'+alt.html+'</div>':'<div data-turnier-platz hidden></div>';
+  }
+  async function turnierLaden(dlg,d,s){
+    const platz=dlg.querySelector('[data-turnier-platz]'),uid=P696Tracker.owner(),c=d.id;
+    if(!platz||!uid||!s||!turnierErlaubt(d,s)||turnierLaedt.has(platz)||typeof P696Turnier==='undefined'||typeof P696Turnier.html!=='function')return;
+    turnierLaedt.add(platz);
+    const rolle=window.svRole?.();
+    const data=await P696Tracker.rpc('p696_turnier',{c},uid);
+    if(!dlg.open||!platz.isConnected||!dlg.contains(platz)||states.get(d)!==s||c!==d.id||!turnierErlaubt(d,s)||uid!==P696Tracker.owner()||rolle!==window.svRole?.())return;
+    const html=data?P696Turnier.html(data):'';
+    const offen=platz.querySelector('details')?.open;
+    turnierStand.set(s,{uid,html,rolle,c});
+    platz.innerHTML=html||'';
+    platz.hidden=!html;
+    if((offen||s.cupStart||data?.siegerpacks?.length)&&platz.querySelector('details')){
+      platz.querySelector('details').open=true;
+      if(s.cupStart){s.cupStart=false;platz.scrollIntoView({block:'start'})}
+    }
+    for(const btn of platz.querySelectorAll('[data-cup-pack]'))btn.onclick=async()=>{
+      const valid=()=>dlg.open&&platz.isConnected&&dlg.contains(platz)&&states.get(d)===s&&uid===P696Tracker.owner()&&rolle===window.svRole?.()&&turnierErlaubt(d,s);
+      if(!valid()||btn.disabled)return;
+      btn.disabled=true;
+      try{
+        const r=await P696Tracker.rpc('p696_turnier_pack',{c,p_id:btn.dataset.cupPack},uid);
+        if(!valid())return;
+        if(!r||!Object.hasOwn(SONDER,r.sonderkarte))throw Error();
+        const unique=unikatSerie.findIndex(([id])=>id===r.bomber_unikat);
+        btn.textContent=btn.textContent.replace('Öffnen','Ansehen');
+        turnierStand.delete(s);
+        blatt(dlg,'Legenden-Pack','<div class="p696sp-spielkarte sonder '+patchTon(r.sonderkarte)+'">'+heimdruck(r.sonderkarte)+'</div>'+
+          (unique>=0?'<div class="p696sp-spielkarte ub-fund">'+unikatDruck(unique)+'</div>':'')+'<p>In Mörlini gesammelt</p>');
+      }catch{if(valid())platz.querySelector('[role=status]').textContent='Pack erneut versuchen.'}
+      finally{btn.disabled=false}
+    }
+  }
   function tabelleHtml(d,s){
     const optionen=winterPreise(d)?'<button type="button" class="p696sp-preise" data-spiel="preise" aria-label="'+winterPreisTitel()+'"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>':'';
     const titel=kopf('','Tabelle',ichKnopf+optionen);
@@ -678,7 +722,7 @@
       else inhalt=umschalter+wochenKarten(wo)+
         '<details class="rc-week-rules"><summary>Gold &amp; Regeln</summary><p class="p696sp-leise klein">Die besten '+preise.length+' jeder Liste bekommen nach Sonntag '+pt+' Gold. Gleicher Wert, gleicher Platz. In den Minuten zählen höchstens '+esc(wo?.sport_tag_max??90)+' Minuten anderer Sport am Tag.</p></details>';
     }else{
-      inhalt=!du?'<p role="status">Duelle gerade nicht verfügbar.</p>':(s.vorschau?'':duellKarte(du))+
+      inhalt=!du?'<p role="status">Duelle gerade nicht verfügbar.</p>'+turnierPlatz(d,s):(s.vorschau?'':duellKarte(du))+turnierPlatz(d,s)+
         '<p class="p696sp-lbl">Alle Duelle · Woche '+esc(du?.woche_nr??'')+'</p>'+((du?.alle||[]).length?'<ul class="p696sp-liste p696sp-duelle">'+du.alle.map(x=>'<li class="'+(x.meins?'ich':'')+'">'+
           (x.art==='freilos'?'<span>'+esc(x.a)+'</span><b>Freilos</b>':duellBalken(x.a_meter,x.b_meter,x.a||'Ausgetreten',x.b||'Ausgetreten',x.a_id,x.b_id,x.id)+(x.art==='gefordert'?'<small>gefordert</small>':'' ))+'</li>').join('')+'</ul>':
           '<div class="p696sp-k"><p>'+(du?.gelost?'Diese Woche gibt es keine Duelle.':'Die Paarungen stehen ab Dienstag fest.')+'</p></div>')+

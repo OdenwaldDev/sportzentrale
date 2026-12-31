@@ -637,6 +637,14 @@
   }
   const gemSatz=g=>{const x=gemStufen(g);return 'Zu zweit ein '+x.stufe+'-Pack, ab '+x.ab+' '+x.gross+', ab '+x.lagerAb+' einmal pro Woche das Trainingslager.';};
   // 01 Start
+  const nullBild='https://svbsc.kaderwerk.pro/project696/media/696-null.webp';
+  function nullGeschenk(d,s,pk){
+    return d.id==='00000000-0696-4000-8000-000000000002'&&d.jugendschutz===false&&s.spiel.teilnahme&&!s.vorschau&&
+      s.spiel.offen&&!s.spiel.vorbei&&!s.spiel.pause&&s.spiel.heute==='2027-01-01'&&pk.tag===s.spiel.heute&&pk.quelle==='geschenk'&&!pk.geoeffnet;
+  }
+  function nullKarte(pk){
+    return '<button type="button" class="rc-null" data-geschenk data-spiel="oeffnen" data-pack="'+esc(pk.id)+'"><img alt="" src="'+nullBild+'"><span><small>01.01.27 · Mörlini</small><b>Alles auf Null</b><span>Nur heute im Neujahrspack.</span><strong>Pack öffnen →</strong></span></button>';
+  }
   function startHtml(d,s){
     const sp=s.spiel;if(!sp?.teilnahme&&!spielerBlick(d,s))return '';
     if(sp.vor_start)return vorStartHtml(d,s);
@@ -646,7 +654,7 @@
     const wzTxt=wz.erreicht?'Gold-Pack verdient':fehlL===fehl?'noch '+fehl+(fehl===1?' Lauf':' Läufe')+' bis zum Gold-Pack':fehlL?'noch '+fehl+' Einheiten, davon '+fehlL+(fehlL===1?' Lauf':' Läufe'):'noch '+fehl+(fehl===1?' Einheit':' Einheiten')+' bis zum Gold-Pack';
     const zielE=wz.ziel_einheiten||3,balken=Array.from({length:zielE},(_,i)=>'<span class="'+(i<Math.min(wz.einheiten||0,zielE)?'voll':'')+'"></span>').join('');
     const slots=Array.from({length:max},(_,i)=>pw[i]?minipack(pw[i].stufe):minipack('',true)).join('');
-    const liegt=zuerst(sp.packs_offen||[]),geschenk=liegt.find(p=>p.quelle==='geschenk'),tages=liegt.filter(p=>p.quelle==='tag'),startpack=liegt.find(p=>p.quelle==='start'),
+    const liegt=zuerst(sp.packs_offen||[]),geschenk=liegt.find(p=>nullGeschenk(d,s,p))||liegt.find(p=>p.quelle==='geschenk'),tages=liegt.filter(p=>p.quelle==='tag'),startpack=liegt.find(p=>p.quelle==='start'),
       sonntag=liegt.filter(p=>p.quelle==='sonntag'),offen=liegt.filter(p=>p!==geschenk&&p!==startpack&&p.quelle!=='sonntag'&&p.quelle!=='tag');
     const haupt=laufZurueck(d)||(sp.vorbei?'<button type="button" class="p696sp-gross-knopf" data-go="tab/tabelle">Vorläufige Tabelle ansehen</button>':fitAbMorgen(sp,d)?'<div class="p696sp-k p696sp-pause" data-fit-morgen><b>Ab morgen bist du wieder dabei.</b><span class="p696sp-leise">Heute pausierst du noch.</span></div>':sp.pause?'<div class="p696sp-k p696sp-pause"><b>Du pausierst.</b><span class="p696sp-leise">Eintragen und Packs öffnen gehen wieder am Tag nach deiner Fitmeldung.</span></div><button type="button" class="p696sp-gross-knopf" data-spiel="krank">Ich bin wieder fit</button>':
       sp.offen?'<button type="button" class="p696sp-gross-knopf" data-spiel="eintragen">'+ikon('plus',3)+'Einheit eintragen</button>':

@@ -188,6 +188,54 @@
   return {werkzeug:h=>{H=h;},endstandHtml,doppelpassWahl,doppelpassFeld,startZeilen,verlaufKarte,regelTeil,meldungen,tun};
 })();
 
+// Reine Vorschau der Winterrunde. Kein Schreiben von Ergebnissen oder Prämien.
+const P696Turnier=(()=>{
+  function baum(rows,startMs){
+    if(!Array.isArray(rows)||!Number.isFinite(startMs))return [];
+    const liste=rows.filter(x=>x?.id&&Number.isFinite(+x.meter)&&+x.meter>0)
+      .sort((a,b)=>b.meter-a.meter||(a.id<b.id?-1:a.id>b.id?1:0));
+    const ids=new Set(),feld=[];
+    for(const x of liste){
+      if(ids.has(x.id))continue;
+      ids.add(x.id);feld.push({...x,platz:feld.length+1});
+      if(feld.length===16)break;
+    }
+    if(feld.length<16)return [];
+    const seeds=[1,8,4,5,2,7,3,6],dauer=3*86400000;
+    return ['Achtelfinale','Viertelfinale','Halbfinale','Finale'].map((titel,i)=>({
+      titel,start:startMs+i*dauer,ende:startMs+(i+1)*dauer,
+      duelle:Array.from({length:8>>i},(_,n)=>i?{links:null,rechts:null,von:[2*n+1,2*n+2]}:
+        {links:feld[seeds[n]-1],rechts:feld[16-seeds[n]]})
+    }));
+  }
+  const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+  const datum=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit'});
+  const tag=t=>Number.isFinite(+new Date(t))?datum.format(new Date(t)):'';
+  const km=new Intl.NumberFormat('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
+  function html(data){
+    if(!Array.isArray(data?.feld))return '';
+    const preview=data.phase===0||data.phase==='vorschau'||(data.phase==null&&Date.now()<Date.parse(data.start));
+    const rounds=data.runden?.length?data.runden:baum(data.feld,Date.parse(data.start));
+    const title=['Achtelfinale','Viertelfinale','Halbfinale','Finale'];
+    const side=(x,winner,no,bye)=>{
+      if(!x)return '<div class="cup-empty">'+(bye?'Freilos':no?'Sieger Duell '+no:'Platz offen')+'</div>';
+      const best=winner!=null&&winner===x.id;
+      return '<div class="cup-side'+(best?' cup-win':'')+'"><i>'+esc(x.platz)+'</i><span>'+esc(x.name)+'</span>'+
+        (best?'<b aria-label="Gewonnen">✓</b>':'')+(!preview&&Number.isFinite(x.meter)?'<strong>'+km.format(x.meter/1000)+' km</strong>':'')+'</div>';
+    };
+    return '<details class="rc-cup"><summary><small>'+ (preview?'Vorschau · '+Math.min(data.feld.length,16)+'/16':'K.-o. · 696 Run Club')+
+      '</small><strong>Turnierbaum</strong><span aria-hidden="true">⌄</span></summary>'+
+      '<p><b>3 Legenden-Packs für den Sieger</b><br>Ausgabe nach der Prüfung am 25. Januar ab 12 Uhr.</p>'+
+      (data.siegerpacks?.length?'<div class="cup-prizes">'+data.siegerpacks.map((pack,i)=>'<button type="button" data-cup-pack="'+esc(pack.id)+'">Legenden-Pack '+(i+1)+' · '+(pack.geoeffnet?'Ansehen':'Öffnen')+'</button>').join('')+'<span role="status"></span></div>':'')+
+      '<p>'+(preview?'Top 16 nach Laufkilometern. Freie Plätze werden unter aktiven Läufern verlost, zuerst in der Ersten. ':'')+'Vier Runden à drei Tage. Bei Gleichstand zählt die bessere Setzung.</p>'+
+      (rounds.length?'<div class="cup-track" tabindex="0" aria-label="Turnierrunden zum Durchblättern">'+rounds.map((r,i)=>
+        '<section><header><b>'+title[i]+'</b><time>'+tag(r.start)+' bis '+tag(+new Date(r.ende)-1)+'</time></header>'+
+        r.duelle.map((d,j)=>'<article aria-label="Duell '+(j+1)+'">'+side(d.links,d.sieger,i?j*2+1:0,!preview&&!i)+side(d.rechts,d.sieger,i?j*2+2:0,!preview&&!i)+'</article>').join('')+'</section>').join('')+'</div>':'<p>Die Auslosung steht noch aus.</p>')+'</details>';
+  }
+  return {baum,html};
+})();
+if(typeof module!=='undefined'&&module.exports)module.exports=P696Turnier;
+
 /* 696 Spielschicht. Nur in Spielrunden (d.spiel, 465).
    Stufe 1 (0.99.590): Einheit eintragen, Nachweise, Melden, Spielleitung. Server: public.p696_einheit (467), Edge Function laufclub-auslesen.
    Stufe 2 (0.99.600): Packs, Gold, Tabelle, Verlauf mit Daumen, Regeln und Chancen, Krank melden. Server: public.p696_spiel (468).
@@ -447,9 +495,17 @@ const P696Spiel = (() => {
     if(document.querySelector('dialog.p696sp[open][aria-label="Einheit eintragen"]'))return;
     const s=states.get(d),w=s.werte||{},min=Number(w.sport_min)||30,client=crypto.randomUUID();
     const uid=P696Tracker.owner();
-    let gespeichert=null;
+    let gespeichert=null,mitlaufen=false;
     async function packPruefen(){
       if(!sub.open||uid!==P696Tracker.owner())return;
+      if(mitlaufen){
+        sub.danach=async()=>{
+          if(uid!==P696Tracker.owner()||!dlg.open)return;
+          try{await gemeinsamBlatt(dlg,d,refresh,msg);}
+          catch{if(uid===P696Tracker.owner()&&dlg.open)msg('Lauf gespeichert. Mitläufer unter „Gemeinsamer Lauf“ ergänzen.');}
+        };
+        return;
+      }
       const x=await P696Tracker.rpc('p696_spiel',{c:d.id,aktion:'einheit',p:{id:gespeichert}},uid).catch(()=>null);
       if(!sub.open||uid!==P696Tracker.owner())return;
       if(x){
@@ -478,6 +534,7 @@ const P696Spiel = (() => {
       '<div class="p696sp-zwei"><label>Strecke in km<input name="km" inputmode="decimal" autocomplete="off" placeholder="10,2"></label><label>Zeit<input name="dauer" inputmode="text" maxlength="8" autocomplete="off" placeholder="47:10"></label></div>'+
       ((s.spiel?.hand||[]).some(x=>x?.aktiviert&&x.meins!==false&&(!x.besitzer||x.besitzer===uid))?'<p class="p696sp-hinweis" data-aktivekarte>Deine aktive Karte gilt nur für Läufe, die nach dem Aktivieren begonnen haben.</p>':'')+
       '<label>Startzeit (optional)<input type="time" name="uhrzeit" step="60" aria-describedby="laufstart-info"></label>'+
+      '<label class="p696-check"><input type="checkbox" name="mitlaufen"><span>Mit anderen gelaufen</span></label>'+
       '<p id="laufstart-info" class="p696sp-hinweis">Für eine aktive Laufkarte und für ein gemeinsames Foto brauchen wir deine Startzeit. Ohne Uhrzeit bleibt die Karte aktiv, und das Foto zählt nicht für dich.</p>'+
       '<p class="p696sp-schnitt" data-schnitt></p><label class="p696-check"><input type="checkbox" name="laufband"><span>Auf dem Laufband gelaufen</span></label></div>'+
       '<div data-teil="sport" hidden><p class="p696sp-klein">SPORTART</p><div class="p696sp-chips">'+arten+'</div>'+
@@ -498,6 +555,7 @@ const P696Spiel = (() => {
           if(!Number.isFinite(meter)||meter<100)throw new Error('Bitte die Strecke in km eintragen.');
           if(!Number.isFinite(sekunden)||sekunden<60)throw new Error('Bitte die Zeit eintragen, zum Beispiel 47:10.');
           p.uhrzeit=f.get('uhrzeit')||null;
+          if(f.has('mitlaufen')&&!p.uhrzeit)throw Error('Bitte gib eure Startzeit ein.');
           Object.assign(p,{meter,sekunden,laufband:f.get('laufband')==='on',bild:shot.bild,datei_hash:shot.datei_hash});
         }
         if(leseAuftrag!==null){
@@ -515,6 +573,7 @@ const P696Spiel = (() => {
           const r=await P696Tracker.rpc('p696_einheit',{c:d.id,aktion:'eintragen',p},uid);
           if(uid!==P696Tracker.owner()||!sub.open)return;
           gespeichert=r.id;
+          mitlaufen=weg==='screenshot'&&f.has('mitlaufen')&&!r.wiederholt&&r.lauf_status!=='review';
           msg(r.wiederholt?'Schon gespeichert. Es gilt dein erster Eintrag. Bitte prüfe ihn im Verlauf.':r.lauf_status==='review'?'Eingetragen. '+pruefText(r.markiert):(r.markiert||[]).length?'Eingetragen und gezählt. Die Spielleitung schaut sich den Eintrag noch an.':'Eingetragen.');
         }finally{
           form.removeAttribute('aria-busy');
@@ -541,6 +600,7 @@ const P696Spiel = (() => {
     form.insertAdjacentHTML('beforeend','<p class="p696sp-fuss">Eintragen geht nur am selben Tag bis 23:59 Uhr.</p>');
     const zeigen=()=>{
       const weg=form.weg.value;
+      haupt.textContent=weg==='screenshot'&&form.mitlaufen.checked?'Eintragen & Mitläufer wählen':'Eintragen';
       form.querySelectorAll('[data-teil]').forEach(x=>x.hidden=x.dataset.teil!==weg);
       const m=Number(form.minuten.value)||0;
       haupt.disabled=form.hasAttribute('aria-busy')||(weg==='sport'&&m<min);

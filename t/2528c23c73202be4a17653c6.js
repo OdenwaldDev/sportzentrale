@@ -418,13 +418,13 @@
     if(s.jahr==='gesammelt')chapter('Silvester',jahrKarten.map(([id,t],i)=>'<div class="ml-ny" data-motiv="'+id+'" style="background-position:'+i*50+'% center" role="img" aria-label="'+esc(t)+'"></div>'));
     function bindSlots(){
     for(const slot of book.querySelectorAll('.ml-slot:not(:has(.ml-stick))')){
-      const art=slot.querySelector('.p696sp-sk,.rc-print,.ml-ny');if(!art)continue;
+      const art=slot.querySelector('.p696sp-sk,.rc-print,.ml-ny,.ml-null');if(!art)continue;
       const button=document.createElement('button');button.type='button';button.className='ml-stick';
       const label=art.getAttribute('aria-label')||art.querySelector('b')?.textContent||'Karte';
       button.setAttribute('aria-label',label+' ansehen');
       button.onclick=()=>{
         if(owner!==albumOwner(s)||!sub.open)return;
-        if(!art.matches('.rc-print,.ml-archive')){sammelBuch(sub,s,false,art);return}
+        if(!art.matches('.rc-print,.ml-archive,.ml-null')){sammelBuch(sub,s,false,art);return}
         const detail=blatt(sub,label,'<div class="ub-gross">'+art.outerHTML+'</div>');detail.ohneNeuladen=true;
       };
       slot.append(button);
@@ -487,7 +487,11 @@
         }
         const end=pages[at]===last;
         for(const paper of pages.slice(1,-1))if(paper.hasAttribute('data-archive')){pages.splice(pages.indexOf(paper),1);paper.remove()}
-        fillArchive(extra);pages.pop();chapter('Archiv',extra);pages.push(last);
+        fillArchive(extra);pages.pop();
+        if(data.neujahr2027===true&&!book.querySelector('.ml-null')){
+          chapter('Neujahr',['<img class="ml-null" src="'+nullBild+'" alt="Alles auf Null" aria-label="Alles auf Null">']);
+        }
+        chapter('Archiv',extra);pages.push(last);
         at=bookmark!==null&&end?Math.min(bookmark,pages.length-1):end?pages.length-1:Math.min(at,pages.length-1);bookmark=null;
         Object.keys(SONDER).forEach((key,i)=>{
           const gap=special[i]?.querySelector('[aria-label="Noch nicht gesammelt"]');
@@ -863,6 +867,7 @@
   }
   function bind(dlg,d,refresh,msg,zeichnen){
     const sort=dlg.querySelector('[data-rank-sort]'),rangState=states.get(d);
+    if(rangState?.tabTab==='duell')void turnierLaden(dlg,d,rangState).catch(()=>{});
     if(sort&&rangState){
       rangSortieren(sort,!!rangState.letzteZuerst,false);
       sort.onclick=()=>{
@@ -1188,7 +1193,7 @@
         else if(art==='fotofreigabe'||art==='fotoleitung')await fotoFreigabe(d,b,s,zeichnen||refresh,msg);
         else if(art==='werte'){b.disabled=true;await werte(dlg,d,refresh,msg);b.disabled=false;}
         else if(art==='verstanden'){localStorage.setItem(gesehenKey(d,b.dataset.id),'1');b.closest('[data-spiel-gestrichen]')?.remove();if(gestrichenHtml(d,s))zeichnen?.();}
-        else if(art==='zu-duell'){(wahl[d.id]||(wahl[d.id]={})).tab='duell';s.tabTab='duell';dlg.querySelector('[data-go="tab/tabelle"]')?.click();}
+        else if(art==='zu-duell'){s.cupStart=b.hasAttribute('data-cup-start');(wahl[d.id]||(wahl[d.id]={})).tab='duell';s.tabTab='duell';dlg.querySelector('[data-go="tab/tabelle"]')?.click();}
         else if(art==='teamfeed')teamfeed(dlg,d,msg);
         else if(art==='startpack-pruefen'){b.disabled=true;try{await refresh();}finally{b.disabled=false;}}
         else if(art==='oeffnen'){const pk=(s.spiel?.packs_offen||[]).find(x=>x.id===b.dataset.pack);if(pk)packOeffnen(dlg,d,pk,refresh,msg);}
@@ -1204,7 +1209,7 @@
         else if(art==='fordern')fordern(dlg,d,refresh,msg);
         else if(art==='aufgabe')aufgabeBlatt(dlg,d,refresh,msg);
         else if(art==='aufgabe-setzen'){b.disabled=true;await aufgabeSetzen(dlg,d,refresh,msg);b.disabled=false;}
-        else if(art==='gemeinsam'){b.disabled=true;await gemeinsamBlatt(dlg,d,refresh,msg);b.disabled=false;}
+        else if(art==='gemeinsam'){b.disabled=true;try{await gemeinsamBlatt(dlg,d,refresh,msg);}finally{b.disabled=false;}}
         else if(art==='foto'){b.disabled=true;await fotoBlatt(dlg,d,b.dataset.ref,b.dataset.titel,refresh,msg,b);b.disabled=false;}
         else if(art==='tabtab'){(wahl[d.id]||(wahl[d.id]={})).tab=b.dataset.tab;s.tabTab=b.dataset.tab;const sec=b.closest('[data-spiel-tabelle]');
           if(sec){sec.outerHTML=tabelleHtml(d,s);bind(dlg,d,refresh,msg,zeichnen);dlg.querySelector('[data-spiel-tabelle] [data-tab="'+b.dataset.tab+'"]')?.focus();}}
