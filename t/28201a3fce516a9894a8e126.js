@@ -438,23 +438,28 @@ async function i1Art(){
     try{ if(typeof s114Offen==='function'&&await s114Offen())return null; }catch(e){}   // seit 0.99.52: Ist die echte App offen, wirbt die Karte auf der Startseite dafür, nicht das Startbildschirm-Blatt
     return i1Faellig('app')?'app':null;
   }
-  return null; // Der einmalige Hinweis läuft unabhängig vom Installationsblatt.
+  return null; // Der wöchentliche Hinweis läuft unabhängig vom Installationsblatt.
 }
 
 // Nur die Anzeige merken. Das ist keine Einwilligung und kein Gerätestatus.
-const pushGesehen=new Set();
-function pushTermin(id){
-  if(pushGesehen.has(id))return true;
-  try{return Number(localStorage.getItem('sv_push_woche:'+id))>0}catch{return false}
+const pushGesehen=new Map();
+function pushStand(id){
+  let at=pushGesehen.get(id)||0;
+  try{at=Math.max(at,Number(localStorage.getItem('sv_push_woche:'+id))||0)}catch{}
+  return at;
 }
-function pushMerken(id){
-  pushGesehen.add(id);
-  try{localStorage.setItem('sv_push_woche:'+id,'1')}catch{}
+function pushTermin(id){
+  const at=pushStand(id),now=Date.now();
+  return at>1&&at<=now&&now-at<7*864e5;
+}
+function pushMerken(id,at=Date.now()){
+  pushGesehen.set(id,at);
+  try{localStorage.setItem('sv_push_woche:'+id,String(at))}catch{}
 }
 async function pushHinweisSpeichern(id,sport=false){
   if(typeof SVB==='undefined'||pushKonto()!==id)return;
   try{
-    const p={'push:gesehen':true};
+    const p={'push:gesehen':true,'push:zeit':pushStand(id)};
     if(sport)p['sport:einstieg']=true;
     const {data,error}=await SVB.sb.rpc('lernen_setzen',{p});
     if(!error&&data?.['push:gesehen']&&pushKonto()===id&&typeof N2!=='undefined'&&N2.requestUid===id&&N2.me)
