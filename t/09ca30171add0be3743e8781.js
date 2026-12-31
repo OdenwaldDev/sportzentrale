@@ -1107,13 +1107,12 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null,onWatchSample=n
     if(current!==link)return;
     if(suspended()){wake();return}
     if(!valid()){stop();return}
-    if(error?.code==='account'){stop(source.apple?'Health mit diesem Konto verbinden.':'');return}
-    if(!link.seen&&!source.apple){stop('696 auf der Uhr starten, Puls erlauben, dann Herz → Teilen. Hier erneut verbinden.');return}
+    if(error?.code==='account'||error?.message==='Health-Konto prüfen'){stop('Health mit diesem Konto verbinden.');return}
     clearTimeout(link.expiry);
     if(!value.hidden){value.hidden=true;value.textContent='';onGap?.()}
     beginRetry();
     if(expired()){stop('Uhr getrennt.');return}
-    const hint=source.apple?fwAppleWatchHint(error?.code||(link.seen?'waiting':'')):'Verbinde Uhr erneut …';
+    const hint=source.apple?fwAppleWatchHint(error?.code||(link.seen?'waiting':'')):link.seen?'Verbinde Uhr erneut …':'Starte 696 auf der Uhr. Tippe auf Puls, dann auf das Herz und „Teilen“. Die Suche läuft weiter.';
     if(status.textContent!==hint)status.textContent=hint;
    };
    const poll=async()=>{

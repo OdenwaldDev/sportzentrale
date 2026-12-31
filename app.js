@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1100', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1101', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20887,6 +20887,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1101',v:'0.99.1101',datum:'2026-12-31',titel:'Puls von der Uhr',kurz:'Mehr Zeit zum Verbinden',punkte:[{t:'Die Laufansicht sucht weiter, während du den Puls auf der Galaxy Watch freigibst.'}]},
   {id:'0.99.1100',v:'0.99.1100',datum:'2026-12-31',titel:'Uhrenhilfe',kurz:'Weiter nach dem Store-Wechsel',punkte:[{t:'Wenn die App neu startet, kannst du innerhalb von 30 Minuten beim letzten Testschritt weitermachen.'}]},
   {id:'0.99.1099',v:'0.99.1099',datum:'2026-12-31',titel:'Jetzt verbinden',kurz:'Deine Uhr im Training',punkte:[{t:'Die Einrichtung zeigt dir den passenden Weg für dein Handy.'}]},
   {id:'0.99.1098',v:'0.99.1098',datum:'2026-12-31',titel:'Live-Puls',kurz:'Deine Uhr einrichten',punkte:[{t:'Nach der Health-Auswahl führt dich die Anleitung auf unterstützten Geräten durch die Schritte auf deiner Uhr.'}]},
@@ -27141,12 +27142,12 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
    }
    const pages=ios?[
     ['TestFlight','Installiere TestFlight auf diesem iPhone. Falls es schon installiert ist, gehe weiter.','Zum App Store','https://apps.apple.com/de/app/testflight/id899247664'],
-    ['SVBSC testen','Nimm die Einladung an und installiere SVBSC. Der öffentliche Test enthält nicht immer die Uhr.','Einladung öffnen',stand.testflight],
+    ['SVBSC testen','Nimm die Einladung an und installiere SVBSC. Prüfe, ob TestFlight die Watch-App anbietet.','Einladung öffnen',stand.testflight],
     ['Auf die Watch','In TestFlight unter SVBSC › Informationen die Watch-App installieren. Fehlt sie, ist für dich noch kein passender Build verfügbar.']
    ]:[
     ['Testgruppe','Wähle dein Konto aus dem Play Store und bestätige „Gruppe beitreten“.','Google-Gruppe öffnen',stand.gruppe],
-    ['Tester werden','Bestätige die Teilnahme mit demselben Konto. Der Handytest schaltet den internen Uhrentest nicht frei.','Zum Play-Test','https://play.google.com/apps/testing/pro.kaderwerk.svbsc'],
-    ['SVBSC installieren','Aktualisiere SVBSC. Prüfe bei den Geräten, ob die Uhr angeboten wird.','Play Store öffnen','https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc']
+    ['Tester werden','Handy und Uhr nutzen dieselbe Testgruppe. Bestätige mit deinem Play-Konto oder gehe weiter, wenn du schon Tester bist.','Zum Play-Test','https://play.google.com/apps/testing/pro.kaderwerk.svbsc'],
+    ['SVBSC installieren','Wähle im Play Store bei SVBSC deine Uhr aus. Fehlt sie, prüfe das Konto und die Verfügbarkeit für dein Modell.','Play Store öffnen','https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc']
    ];
    function page(n){
     betaStand(null);
@@ -48346,13 +48347,12 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null,onWatchSample=n
     if(current!==link)return;
     if(suspended()){wake();return}
     if(!valid()){stop();return}
-    if(error?.code==='account'){stop(source.apple?'Health mit diesem Konto verbinden.':'');return}
-    if(!link.seen&&!source.apple){stop('696 auf der Uhr starten, Puls erlauben, dann Herz → Teilen. Hier erneut verbinden.');return}
+    if(error?.code==='account'||error?.message==='Health-Konto prüfen'){stop('Health mit diesem Konto verbinden.');return}
     clearTimeout(link.expiry);
     if(!value.hidden){value.hidden=true;value.textContent='';onGap?.()}
     beginRetry();
     if(expired()){stop('Uhr getrennt.');return}
-    const hint=source.apple?fwAppleWatchHint(error?.code||(link.seen?'waiting':'')):'Verbinde Uhr erneut …';
+    const hint=source.apple?fwAppleWatchHint(error?.code||(link.seen?'waiting':'')):link.seen?'Verbinde Uhr erneut …':'Starte 696 auf der Uhr. Tippe auf Puls, dann auf das Herz und „Teilen“. Die Suche läuft weiter.';
     if(status.textContent!==hint)status.textContent=hint;
    };
    const poll=async()=>{
@@ -74460,10 +74460,10 @@ function fwWatchToggle(){
   }catch(error){
    if(n!==sequence)return;
    if(!valid()){stop();return}
-   if(error?.code==='account'){
+   if(error?.code==='account'||error?.message==='Health-Konto prüfen'){
     stop();
     const status=host.querySelector('.fw-gurt [role=status]');
-    if(status&&source.apple)status.textContent='Health mit diesem Konto verbinden.';
+    if(status)status.textContent='Health mit diesem Konto verbinden.';
     return;
    }
    watch.hint=source.apple?fwAppleWatchHint(error?.code):'';
@@ -74499,7 +74499,7 @@ function fwGurtZeigen(){
  b.disabled=!!FW.koppelt;
  b.toggleAttribute('data-linked',!!FW.gurt);
  b.textContent=FW.koppelt?'Verbinde …':FW.gurt?'Trennen':FW.gurtInfo?'Neu verbinden':'Sensor verbinden';
- const info=watch?(value?'Letzter Uhrenwert':watch.hint|| (watch.missing?'Kein Uhrenwert · Training geht weiter':'Warte auf Uhrenwert')):FW.gurtInfo||'Live-Anzeige · ohne Speicherung';
+ const info=watch?(value?'Letzter Uhrenwert':watch.hint|| (watch.missing?(watch.name==='Galaxy Watch'?'Kein Uhrenwert · Auf der Uhr Herz und „Teilen“ antippen.':'Kein Uhrenwert · Training geht weiter'):'Warte auf Uhrenwert')):FW.gurtInfo||'Live-Anzeige · ohne Speicherung';
  if(status.textContent!==info)status.textContent=info;
  const current=h.querySelector('[data-now-bpm]');current.hidden=!value;
  current.textContent=value?value+' bpm':'';

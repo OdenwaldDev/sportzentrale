@@ -577,4 +577,5 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1101',v:'0.99.1101',datum:'2026-12-31',titel:'Puls von der Uhr',kurz:'Mehr Zeit zum Verbinden',punkte:[{t:'Die Laufansicht sucht weiter, während du den Puls auf der Galaxy Watch freigibst.'}]},
   {id:'0.99.1100',v:'0.99.1100',datum:'2026-12-31',titel:'Uhrenhilfe',kurz:'Weiter nach dem Store-Wechsel',punkte:[{t:'Wenn die App neu startet, kannst du innerhalb von 30 Minuten beim letzten Testschritt weitermachen.'}]},

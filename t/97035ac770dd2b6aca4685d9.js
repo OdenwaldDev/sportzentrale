@@ -93,10 +93,10 @@ function fwWatchToggle(){
   }catch(error){
    if(n!==sequence)return;
    if(!valid()){stop();return}
-   if(error?.code==='account'){
+   if(error?.code==='account'||error?.message==='Health-Konto prüfen'){
     stop();
     const status=host.querySelector('.fw-gurt [role=status]');
-    if(status&&source.apple)status.textContent='Health mit diesem Konto verbinden.';
+    if(status)status.textContent='Health mit diesem Konto verbinden.';
     return;
    }
    watch.hint=source.apple?fwAppleWatchHint(error?.code):'';
@@ -132,7 +132,7 @@ function fwGurtZeigen(){
  b.disabled=!!FW.koppelt;
  b.toggleAttribute('data-linked',!!FW.gurt);
  b.textContent=FW.koppelt?'Verbinde …':FW.gurt?'Trennen':FW.gurtInfo?'Neu verbinden':'Sensor verbinden';
- const info=watch?(value?'Letzter Uhrenwert':watch.hint|| (watch.missing?'Kein Uhrenwert · Training geht weiter':'Warte auf Uhrenwert')):FW.gurtInfo||'Live-Anzeige · ohne Speicherung';
+ const info=watch?(value?'Letzter Uhrenwert':watch.hint|| (watch.missing?(watch.name==='Galaxy Watch'?'Kein Uhrenwert · Auf der Uhr Herz und „Teilen“ antippen.':'Kein Uhrenwert · Training geht weiter'):'Warte auf Uhrenwert')):FW.gurtInfo||'Live-Anzeige · ohne Speicherung';
  if(status.textContent!==info)status.textContent=info;
  const current=h.querySelector('[data-now-bpm]');current.hidden=!value;
  current.textContent=value?value+' bpm':'';

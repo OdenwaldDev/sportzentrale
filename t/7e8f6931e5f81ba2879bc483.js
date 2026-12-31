@@ -653,12 +653,12 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
    }
    const pages=ios?[
     ['TestFlight','Installiere TestFlight auf diesem iPhone. Falls es schon installiert ist, gehe weiter.','Zum App Store','https://apps.apple.com/de/app/testflight/id899247664'],
-    ['SVBSC testen','Nimm die Einladung an und installiere SVBSC. Der öffentliche Test enthält nicht immer die Uhr.','Einladung öffnen',stand.testflight],
+    ['SVBSC testen','Nimm die Einladung an und installiere SVBSC. Prüfe, ob TestFlight die Watch-App anbietet.','Einladung öffnen',stand.testflight],
     ['Auf die Watch','In TestFlight unter SVBSC › Informationen die Watch-App installieren. Fehlt sie, ist für dich noch kein passender Build verfügbar.']
    ]:[
     ['Testgruppe','Wähle dein Konto aus dem Play Store und bestätige „Gruppe beitreten“.','Google-Gruppe öffnen',stand.gruppe],
-    ['Tester werden','Bestätige die Teilnahme mit demselben Konto. Der Handytest schaltet den internen Uhrentest nicht frei.','Zum Play-Test','https://play.google.com/apps/testing/pro.kaderwerk.svbsc'],
-    ['SVBSC installieren','Aktualisiere SVBSC. Prüfe bei den Geräten, ob die Uhr angeboten wird.','Play Store öffnen','https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc']
+    ['Tester werden','Handy und Uhr nutzen dieselbe Testgruppe. Bestätige mit deinem Play-Konto oder gehe weiter, wenn du schon Tester bist.','Zum Play-Test','https://play.google.com/apps/testing/pro.kaderwerk.svbsc'],
+    ['SVBSC installieren','Wähle im Play Store bei SVBSC deine Uhr aus. Fehlt sie, prüfe das Konto und die Verfügbarkeit für dein Modell.','Play Store öffnen','https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc']
    ];
    function page(n){
     betaStand(null);
