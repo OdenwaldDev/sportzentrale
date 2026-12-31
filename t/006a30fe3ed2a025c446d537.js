@@ -152,7 +152,7 @@ async function s102Antwort(i){
       if(other)other.disabled=true;
       try{
       // Seit 0.99.66: Absage zu Training und Spiel nur mit Grund (svm117.js)
-      if(b.dataset.s102a === 'nein' && typeof s117AbsageWenn === 'function'){ try{ if(await s117AbsageWenn(f.id, w => { f.antwort = w; i.info = w === 'ja' ? 'Du hast zugesagt.' : 'Du hast abgesagt.'; mal(); },aktiv)) return; }catch(e){if(aktiv())kToast('Bitte versuche es erneut.');return} }
+      if(b.dataset.s102a === 'nein' && typeof s117AbsageWenn === 'function'){ try{ if(await s117AbsageWenn(f.id, w => { f.antwort = w; i.info = w === 'ja' ? 'Du hast zugesagt.' : 'Du hast abgesagt.'; mal(); },aktiv,i)) return; }catch(e){if(aktiv())kToast('Bitte versuche es erneut.');return} }
       if(!aktiv())return;
       try{ const r = await SVB.sb.rpc('frage_antwort', { p_id:f.id, p_wert:b.dataset.s102a, p_via:'app' }); if(!aktiv())return; if(r.error) throw r.error; f.antwort = b.dataset.s102a;
         i.info = f.antwort === 'ja' ? 'Du hast zugesagt.' : 'Du hast abgesagt.'; mal(); kToast(f.antwort === 'ja' ? 'Zusage ist gespeichert.' : 'Absage ist gespeichert.');

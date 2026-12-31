@@ -132,7 +132,7 @@ async function min153EvAntwort(i, ep){
       if(other)other.disabled=true;
       try{
       // Veranstaltungen brauchen keinen Grund; s117AbsageWenn fragt den Server und öffnet nur bei Training und Spiel das Fenster
-      if(w === 'nein' && typeof s117AbsageWenn === 'function'){ try{ if(await s117AbsageWenn(f.id, x => { f.antwort = x; ep.antwort = x; mal(); },aktiv)) return; }catch(e){if(aktiv())kToast('Bitte versuche es erneut.');return} }
+      if(w === 'nein' && typeof s117AbsageWenn === 'function'){ try{ if(await s117AbsageWenn(f.id, x => { f.antwort = x; ep.antwort = x; mal(); },aktiv,i)) return; }catch(e){if(aktiv())kToast('Bitte versuche es erneut.');return} }
       if(!aktiv())return;
       try{ const r = await SVB.sb.rpc('frage_antwort', { p_id:f.id, p_wert:w, p_via:'app' }); if(!aktiv())return; if(r.error) throw r.error; f.antwort = w; ep.antwort = w; mal();
         kToast(w === 'ja' ? 'Zusage ist gespeichert.' : 'Absage ist gespeichert.');

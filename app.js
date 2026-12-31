@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1087', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1088', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18667,9 +18667,9 @@ function kalDetail(id){
 // Eine offene Terminfrage gehört genau zu diesem Konto und diesem Dialog.
 function kalAntwortAktiv(box){
   const konto=()=>typeof SVU==='undefined'?null:SVU?.id;
-  const id=konto(),modal=box.closest('#modal');
+  const id=konto(),modal=box.closest('#modal'),overlay=modal?.closest('#overlay');
   return ()=>{
-    if(!box.isConnected||!modal||modal!==document.getElementById('modal')||!modal.contains(box))return false;
+    if(!box.isConnected||(overlay&&!overlay.classList.contains('open'))||!modal||modal!==document.getElementById('modal')||!modal.contains(box))return false;
     if(!id||konto()!==id||window.__svbcOut||
        (window.__SVBC_USER?.id&&window.__SVBC_USER.id!==id)||
        (window.SVBC?.profile?.id&&window.SVBC.profile.id!==id)){
@@ -20887,6 +20887,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1088',v:'0.99.1088',datum:'2026-12-31',titel:'Termine',kurz:'Absagen im Kalender',punkte:[{t:'Beim Absagen siehst du den Termin. Während deine Antwort gespeichert wird, sind beide Tasten gesperrt. Bei einem Fehler bleibt die Eingabe im offenen Fenster erhalten.'}]},
   {id:'0.99.1087',v:'0.99.1087',datum:'2026-12-31',titel:'Termine',kurz:'Deine Antwort auf einen Blick',punkte:[{t:'Erst nach dem Speichern erscheint ein Häkchen bei deiner Zu- oder Absage. Ein weiterer Tipp auf dieselbe Antwort sendet sie nicht doppelt.'}]},
   {id:'0.99.1086',v:'0.99.1086',datum:'2026-12-31',titel:'Run Club',kurz:'Verbindung zur Uhr',punkte:[{t:'Antwortet die Uhr nicht, siehst du den nächsten Verbindungsversuch. Nach einer Minute ohne Erfolg kannst du die Uhr neu verbinden.'}]},
   {id:'0.99.1085',v:'0.99.1085',datum:'2026-12-31',titel:'Fit-Inn',kurz:'Pulssignal im Blick',punkte:[{t:'Wenn die Uhr oder der Sensor keine aktuellen Werte mehr liefert, siehst du das auch bei zugeklappter Pulsanzeige. Dein Training läuft weiter.'}]},
@@ -41471,7 +41472,7 @@ async function s102Antwort(i){
       if(other)other.disabled=true;
       try{
       // Seit 0.99.66: Absage zu Training und Spiel nur mit Grund (svm117.js)
-      if(b.dataset.s102a === 'nein' && typeof s117AbsageWenn === 'function'){ try{ if(await s117AbsageWenn(f.id, w => { f.antwort = w; i.info = w === 'ja' ? 'Du hast zugesagt.' : 'Du hast abgesagt.'; mal(); },aktiv)) return; }catch(e){if(aktiv())kToast('Bitte versuche es erneut.');return} }
+      if(b.dataset.s102a === 'nein' && typeof s117AbsageWenn === 'function'){ try{ if(await s117AbsageWenn(f.id, w => { f.antwort = w; i.info = w === 'ja' ? 'Du hast zugesagt.' : 'Du hast abgesagt.'; mal(); },aktiv,i)) return; }catch(e){if(aktiv())kToast('Bitte versuche es erneut.');return} }
       if(!aktiv())return;
       try{ const r = await SVB.sb.rpc('frage_antwort', { p_id:f.id, p_wert:b.dataset.s102a, p_via:'app' }); if(!aktiv())return; if(r.error) throw r.error; f.antwort = b.dataset.s102a;
         i.info = f.antwort === 'ja' ? 'Du hast zugesagt.' : 'Du hast abgesagt.'; mal(); kToast(f.antwort === 'ja' ? 'Zusage ist gespeichert.' : 'Absage ist gespeichert.');
@@ -51146,45 +51147,72 @@ function s116Modell(){ const P=document.getElementById('panel-model'); if(!P||!s
    Wer in der Mitteilung selbst auf Nein tippt, bekommt gleich danach die Bitte um den Grund (./#absage=<Frage>), die dieses Fenster öffnet.
    ===================================================================== */
 const S117_GRUND=[['arbeit','Arbeit oder Schicht'],['krank','Krank'],['verletzt','Verletzt'],['uni','Schule oder Uni'],['urlaub','Urlaub'],['familie','Familie'],['zweite','Spiele in der Zweiten'],['privat','Privat']];
-const S117={frage:null,grund:'',fertig:null};
-async function s117Noetig(id){ try{ const r=await SVB.sb.rpc('frage_grund_noetig',{p_id:id}); return !r.error&&r.data===true; }catch(e){ return false; } }
-function s117Absage(id,fertig){
-  S117.frage=id; S117.grund=''; S117.fertig=typeof fertig==='function'?fertig:null;
-  const M=svModal(`<div class="s117"><h2>Warum kannst du nicht?</h2>
-    <p class="note">Dein Trainer plant mit dir. Sag ihm kurz, was los ist, er sieht den Grund in seiner Übersicht.</p>
+
+async function s117Noetig(id){
+  const r=await SVB.sb.rpc('frage_grund_noetig',{p_id:id});
+  if(r.error||typeof r.data!=='boolean')throw Error('Frage nicht erreichbar');
+  return r.data;
+}
+function s117Absage(id,fertig,termin){
+  const S117={grund:'',fertig:typeof fertig==='function'?fertig:null};
+  const datum=/^\d{4}-\d{2}-\d{2}$/.test(termin?.d||'')?termin.d.split('-').reverse().join('.'):'';
+  const zeit=/^\d{2}:\d{2}/.test(termin?.z||'')?termin.z.slice(0,5)+'\u00a0Uhr':'';
+  const kontext=[termin?.t,datum,zeit].filter(Boolean).join(' · ');
+  const M=svModal(`<div class="s117"><header>${kontext?'<p>'+svEsc(kontext)+'</p>':''}<h2>Warum kannst du nicht?</h2></header>
+    <p class="note">Dein Trainerteam sieht deinen Grund und deine Notiz.</p>
     <div class="s117-g" role="group" aria-label="Grund">${S117_GRUND.map(([k,t])=>`<button type="button" class="chip" data-s117g="${k}" aria-pressed="false">${svEsc(t)}</button>`).join('')}</div>
     <label class="s117-l" for="s117n">Kurz dazu <small id="s117h">(freiwillig)</small></label>
-    <textarea id="s117n" maxlength="200" rows="3" placeholder="Zum Beispiel: Spätschicht bis 22 Uhr"></textarea>
+    <textarea id="s117n" maxlength="200" rows="3" placeholder="Zum Beispiel Spätschicht"></textarea>
     <label class="svt-cb s117-e" id="s117e" hidden><input type="checkbox" id="s117ek"><span>Ich bin einverstanden, dass mein Trainerteam diesen Grund sieht. Er wird zum Saisonende gelöscht. Wenn du das nicht möchtest, wähle Privat.</span></label>
     <p class="s117-f" id="s117f" role="alert" hidden></p>
     <div class="btnrow"><button type="button" class="btn" id="s117ok" disabled>Absage senden</button><button type="button" class="btn ghost" id="s117ja">Ich komme doch</button></div></div>`);
+  const panel=M.querySelector('.s117'),aktiv=kalAntwortAktiv(panel),ja=M.querySelector('#s117ja');
+  let saving=false;
   const ta=M.querySelector('#s117n'), ok=M.querySelector('#s117ok'), h=M.querySelector('#s117h'), f=M.querySelector('#s117f');
   const ew=M.querySelector('#s117e'), ek=M.querySelector('#s117ek'), ges=()=>S117.grund==='krank'||S117.grund==='verletzt'; ek.onchange=()=>pruef();   // 0.99.326: Gesundheitsgründe nur mit Einwilligung
-  const pruef=()=>{ const privat=S117.grund==='privat', n=ta.value.trim().length; h.textContent=privat?'(bei Privat bitte ein paar Worte, mindestens 10 Zeichen)':'(freiwillig)'; ew.hidden=!ges(); ok.disabled=!S117.grund||(privat&&n<10)||(ges()&&!ek.checked); };
-  M.querySelectorAll('[data-s117g]').forEach(b=>b.onclick=()=>{ S117.grund=b.dataset.s117g; M.querySelectorAll('[data-s117g]').forEach(x=>{ const an=x===b; x.classList.toggle('on',an); x.setAttribute('aria-pressed',an?'true':'false'); }); f.hidden=true; pruef(); if(S117.grund==='privat')ta.focus(); });
+  const pruef=()=>{ const privat=S117.grund==='privat', n=ta.value.trim().length; h.textContent=privat?'(bei Privat bitte ein paar Worte, mindestens 10 Zeichen)':'(freiwillig)'; ew.hidden=!ges(); ok.disabled=saving||!S117.grund||(privat&&n<10)||(ges()&&!ek.checked); };
+  M.querySelectorAll('[data-s117g]').forEach(b=>b.onclick=()=>{ if(saving||!aktiv())return; if(S117.grund!==b.dataset.s117g)ek.checked=false; S117.grund=b.dataset.s117g; M.querySelectorAll('[data-s117g]').forEach(x=>{ const an=x===b; x.classList.toggle('on',an); x.setAttribute('aria-pressed',an?'true':'false'); }); f.hidden=true; pruef(); if(S117.grund==='privat')ta.focus(); });
   ta.oninput=pruef;
   const zu=()=>{ try{ document.getElementById('svClose').click(); }catch(e){ try{ closeModal(); }catch(x){} } };
   const neu=()=>{ try{ if(typeof frLaden==='function')frLaden(true).then(()=>{ try{ frKarte(); }catch(e){} }); }catch(e){} try{ if(svCurTab()==='kalender'&&typeof kalRender==='function')kalRender(); }catch(e){} };
-  ok.onclick=async()=>{ ok.disabled=true;
-    try{ const r=await SVB.sb.rpc('frage_grund2',{p_id:id,p_grund:S117.grund,p_notiz:ta.value.trim()||null,p_gesund_ok:ges()&&ek.checked}); if(r.error)throw r.error;
-      const cb=S117.fertig; zu(); kToast('Absage ist gespeichert. Dein Trainer sieht den Grund.'); try{ cb&&cb('nein'); }catch(e){} neu(); }
-    catch(e){ f.textContent=String((e&&e.message)||e).replace(/^.*?:\s*/,''); f.hidden=false; pruef(); } };
-  M.querySelector('#s117ja').onclick=async()=>{ const cb=S117.fertig;
-    try{ const r=await SVB.sb.rpc('frage_antwort',{p_id:id,p_wert:'ja',p_via:'app'}); if(r.error)throw r.error; zu(); kToast('Danke, du bist dabei.'); try{ cb&&cb('ja'); }catch(e){} neu(); }
-    catch(e){ f.textContent=String((e&&e.message)||e).replace(/^.*?:\s*/,''); f.hidden=false; } };
+  const senden=async zusage=>{
+    if(saving||!aktiv()||(!zusage&&ok.disabled))return;
+    saving=true;f.hidden=true;
+    const action=zusage?ja:ok,label=action.textContent;
+    action.textContent='Speichert …';
+    panel.setAttribute('aria-busy','true');
+    const controls=panel.querySelectorAll('button,textarea,input');
+    controls.forEach(el=>el.disabled=true);
+    try{
+      const r=zusage?await SVB.sb.rpc('frage_antwort',{p_id:id,p_wert:'ja',p_via:'app'}):
+        await SVB.sb.rpc('frage_grund2',{p_id:id,p_grund:S117.grund,p_notiz:ta.value.trim()||null,p_gesund_ok:ges()&&ek.checked});
+      if(r.error)throw r.error;
+    }catch(e){
+      if(!aktiv())return;
+      saving=false;controls.forEach(el=>el.disabled=false);pruef();
+      panel.removeAttribute('aria-busy');action.textContent=label;
+      f.textContent='Speichern nicht bestätigt. Bitte erneut versuchen.';f.hidden=false;return;
+    }
+    if(!aktiv())return;
+    zu();kToast(zusage?'Danke, du bist dabei.':'Absage ist gespeichert. Dein Trainer sieht den Grund.');
+    try{S117.fertig?.(zusage?'ja':'nein')}catch(e){}
+    neu();
+  };
+  ok.onclick=()=>senden(false);
+  ja.onclick=()=>senden(true);
   return M;
 }
 // Öffnet das Fenster, wenn die Frage einen Grund braucht. Gibt zurück, ob es das getan hat.
-async function s117AbsageWenn(id,fertig,aktiv){
+async function s117AbsageWenn(id,fertig,aktiv,termin){
   const noetig=await s117Noetig(id);
   if(aktiv&&!aktiv())return true;
   if(!noetig)return false;
-  s117Absage(id,fertig);return true;
+  s117Absage(id,fertig,termin);return true;
 }
 
 // Alle Wege zur Antwort laufen über svFrageAntwort (Startseite, Mitteilung in der App)
 { const _fa117=svFrageAntwort; svFrageAntwort=async function(id,wert,via){
-  if(wert==='nein'&&via!=='push'){ try{ if(await s117AbsageWenn(id))return false; }catch(e){} }
+  if(wert==='nein'&&via!=='push'){ try{ if(await s117AbsageWenn(id))return false; }catch(e){ kToast('Absage nicht gesendet. Bitte erneut versuchen.');return false; } }
   const ok=await _fa117.apply(this,arguments);
   if(ok&&wert==='ja'&&via!=='push'){ try{ if(await s117Noetig(id))kToast('Danke, du bist dabei.'); }catch(e){} }
   // Nein direkt in der Mitteilung: Die Absage ist gespeichert, der Grund fehlt noch. Ist die App offen, gleich danach fragen.
@@ -51202,7 +51230,7 @@ window.addEventListener('hashchange',e=>{ let h=''; try{ h=new URL(e.newURL).has
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{ const t=e.data&&e.data.svbcZiel; if(typeof t==='string')s117AusAdresse(t); });
 if(/^#absage=/.test(S117_START))s117AusAdresse(S117_START);
 
-(function(){ try{ const s=document.createElement('style'); s.id='svm117css'; s.textContent="/* Beta 0.99.66 · Absage mit Grund */\n.s117 h2{margin:0 0 6px;}\n.s117-g{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 16px;}\n.s117-g .chip{min-height:44px;padding:10px 14px!important;font-size:15px;}\n.s117 .btnrow .btn{min-height:46px;}\n.s117-l{display:block;font-weight:700;font-size:14px;margin:0 0 6px;} .s117-l small{font-weight:500;opacity:.75;}\n.s117 textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line,rgba(127,127,127,.4));background:var(--card,transparent);color:inherit;resize:vertical;}\n.s117-f{margin:10px 0 0;color:#dc2626;font-size:14px;}\n.s117 .btnrow{margin-top:16px;}\n\n.s117-e{align-items:flex-start;margin:0 0 12px;line-height:1.4;} .s117-e[hidden]{display:none;} .s117-e input{margin-top:2px;}\n"; document.head.appendChild(s); }catch(e){} })();
+(function(){ try{ const s=document.createElement('style'); s.id='svm117css'; s.textContent="/* Beta 0.99.66 · Absage mit Grund */\n.s117 h2{margin:0 0 6px;}\n.s117-g{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 16px;}\n.s117-g .chip{min-height:44px;padding:10px 14px!important;font-size:15px;}\n.s117 .btnrow .btn{min-height:46px;}\n.s117-l{display:block;font-weight:700;font-size:14px;margin:0 0 6px;} .s117-l small{font-weight:500;opacity:.75;}\n.s117 textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line,rgba(127,127,127,.4));background:var(--card,transparent);color:inherit;resize:vertical;}\n.s117-f{margin:10px 0 0;color:#dc2626;font-size:14px;}\n.s117 .btnrow{margin-top:16px;}\n\n.s117-e{align-items:flex-start;margin:0 0 12px;line-height:1.4;} .s117-e[hidden]{display:none;} .s117-e input{margin-top:2px;}\n\nhtml body #modal:has(>.s117){background:#172021!important;color:#f6faf8!important;padding:0!important;overflow-y:auto;max-width:min(100%,520px)!important;margin-inline:auto;position:relative}\n#modal .s117{padding:0 16px 18px;font:500 15px/1.4 InterV,system-ui}\n#modal .s117 header{margin:0 -16px 14px;padding:58px 16px 16px;background:linear-gradient(0deg,#172021 0%,#101b1dbd 55%,#101b1d3d),url('partner/stadion-rasen.webp') center 58%/cover}\n#modal:has(>.s117) #svClose{position:absolute;right:10px;top:8px;min-width:44px;min-height:44px}\n#modal .s117 header p{text-wrap:balance;font-size:13px;font-weight:650;color:#d4e9cb;margin:0 0 6px;overflow-wrap:anywhere}\n#modal .s117 header h2{color:#fff;font:800 clamp(26px,7vw,34px)/1.04 BarlowC,system-ui;margin:0;text-wrap:balance}\n#modal .s117 .note,#modal .s117-l small{color:#c6d3d0;opacity:1;font-size:14px}\n#modal .s117-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}\n#modal .s117-g button.chip,#modal .s117 .btnrow button.btn{\n border:1px solid #ffffff20!important;border-radius:13px!important;background:#263334!important;\n color:#f6faf8!important;padding:9px 5px!important;font:600 14px/1.25 InterV,system-ui!important;\n white-space:normal!important;text-wrap:balance;min-height:46px;justify-content:center;text-align:center\n}\n#modal .s117-g button.chip.on,#modal .s117 #s117ok{background:#c9e6bd!important;color:#14251e!important}\n#modal .s117 button:disabled{opacity:.55}\n#modal .s117 textarea{background:#101718;color:white;min-height:60px;height:4.4em}\n#modal .s117 .btnrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}\n#modal .s117-f{color:#ffb69e}\n#modal .s117-e{padding:8px 0;font-size:14px}\n@media(prefers-reduced-motion:no-preference){\n #modal .s117-g button.chip{transition:background-color .16s ease,color .16s ease,transform .16s ease}\n #modal .s117-g button.chip:active{transform:scale(.97)}\n}\n"; document.head.appendChild(s); }catch(e){} })();
 /* ===== Beta 0.99.68 · Partner: geplante Termine, Kalender, Verlauf mit Namen =====
    Wunsch aus dem Partner-Team (17.11.2026):
    1. Ein vereinbarter Termin lässt sich schon eintragen. Er steht bei der Firma unter „Geplant“, in der Firmenliste, in der Zentrale
@@ -70205,7 +70233,7 @@ async function min153EvAntwort(i, ep){
       if(other)other.disabled=true;
       try{
       // Veranstaltungen brauchen keinen Grund; s117AbsageWenn fragt den Server und öffnet nur bei Training und Spiel das Fenster
-      if(w === 'nein' && typeof s117AbsageWenn === 'function'){ try{ if(await s117AbsageWenn(f.id, x => { f.antwort = x; ep.antwort = x; mal(); },aktiv)) return; }catch(e){if(aktiv())kToast('Bitte versuche es erneut.');return} }
+      if(w === 'nein' && typeof s117AbsageWenn === 'function'){ try{ if(await s117AbsageWenn(f.id, x => { f.antwort = x; ep.antwort = x; mal(); },aktiv,i)) return; }catch(e){if(aktiv())kToast('Bitte versuche es erneut.');return} }
       if(!aktiv())return;
       try{ const r = await SVB.sb.rpc('frage_antwort', { p_id:f.id, p_wert:w, p_via:'app' }); if(!aktiv())return; if(r.error) throw r.error; f.antwort = w; ep.antwort = w; mal();
         kToast(w === 'ja' ? 'Zusage ist gespeichert.' : 'Absage ist gespeichert.');
