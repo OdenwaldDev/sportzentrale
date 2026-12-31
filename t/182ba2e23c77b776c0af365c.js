@@ -1181,15 +1181,15 @@ window.svPackIntro=function(mode,uid,valid){
  try{if(localStorage.getItem(key))return}catch{return}
  const fit=mode.endsWith('fit'),youth=mode.startsWith('jugend');
  const steps=mode==='jugendfit'?
- [['Dein Training','Wähle Training oder Ruhetag.','studio'],['Dein Gefühl','Sag, wie es dir geht. Eine Pause ist okay.','puls'],['Deine Sammlung','Sammelmotive findest du in der freigegebenen 696-Winterrunde.','joker']]:
+ [['Dein Training','Wähle Training oder Ruhetag.','studio'],['Dein Gefühl','Sag, wie es dir geht. Eine Pause ist okay.','puls'],['Mörlini','Deine Karten bleiben beim Teamwechsel im Album.','joker']]:
  [[fit?'Ab ins Studio':'Auf die Strecke',fit?'Training mit einem Satz abschließen. Beim Kurs zählt die bestätigte Teilnahme.':youth?'Tagesstrecke eintragen. Jeder Lauftag bringt ein Motiv.':'Lauf speichern und dein Pack im Club öffnen.',''+(fit?'studio':'bahn')],
  [fit?'Drei Karten':'Pack öffnen',fit?'Die beste kommt zuerst. Pro Pack höchstens ein Unikat.':youth?'Öffne dein Startpack und danach deine Tagespacks.':'Gold zählt für die Laufwertung. Fit-Inn-Coins bleiben separat.','doppelpack'],
- [youth?'Deine Motive':'Mörlini',youth?'Bomber sammeln, ganz ohne Namen und Fotos.':fit?'Wrestling Legends findest du im Fit-Inn-Album.':'Entdecke die Bomber-Karten in deiner Sammlung.','joker']];
+ ['Mörlini',youth?'Jedes Bomber-Unikat gibt es nur einmal im ganzen Verein.':fit?'Wrestling Legends findest du im Fit-Inn-Album.':'Entdecke die Bomber-Karten in deiner Sammlung.','joker']];
  if(!window.Capacitor?.isNativePlatform?.()&&['default','denied'].includes(window.Notification?.permission))
   steps.push(['Nichts verpassen','Mitteilungen erinnern dich an Termine. Du kannst sie in den Einstellungen aktivieren.','team']);
  const dlg=document.createElement('dialog');dlg.className='ml-guide';dlg.setAttribute('aria-label',fit?'Training entdecken':'Run Club entdecken');
  dlg.innerHTML='<header><b></b><button type="button" aria-label="Überspringen">×</button></header><div></div><footer><output aria-live="polite"></output><button type="button">Weiter →</button></footer>';
- dlg.querySelector('b').textContent=fit?(youth?'MEIN TRAINING':'FIT-INN'):'696 RUN CLUB';
+ dlg.querySelector('b').textContent=fit?'696 PUMP CLUB':'696 RUN CLUB';
  const rail=dlg.querySelector('div'),next=dlg.querySelector('footer button'),status=dlg.querySelector('output');
  for(const [title,copy,art] of steps){
   const slide=document.createElement('section');slide.innerHTML='<img alt="" src="project696/media/696-'+art+'.webp"><h2>'+title+'</h2><p>'+copy+'</p>';rail.append(slide);

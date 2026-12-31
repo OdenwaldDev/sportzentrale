@@ -419,9 +419,30 @@ function fiPlanHtml(pl){
     ${(a.punkte || []).length ? `<ul>${a.punkte.map(x => `<li>${fiE(x)}</li>`).join('')}</ul>` : ''}
     ${(a.paare || []).length ? `<ol class="fi-paare">${a.paare.map(x => `<li><span>${fiE(x[0])}</span>${x[1] ? `<i>im Wechsel mit</i><span>${fiE(x[1])}</span>` : ''}</li>`).join('')}</ol>` : ''}</section>`).join('');
 }
+// Ein Trainingslink, zwei getrennte Quellen. Keine Studio-Mitgliedschaft für Jugendkonten abrufen.
+async function fiJugendTraining(owner){
+  if(typeof jkIstKind!=='function'||!jkIstKind()||typeof jkLaden!=='function'||typeof JK==='undefined')return;
+  const aktuell=()=>owner===SVU?.id&&!window.__svbcOut&&jkIstKind()&&!document.getElementById('fwHub');
+  const d=await jkLaden();
+  if(!aktuell()||JK.uid!==owner||JK.d!==d||!d?.ok||!['a','b'].includes(d.mannschaft?.id))return;
+  const home=document.getElementById('panel-home');
+  if(!home)return;
+  if(!home.classList.contains('active')&&typeof goTab==='function')goTab('home');
+  if(!aktuell()||JK.uid!==owner||JK.d!==d)return;
+  const karte=()=>home.querySelector('#jkHome .jk-bewegung');
+  const passt=box=>box?.jkTrainingFuer?.(owner,d.mannschaft.id);
+  if(!passt(karte())&&typeof jkKarte==='function')jkKarte();
+  const box=karte();
+  if(!passt(box)||home.querySelector('[data-j696][open]'))return;
+  if(box.open&&box.querySelector('.jk-lauf[open]:not([hidden])'))return;
+  box.open=true;
+  const ziel=box.querySelector('.jk-einstieg');
+  ziel?.focus({preventScroll:true});ziel?.scrollIntoView({block:'start'});
+}
 async function fiPlanDirekt(){
   const owner=SVU?.id;
-  if(!owner||fiJugend()||document.getElementById('fwHub'))return;
+  if(!owner||document.getElementById('fwHub')||window.__svbcOut)return;
+  if(fiJugend())return fiJugendTraining(owner);
   const d=await fiLaden(true);
   if(owner!==SVU?.id||owner!==FI.owner||FI.d!==d||document.getElementById('fwHub'))return;
   if(!d?.ok||!d.darf||d.teilnahme?.status!=='aktiv'||!fiPlanDa()){

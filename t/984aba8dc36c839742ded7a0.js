@@ -587,8 +587,9 @@
   function clubSpitze(rows){
     return '<div class="p696sp rc-spitze"><p class="p696sp-lbl">Gold · Top 3</p>'+goldListe(rows.filter(x=>+x.platz<=3))+'</div>';
   }
-  function goldListe(z,distance=false,sortierbar=false){
-    const value=x=>distance?(x.meter/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' km':goldTxt(x.gold);
+  function goldListe(z,distance=false,sortierbar=false,jugendWert=null){
+    const bild=(x,klasse='')=>jugendWert?'<i aria-hidden="true" class="p696sp-sf p696sp-portrait '+klasse+'">'+esc(kuerzel(x.name)||'·')+'</i>':portrait({id:x.spieler,name:x.name},klasse);
+    const value=x=>jugendWert?esc(jugendWert(x)):distance?(x.meter/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' km':goldTxt(x.gold);
     const decisive=new Set();
     if(!distance)z.forEach((x,i)=>{
       const prev=z[i-1];
@@ -596,16 +597,16 @@
     });
     const extra=x=>decisive.has(+x.gold)&&Number.isFinite(x.meter)?'<small class="rc-rank-km">'+rangKm(x.meter)+'</small>':'';
     const ich=z.find(x=>x.meins),vor=ich?z.filter(x=>x.platz<ich.platz).sort((a,b)=>b.platz-a.platz)[0]:null;
-    const name=x=>x.meins?'<b>Du</b>':esc(x.name);
+    const name=x=>jugendWert?esc(x.name):x.meins?'<b>Du</b>':esc(x.name);
     // Bei geteilten Medaillenrängen suggerieren unterschiedlich hohe Stufen eine falsche Reihenfolge.
     const shared=z.slice(1,4).some((x,i)=>+x.platz<=3&&+x.platz===+z[i].platz);
     const offset=shared?0:3;
     const drei=z.slice(0,3),podest=[drei[1],drei[0],drei[2]].filter(Boolean);
-    const zeile=x=>'<li data-rank="'+esc(x.platz)+'" class="'+(x.meins?'ich':'')+'"><b class="p696sp-pos2">'+esc(x.platz)+'</b>'+portrait({id:x.spieler,name:x.name})+'<span>'+(x.meins?'<b>Du</b>'+(vor&&!distance?' · noch '+goldTxt(vor.gold-x.gold+1)+' bis Platz '+esc(vor.platz):''):esc(x.name))+'</span><b>'+value(x)+extra(x)+'</b></li>';
+    const zeile=x=>'<li '+(jugendWert?'data-jws="'+esc(x.spieler)+'" tabindex="0" role="button" ':'')+'data-rank="'+esc(x.platz)+'" class="'+(x.meins?'ich':'')+'"><b class="p696sp-pos2">'+esc(x.platz)+'</b>'+bild(x)+'<span>'+(x.meins?'<b>Du</b>'+(vor&&!distance?' · noch '+goldTxt(vor.gold-x.gold+1)+' bis Platz '+esc(vor.platz):''):esc(x.name))+'</span><b>'+value(x)+extra(x)+'</b></li>';
     const schalter=sortierbar&&z.length>1;
     const anordnung=schalter?'<button type="button" data-rank-sort aria-label="Letzte Plätze zuerst" aria-pressed="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20V4m-4 4 4-4 4 4M17 4v16m-4-4 4 4 4-4"/></svg></button>':'';
     return anordnung+(shared?'':'<div class="p696sp-podest2'+(distance?' is-distance':'')+'">'+podest.map(x=>{const f=x===drei[0]?'gold':x===drei[1]?'silber':'bronze';
-      return '<div class="p696sp-stufe '+f+(x.meins?' ich':'')+'">'+portrait({id:x.spieler,name:x.name},f+' gross')+'<span class="p696sp-pname">'+name(x)+'</span><div class="p696sp-sockel"><b>'+esc(x.platz)+'</b><span>'+value(x)+'</span>'+extra(x)+'</div></div>';}).join('')+'</div>')+
+      return '<div '+(jugendWert?'data-jws="'+esc(x.spieler)+'" tabindex="0" role="button" ':'')+'class="p696sp-stufe '+f+(x.meins?' ich':'')+'">'+bild(x,f+' gross')+'<span class="p696sp-pname">'+name(x)+'</span><div class="p696sp-sockel"><b>'+esc(x.platz)+'</b><span>'+value(x)+'</span>'+extra(x)+'</div></div>';}).join('')+'</div>')+
       (schalter&&offset?'<template data-rank-top>'+drei.map(zeile).join('')+'</template>':'')+
       (z.length>offset||schalter?'<ol class="p696sp-liste2'+(shared?' rc-shared':'')+'"'+(z.length<=offset?' style="display:none"':'')+'>'+z.slice(offset).map(zeile).join('')+'</ol>':'');
   }

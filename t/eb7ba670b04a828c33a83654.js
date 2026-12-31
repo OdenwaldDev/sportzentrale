@@ -322,8 +322,9 @@ function jkBewegung(k,d){
   if(!d?.ok||!['a','b'].includes(d.mannschaft?.id)||!jkIstKind())return;
   const uid=SVU.id,box=document.createElement('details');
   box.className='jk-bewegung';
+  box.jkTrainingFuer=(owner,team)=>uid===owner&&team===d.mannschaft.id&&uid===SVU?.id&&jkIstKind()&&!window.__svbcOut&&box.isConnected;
   box.addEventListener('toggle',()=>{if(box.open)window.svPackIntro?.('jugendfit',uid,()=>box.open&&box.isConnected&&SVU?.id===uid&&jkIstKind())});
-  box.innerHTML=`<summary class="jk-einstieg"><small>${d.mannschaft.id==='a'?'A':'B'}-Jugend</small><strong>Mein Training</strong><span>${d.mannschaft.id==='b'?'Athletik · Technik · Erholung':'Training und Erholung'}</span></summary>
+  box.innerHTML=`<summary class="jk-einstieg"><small>${d.mannschaft.id==='a'?'A':'B'}-Jugend</small><strong>Mein Training</strong><b>Zum Training</b></summary>
 
     <div class="jk-wahl" role="group" aria-label="Was steht heute an?"><button type="button" data-tag="training">Training starten <span aria-hidden="true">→</span></button><button type="button" data-tag="frei">Ruhetag</button><button type="button" data-tag="hilfe">Beschwerden</button></div>
     <p role="status"></p>

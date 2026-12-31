@@ -877,11 +877,7 @@ function jkKarte(){ if(!jkIstKind()) return; const home = document.getElementByI
   if(['a','b'].includes(d.mannschaft?.id)&&jkIstKind()){
    const frei=k.querySelector('.fr696'),runde=k.querySelector('[data-j696]');
    if(frei&&runde){
-    const hub=document.createElement('section');hub.className='jr-club';
-    hub.innerHTML='<h3><i aria-hidden="true">///</i> 696 RUN CLUB</h3>';
-    k.prepend(hub);hub.append(runde,frei);
-    runde.querySelector('summary strong').textContent='Laufchallenge';
-    runde.querySelector('summary small').textContent=d.mannschaft.id==='a'?'A-JUGEND':'B-JUGEND';
+    jkClubEinstieg(k,runde,frei,d.mannschaft.id);
    }
   }
   if(teamTraining&&typeof jkSportDialog==='function'&&typeof sportMerken==='function'){
@@ -891,17 +887,36 @@ function jkKarte(){ if(!jkIstKind()) return; const home = document.getElementByI
    k.append(manage);
   }
   jkBinden(k); const al = k.querySelector('#jkAlle'); if(al) al.onclick = () => goTab('meinteam'); }
+function jkClubEinstieg(k,runde,frei,id){
+ const hub=document.createElement('section');
+ hub.className='jr-club fr696-hub';
+ hub.setAttribute('aria-label','696 Run Club');
+ hub.innerHTML='<header><h3><i aria-hidden="true"></i>696 Run Club</h3></header>';
+ k.prepend(hub);hub.append(runde,frei);
+ runde.querySelector('summary strong').textContent='Laufchallenge';
+ runde.querySelector('summary small').textContent=id==='a'?'A-JUGEND':'B-JUGEND';
+ const kicker=frei.querySelector('small');if(kicker)kicker.textContent='JEDERZEIT';
+ // Die Stoppuhr aktualisiert span und b auch nach der Rückkehr aus dem Lauf.
+}
 function jkWinter696(k,d){
  if(!['a','b'].includes(d.mannschaft?.id)||!jkIstKind()||Date.now()>=Date.parse('2027-01-24T23:00:00Z'))return;
  const uid=SVU.id,box=document.createElement('details');
  box.dataset.j696='';box.dataset.owner=uid;
  const club='project696/media/';
- box.innerHTML=`<summary><small>${d.mannschaft.id==="a"?"A":"B"}-Jugend · Laufchallenge</small><strong>696 Run Club</strong><run-endspurt ende="2027-01-24T22:59:59.999Z"></run-endspurt></summary>
+ box.innerHTML=`<summary class="fr696-winter"><small>${d.mannschaft.id==="a"?"A":"B"}-Jugend · Laufchallenge</small><strong>696 Run Club</strong><run-endspurt ende="2027-01-24T22:59:59.999Z"></run-endspurt></summary>
  <style>
- .jr-club{max-width:680px;margin:12px auto 22px}
- .jr-club h3{font:850 19px/1.2 InterV,system-ui;letter-spacing:-.04em;margin:0}
- .jr-club h3 i{color:#8fdefd;margin-right:6px;letter-spacing:-1px}
- .jr-club .fr696{width:100%;margin:0}
+ .jr-club{--track:#c5e2bc;max-width:680px;margin:12px auto 22px}
+ .jr-club>header{margin:0;padding:0;border:0}
+ .jr-club h3{display:flex;align-items:center;gap:14px;color:#f5f8f6;font:850 20px/1.1 InterV,system-ui;letter-spacing:-.055em;margin:0}
+ .jr-club>button.fr696{width:100%;margin:0}
+ .jr-club.fr696-hub>button.fr696 b{font-size:0}
+ .jr-club.fr696-hub>button.fr696 b i{font:500 24px/1 system-ui}
+ .jr-club.fr696-hub>button.fr696 span{display:block;color:white;max-width:calc(100% - 48px);font:500 13px/1.35 InterV,system-ui}
+ .jr-club>button.fr696,.jr-club [data-j696]:not([open])>summary.fr696-winter{min-height:clamp(158px,25dvh,260px);padding:22px 18px;gap:7px;align-content:end;background-size:cover;background-repeat:no-repeat;border-radius:20px;box-shadow:inset 0 0 0 1px #ffffff17}
+ .jr-club>button.fr696 strong,.jr-club [data-j696]>summary strong{font:800 clamp(32px,9vw,54px)/1.04 Heim,InterV,system-ui;letter-spacing:-.04em;max-width:calc(100% - 46px)}
+ .jr-club [data-j696] summary.fr696-winter small{color:var(--track)}
+ .jr-club [data-j696]:not([open])>summary.fr696-winter:after{content:'→';position:absolute;inset:auto 17px 20px auto;width:46px;height:46px;border:0;transform:none;margin:0;display:grid;place-items:center;border-radius:50%;font:500 24px/1 system-ui;color:#0c1416;background:var(--track)}
+ @media(prefers-reduced-motion:no-preference){.jr-club>[data-j696],.jr-club>button.fr696{animation:fr696enter .24s ease-out backwards}.jr-club>button.fr696{animation-delay:60ms}}
  [data-j696] .jr-body button.jr-locker{display:flex;width:100%;align-items:center;justify-content:space-between;padding:18px;border:0;border-radius:16px;background:linear-gradient(90deg,#0b1414dd,#0b141421),url(project696/media/696-kabine.webp) center/cover;color:#fff;text-align:left;font:800 21px/1.2 Heim,system-ui;min-height:84px}
  .p696.jr-lock{position:fixed;inset:0;width:100vw;height:100dvh;max-height:none;max-width:none;padding:0;margin:0;border:0;border-radius:0;background:#171c1b;container-type:size;color:#fff}
  .p696.jr-lock>.rc-desk{display:grid;place-items:center;min-height:100%;box-sizing:border-box;padding-top:48px;background:#281f19 url(project696/media/696-desk.webp) center/cover}
@@ -922,22 +937,18 @@ function jkWinter696(k,d){
  [data-j696]{display:block;margin:14px auto;max-width:680px;min-width:0;background:#131c1c;color:#f6faf8;border-radius:20px;overflow:hidden;font:500 15px/1.45 InterV,system-ui;letter-spacing:0;font-variant-numeric:tabular-nums}
  [data-j696] *{box-sizing:border-box}
  [data-j696] summary,[data-j696] button{cursor:pointer;min-height:44px;touch-action:manipulation}
- [data-j696]>summary{list-style:none;padding:38px 16px 16px;background:linear-gradient(90deg,#081013de,transparent 95%),linear-gradient(0deg,#0d181b99,transparent),url(project696/media/696-bahn.webp) 50% 49%/cover}
+ [data-j696]>summary.fr696-winter{position:relative;display:grid;gap:6px;border:0;list-style:none;padding:38px 16px 16px;background:linear-gradient(65deg,#091817ed,transparent 83%),url(project696/media/696-winter.webp) 81% 47%/cover}
  [data-j696]>summary::-webkit-details-marker{display:none}
- [data-j696]>summary:after{content:'';float:right;width:10px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-25px 3px 0 0}
+ [data-j696]>summary:after{content:'';position:absolute;bottom:25px;right:20px;width:10px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-25px 3px 0 0}
  [data-j696][open]>summary:after{transform:rotate(225deg)}
- [data-j696]>summary strong,[data-j696] .jr-team strong{display:block;color:#fff;font:800 34px/1.12 Heim,system-ui}
- [data-j696]>summary small,[data-j696] .jr-team small{font:800 11px/1.4 InterV,system-ui;text-transform:uppercase;letter-spacing:.085em;color:#ffbc83}
+ [data-j696]>summary strong{display:block;color:#fff;font:800 34px/1.12 Heim,system-ui}
+ [data-j696]>summary small{font:800 11px/1.4 InterV,system-ui;text-transform:uppercase;letter-spacing:.085em;color:#ffbc83}
  [data-j696] .jr-body{padding:14px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;overflow-wrap:break-word}
  [data-j696] .jr-body p,[data-j696] .jr-body h4{margin:0}
- [data-j696] .jr-team{padding:16px;border-radius:15px;background:linear-gradient(100deg,#07141cd9,#07141c5e),url(project696/media/696-strecke.webp) 50% 57%/cover}
- [data-j696] .jr-team span{font:650 15px InterV,system-ui;white-space:nowrap}
- [data-j696] .jr-team[data-stufe="1"]{--jr-metal:linear-gradient(100deg,#839eb5,#edf6ff,#9dbbd3)}
- [data-j696] .jr-team[data-stufe="2"]{--jr-metal:linear-gradient(100deg,#cd8629,#fff1ad,#f7bc44)}
- [data-j696] progress{appearance:none;display:block;width:100%;height:9px;overflow:clip;border:0;background:#485657;clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%);margin:12px 0}
- [data-j696] progress::-webkit-progress-bar{background:transparent}
- [data-j696] progress::-webkit-progress-value{background:var(--jr-metal,linear-gradient(100deg,#ef864e,#ffd6a2))}
- [data-j696] progress::-moz-progress-bar{background:var(--jr-metal,linear-gradient(100deg,#ef864e,#ffd6a2))}
+ [data-j696] .p696.jr-team-shell{display:contents}
+ [data-j696] .jr-team-shell .p696sp-start{margin:0;padding:0}
+ [data-j696] .jr-team .rc-team-total{white-space:nowrap}
+ [data-j696] .jr-team .rc-goal-foot{margin:0}
  [data-j696] button,[data-j696] input{margin:0;border:0;border-radius:12px;background:#283532;color:#f4faf8;padding:11px 14px;font:650 15px/1.4 InterV,system-ui}
  [data-j696] .jr-input{display:flex;gap:8px;align-items:center;margin-top:6px}
  [data-j696] .jr-input input{width:0;min-width:0;flex:1;font-size:18px;height:48px}
@@ -955,8 +966,8 @@ function jkWinter696(k,d){
  [data-j696] .jr-stack button[data-jaktion=pack] b{display:block;color:white;font:800 28px/1.1 Heim,system-ui;margin:3px 0 10px}
  [data-j696] .jr-stack button[data-jaktion=pack] small{font:800 10px InterV,system-ui;letter-spacing:.1em;color:#ffbe83}
  [data-j696] .jr-stack figure:only-child{flex-basis:min(66%,220px);margin-inline:auto}
- [data-j696] .jr-body details summary{display:flex;align-items:center;gap:8px;color:#c5d6d2}
- [data-j696] .jr-body details summary:before{content:'☰'}
+ [data-j696] .jr-body details:not(.jr-team) summary{display:flex;align-items:center;gap:8px;color:#c5d6d2}
+ [data-j696] .jr-body details:not(.jr-team) summary:before{content:'☰'}
  [data-j696] .jr-body details details summary:before{content:'+'}
  [data-j696] .jr-body details button{margin:4px 0}
  [data-j696] .jr-body details p{font-size:14px;margin-bottom:8px}
@@ -1058,6 +1069,7 @@ function jkWinter696(k,d){
  }
  async function load(a='stand',tag=null,meter=null){
   if(!valid()||busy)return;
+  const offen=out.querySelector('.jr-team')?.open;
   const vorher=out.querySelector('#jr696-km');
   if(vorher)entwurf=vorher.value!==vorher.defaultValue
    ?{tag:out.dataset.heute,basis:vorher.defaultValue,wert:vorher.value}:null;
@@ -1089,7 +1101,10 @@ function jkWinter696(k,d){
    const stufe=r.team>=996000?2:r.team>=696000?1:0;
    const ziel=[696,996,1896][stufe],zielText=ziel.toLocaleString('de-DE');
    const titel=r.team>=1896000?'Gold erreicht ✓':['Mannschaftsziel','Bronze ✓ · Silberziel','Silber ✓ · Goldziel'][stufe];
-   out.innerHTML='<div class="jr-team" data-stufe="'+stufe+'"><small>'+titel+'</small><strong>'+team+' <span>von '+zielText+' km</span></strong><progress aria-label="Mannschaftsziel" aria-valuetext="'+team+' von '+zielText+' Kilometern" max="'+ziel*1000+'" value="'+Math.min(r.team,ziel*1000)+'"></progress>'+(r.team>0?'<button type="button" class="jr-share" aria-pressed="false" aria-label="Mein Anteil am Teamstand">Du · '+km(summe)+' km</button>':'<span>Du · '+km(summe)+' km</span>')+'</div>'+
+   const rest=ziel*1000-r.team,stufenName=['Bronze','Silber','Gold'][stufe];
+   out.innerHTML='<div class="p696 jr-team-shell"><div class="p696sp-start"><details class="jr-team rc-team-goal" data-mannschaftsziel data-stage="'+stufenName+'"'+(offen?' open':'')+'><summary><span class="rc-goal-top">'+titel+'</span><span class="rc-team-total"><b>'+team+'</b> von '+zielText+' km</span><progress aria-label="Mannschaftsziel" aria-valuetext="'+team+' von '+zielText+' Kilometern" max="'+ziel*1000+'" value="'+Math.min(r.team,ziel*1000)+'"></progress></summary>'+
+    '<div class="rc-goal-detail"><div class="rc-goal-foot"><strong>'+(rest<=0?'Ziel erreicht!':'Noch '+(rest<1000?rest+' m':km(Math.ceil(rest/100)*100)+' km'))+'</strong>'+
+    (r.team>0?'<button type="button" class="jr-share" aria-pressed="false" aria-label="Mein Anteil am Teamstand">Du · '+km(summe)+' km</button>':'<span>Du · '+km(summe)+' km</span>')+'</div></div></details></div></div>'+
     (r.gestartet?'<div><label for="jr696-km">Heute insgesamt in km</label><div class="jr-input"><input id="jr696-km" type="text" inputmode="decimal" value="'+(heute?km(heute.meter):'')+'" placeholder="3,5">'+btn('lauf',heute?'Ändern':'Speichern')+'</div><small role="status">'+(r.konflikt?'Stand geändert. Bitte prüfe die aktuelle Tagesstrecke.':a==='lauf'?'Tagesstrecke gespeichert.':'')+'</small></div>':'<p>Am 28.12. geht’s los.</p>')+
     '<button type="button" class="jr-locker">Meine Kabine <span aria-hidden="true">↗</span></button>'+(karten?'<div class="jr-stack">'+karten+'</div>':'')+'<details><summary>Mehr</summary>'+btn('stand','Aktualisieren')+(r.karte?btn('karte_aus','Meine Karte deaktivieren'):'')+'<details><summary>Teilnahme beenden</summary><p>Deine Strecken und Packs werden entfernt. Du kannst dieser Runde nicht erneut beitreten.</p>'+btn('austreten','Austreten und löschen')+'</details></details>';
    const anteil=out.querySelector('.jr-share');
