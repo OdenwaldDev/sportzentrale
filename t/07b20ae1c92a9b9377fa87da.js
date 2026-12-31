@@ -577,5 +577,6 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1125',v:'0.99.1125',datum:'2026-12-31',titel:'Dein Tagescheck',kurz:'Kontowechsel',punkte:[{t:'Beim Abmelden schließt sich dein Tagescheck sofort.',r:'team'}]},
   {id:'0.99.1124',v:'0.99.1124',datum:'2026-12-31',titel:'Schritt für Schritt zurück',kurz:'Zurück im Run Club',punkte:[{t:'Zurück führt dich im Run Club wieder zum vorherigen Reiter. Offene Dialoge haben Vorrang.',r:'team'}]},
   {id:'0.99.1123',v:'0.99.1123',datum:'2026-12-31',titel:'Gemeinsam laufen',kurz:'Direktstart und Gruppenfoto',punkte:[{t:'Wähle deine Sportuhr einmal für dein Konto. Das Handy bleibt jederzeit nutzbar.',r:'team'},{t:'Starte direkt im Club und lade Mitläufer ein. Jeder zeichnet den eigenen Lauf auf.',r:'team'},{t:'Beim Nachtragen kannst du Gruppenfoto und Mitläufer gleich hinzufügen.',r:'team'}]},

@@ -1511,6 +1511,7 @@ async function svStopDaySync(){
 function svHideFormerAccount(){
   window.__svbcOut=true;
   document.body.classList.add('gated','sv-account-exit');
+  for(const card of document.querySelectorAll('.sv-tageskarte'))card.remove();
   const status=document.createElement('div');
   status.id='sv-exit-status';status.setAttribute('role','status');
   status.textContent='Sitzung wird beendet …';document.body.append(status);

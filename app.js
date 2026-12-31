@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1124', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1125', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20908,6 +20908,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1125',v:'0.99.1125',datum:'2026-12-31',titel:'Dein Tagescheck',kurz:'Kontowechsel',punkte:[{t:'Beim Abmelden schließt sich dein Tagescheck sofort.',r:'team'}]},
   {id:'0.99.1124',v:'0.99.1124',datum:'2026-12-31',titel:'Schritt für Schritt zurück',kurz:'Zurück im Run Club',punkte:[{t:'Zurück führt dich im Run Club wieder zum vorherigen Reiter. Offene Dialoge haben Vorrang.',r:'team'}]},
   {id:'0.99.1123',v:'0.99.1123',datum:'2026-12-31',titel:'Gemeinsam laufen',kurz:'Direktstart und Gruppenfoto',punkte:[{t:'Wähle deine Sportuhr einmal für dein Konto. Das Handy bleibt jederzeit nutzbar.',r:'team'},{t:'Starte direkt im Club und lade Mitläufer ein. Jeder zeichnet den eigenen Lauf auf.',r:'team'},{t:'Beim Nachtragen kannst du Gruppenfoto und Mitläufer gleich hinzufügen.',r:'team'}]},
   {id:'0.99.1122',v:'0.99.1122',datum:'2026-12-31',titel:'696 Pokal',kurz:'Top 16 und Neujahr',punkte:[{t:'Vom 13. bis 24. Januar laufen die Top 16 um drei Legenden-Packs. Die Wochenduelle bleiben bestehen.',r:'team'},{t:'Öffne am 1. Januar das Neujahrsgeschenk für die exklusive Karte „Alles auf Null“.',r:'team'}]},
@@ -60855,6 +60856,17 @@ function svTageskarte(host,d,art){
   }
  }
  const ein=panel.querySelector('.sv-ein'),body=panel.querySelector('.sv-antwort');
+ const currentCard=()=>{
+  if(!panel.isConnected)return false;
+  if(uid&&uid===SVU?.id&&!window.__svbcOut&&
+     (art==='senior'?FW.owner===uid&&FW.d===d:jkIstKind()&&d.mannschaft?.id===art))return true;
+  body.replaceChildren();
+  panel.remove();
+  return false;
+ };
+ panel.addEventListener('click',event=>{
+  if(!currentCard()){event.preventDefault();event.stopImmediatePropagation()}
+ },true);
  panel.ontoggle=()=>{if(!panel.open){if(drills)drills.hidden=true;body.replaceChildren();ein.hidden=false;jahresplan(false);const run=host.querySelector('.jk-lauf');if(run){run.hidden=true;run.open=false;host.querySelector('.jk-ball')?.clear()}}};
  ein.onclick=()=>{
   ein.hidden=true;
@@ -60874,6 +60886,7 @@ function svTageskarte(host,d,art){
    choice.parentElement.append(source);
   }
   const paint=(updated)=>{
+   if(!currentCard()||!body.contains(article))return;
    if(updated)calendar=updated;
    const r=svTageslage(calendar,art,state.form,state.nacht,state.plan);
    jahresplan(!!r.bild||r.extra===true);

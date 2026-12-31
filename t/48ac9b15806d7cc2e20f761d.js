@@ -1437,6 +1437,17 @@ function svTageskarte(host,d,art){
   }
  }
  const ein=panel.querySelector('.sv-ein'),body=panel.querySelector('.sv-antwort');
+ const currentCard=()=>{
+  if(!panel.isConnected)return false;
+  if(uid&&uid===SVU?.id&&!window.__svbcOut&&
+     (art==='senior'?FW.owner===uid&&FW.d===d:jkIstKind()&&d.mannschaft?.id===art))return true;
+  body.replaceChildren();
+  panel.remove();
+  return false;
+ };
+ panel.addEventListener('click',event=>{
+  if(!currentCard()){event.preventDefault();event.stopImmediatePropagation()}
+ },true);
  panel.ontoggle=()=>{if(!panel.open){if(drills)drills.hidden=true;body.replaceChildren();ein.hidden=false;jahresplan(false);const run=host.querySelector('.jk-lauf');if(run){run.hidden=true;run.open=false;host.querySelector('.jk-ball')?.clear()}}};
  ein.onclick=()=>{
   ein.hidden=true;
@@ -1456,6 +1467,7 @@ function svTageskarte(host,d,art){
    choice.parentElement.append(source);
   }
   const paint=(updated)=>{
+   if(!currentCard()||!body.contains(article))return;
    if(updated)calendar=updated;
    const r=svTageslage(calendar,art,state.form,state.nacht,state.plan);
    jahresplan(!!r.bild||r.extra===true);
