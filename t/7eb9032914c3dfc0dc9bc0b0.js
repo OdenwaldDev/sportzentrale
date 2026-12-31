@@ -17,7 +17,7 @@
     picker.className='rc-reaction-picker';picker.setAttribute('aria-label','Reaktion wählen');
     for(const [icon,label] of Object.entries(reactions)){
       const opt=document.createElement('button');
-      opt.type='button';opt.textContent=icon;opt.setAttribute('aria-label',label);
+      opt.type='button';opt.innerHTML=reactionArt(icon);opt.setAttribute('aria-label',label);
       opt.setAttribute('aria-pressed',String(b.dataset.mine===icon));
       opt.onclick=()=>{
         if(!picker.open||!picker.isConnected)return;
@@ -28,7 +28,7 @@
           if(parent&&b.dataset.mine!==icon&&b.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
             const to=b.getBoundingClientRect(),root=parent.getBoundingClientRect();
             const spark=document.createElement('span');
-            spark.textContent=icon;spark.setAttribute('aria-hidden','true');
+            spark.innerHTML=reactionArt(icon);spark.setAttribute('aria-hidden','true');
             spark.style.cssText='position:absolute;pointer-events:none;z-index:1000;font-size:26px;line-height:1;left:'+
               (to.left+to.width/2-root.left+parent.scrollLeft-13)+'px;top:'+(to.top+to.height/2-root.top+parent.scrollTop-13)+'px';
             parent.append(spark);
@@ -492,7 +492,7 @@
   }
 
 
-  return {takeReaction,reactionIcons,html,bind,refresh,stop,freeFeed,freeAllowed,freeRecords,postSelfie};
+  return {takeReaction,reactionIcons,reactionArt,html,bind,refresh,stop,freeFeed,freeAllowed,freeRecords,postSelfie};
 })();
 
 /* Laufbilder bleiben bis zum ausdrücklichen Teilen im eigenen Profil. */

@@ -213,7 +213,7 @@ const P696Engine = (() => {
 const P696Tracker = (() => {
   const E=P696Engine;
   let run=null, stopWatch=null, active=false, checking=false, writing=Promise.resolve(), syncWork=null;
-  let pausing=null, limitTimer;
+  let pausing=null, limitTimer, resumeAfterStart=null;
   // 0.99.296 (Wunsch aus der Mannschaft, 14.12.2026): Nach 15 Minuten ohne Bewegung endet der Lauf von selbst.
   // Gezählt wird bis zur letzten Bewegung, die Standzeit fällt weg. Bewegung heißt: mehr als 35 m
   // (oder die doppelte GPS-Ungenauigkeit) vom letzten Ankerpunkt entfernt.
@@ -853,7 +853,13 @@ const P696Tracker = (() => {
         };
         stopWatch=clear;
       }
-    }catch(error){if(run&&(!spielt(run)||run.phase==='recording'))await pause(gpsProblem(error));else if(!run)unlock();throw error;}finally{checking=false;notify();}
+    }catch(error){if(run&&(!spielt(run)||run.phase==='recording'))await pause(gpsProblem(error));else if(!run)unlock();throw error;}finally{
+      checking=false;
+      const pending=resumeAfterStart;resumeAfterStart=null;
+      notify();
+      if(pending?.requested&&pending.run===run&&pending.session===session&&pending.generation===generation&&!active)
+        void weiter().catch(()=>{});
+    }
   }
   // Lauf offen, aber gerade ohne Messung (neu geladen, zurück in der App, Standort wieder frei): von selbst weiter aufnehmen
   async function weiter(){
@@ -1070,8 +1076,19 @@ const P696Tracker = (() => {
     return onlineSync.get(event);
   }
   window.addEventListener('online',event=>{void reconnect(event).catch(()=>{});});
-  window.addEventListener('pagehide',()=>{if(run)void pause(spielt(run)?'Die Messung startet wieder …':'Sitzung beendet.');});
-  const nochmal=()=>{void (run?weiter():fortsetzen()).catch(()=>{});};
+  window.addEventListener('pagehide',()=>{
+    if(!run)return;
+    void pause(spielt(run)?'Die Messung startet wieder …':'Sitzung beendet.');
+    if(checking&&ownRun()&&spielt(run))resumeAfterStart={run,session,generation,requested:false};
+  });
+  const nochmal=()=>{
+    // pagehide kann den Start während des Speicherns unterbrechen. Ein früher
+    // Rücksprung darf nicht am noch laufenden Start verloren gehen.
+    if(checking&&!active&&resumeAfterStart&&ownRun()&&run.phase==='recording'&&!document.hidden){
+      resumeAfterStart.requested=true;return;
+    }
+    void (run?weiter():fortsetzen()).catch(()=>{});
+  };
   // The native shell can resume without a WebView visibility change.
   // Only the iOS fallback watcher needs the delayed silence check.
   const checkIosResume=()=>{if(active&&ownRun()&&!document.hidden)iosResume?.()};
@@ -1952,6 +1969,14 @@ const P696Gemeinsam=(()=>{
   const daten=new WeakMap(), T=P696Tracker;
   const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const reactions={'👍':'Daumen hoch','💦':'Spritzer','🥵':'Heiß','🚀':'Rakete','🥳':'Party','🔝':'Top','🔥':'Feuer','💪':'Stark','❤️':'Herz'};
+  // The text remains available to screen readers and offline clients without the sprite.
+  const artIcons=['👏','😂','🔥','💪','🥵','🥳','❤️','🚀','💦','👍','🔝'];
+  const reactionArt=icon=>artIcons.includes(icon)?'<i class="rc-face" data-face="'+icon+'">'+icon+'</i>':esc(icon);
+  if(typeof Image!=='undefined'&&typeof document!=='undefined'&&document.documentElement){
+    const sheet=new Image();
+    sheet.onload=()=>{if(sheet.naturalWidth===1056&&sheet.naturalHeight===96)document.documentElement.classList.add('rc-art-ready')};
+    sheet.fetchPriority='low';sheet.src='project696/media/696-reactions.webp';
+  }
   const choices=new WeakMap();
   function takeReaction(b){
     const value=choices.get(b);choices.delete(b);return value;

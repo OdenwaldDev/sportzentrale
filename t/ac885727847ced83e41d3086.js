@@ -766,7 +766,7 @@
     layer.className='rc-reaktionsmoment';layer.setAttribute('aria-hidden','true');
     layer.style.cssText='position:absolute;display:grid;place-items:center;pointer-events:none;overflow:hidden;z-index:3;left:'+
       (r.left-a.left-post.clientLeft)+'px;top:'+(r.top-a.top-post.clientTop)+'px;width:'+r.width+'px;height:'+r.height+'px';
-    zeichen.textContent=icon;
+    zeichen.innerHTML=P696Gemeinsam.reactionArt(icon);
     zeichen.style.cssText='line-height:1;font-size:'+Math.min(98,r.height*.52,r.width*.28)+'px;filter:drop-shadow(0 3px 8px #0005)';
     layer.append(zeichen);post.append(layer);
     const weg=()=>{
@@ -793,9 +793,9 @@
       }
     }catch{weg()}
   }
-  function zeigeLikes(dlg,rows){blatt(dlg,'Reaktionen','<ul class="rc-likes-list">'+rows.map(r=>'<li><b>'+esc(r.name)+'</b><span>'+esc(r.emoji)+'</span></li>').join('')+'</ul>');}
+  function zeigeLikes(dlg,rows){blatt(dlg,'Reaktionen','<ul class="rc-likes-list">'+rows.map(r=>'<li><b>'+esc(r.name)+'</b><span>'+P696Gemeinsam.reactionArt(r.emoji)+'</span></li>').join('')+'</ul>');}
   const likeCount=x=>esc(x.daumen||'');
-  const likeIcon=x=>Array.isArray(x.reaktionen)?esc(x.mein_emoji)||daumenSvg:(P696Gemeinsam.reactionIcons(x)||daumenSvg)+'<span>'+esc(x.daumen||'')+'</span>';
+  const likeIcon=x=>Array.isArray(x.reaktionen)?P696Gemeinsam.reactionArt(x.mein_emoji)||daumenSvg:(P696Gemeinsam.reactionIcons(x)||daumenSvg)+'<span>'+esc(x.daumen||'')+'</span>';
   const evDaumen=(s,x)=>(s.teilnahme||s.spielleitung===true&&s.vorschau===true)&&x.typ!=='duell'?'<div class="rc-likes"><button type="button" class="p696sp-daumen" data-spiel="daumen" aria-haspopup="dialog" data-mine="'+esc(x.mein_emoji||'')+'" data-eintrag="'+esc(x.id)+'" aria-pressed="'+(x.mein_daumen?'true':'false')+'" aria-label="Daumen hoch, '+esc(x.daumen)+'">'+likeIcon(x)+'</button><button type="button" data-spiel="reaktionen" data-ref="'+esc(x.id)+'" aria-haspopup="dialog" aria-label="Reaktionen anzeigen"'+(x.daumen&&Array.isArray(x.reaktionen)?'':' hidden')+'>'+likeCount(x)+'</button></div>':'';
   const kopfz=(links,x)=>'<div class="p696sp-zeile zwischen"><b>'+links+'</b><span class="p696sp-leise klein">'+esc(vorTxt(x.am))+'</span></div>';
   const verfallen=x=>x?.verfallen?'<span class="p696sp-marke" data-verfallen>Verfallen</span>':'';  // nur bei eigenen Packs (524)
@@ -1227,7 +1227,7 @@
           (bild?'<img '+(i||misch?'loading="lazy"':'fetchpriority="high"')+' alt="Foto von '+(x.meins?'dir':name)+'" src="'+x.bild+'">':'')+
           '<p data-caption>'+esc(x.inhalt||'')+'</p><div class="rc-post-actions">'+
           '<div class="rc-likes">'+
-          (x.meins?'':'<button type="button" class="p696sp-daumen" data-jubel="'+esc(x.id)+'" data-mine="'+esc(x.mein_jubel||'')+'" aria-haspopup="dialog" aria-label="Gefällt mir, halten für Emojis" aria-pressed="'+!!x.applaudiert+'">'+(esc(x.mein_jubel)||daumenSvg)+'</button>')+
+          (x.meins?'':'<button type="button" class="p696sp-daumen" data-jubel="'+esc(x.id)+'" data-mine="'+esc(x.mein_jubel||'')+'" aria-haspopup="dialog" aria-label="Gefällt mir, halten für Emojis" aria-pressed="'+!!x.applaudiert+'">'+(P696Gemeinsam.reactionArt(x.mein_jubel)||daumenSvg)+'</button>')+
           (namen.has(String(x.id))?'<button type="button" data-jubelliste aria-label="Reaktionen anzeigen, '+Number(x.jubel)+'">'+Number(x.jubel)+'</button>':x.jubel?'<span>'+Number(x.jubel)+'</span>':'')+'</div>'+
           '<button type="button" data-discuss aria-label="Kommentare anzeigen, '+Number(x.antworten||0)+'"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M21 11.4a9 9 0 0 1-12.6 8.25L3 21l1.35-5.4A9 9 0 1 1 21 11.4Z"/></svg><span>'+(Number(x.antworten)||'')+'</span></button>'+
           (x.meins&&bild?'<button type="button" data-edit-caption>Bildtext</button>':'')+'</div></'+tag+'>';

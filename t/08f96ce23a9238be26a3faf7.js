@@ -852,8 +852,8 @@ window.svSportFeed=async function(uid,raum=null,lauf=null,teilen=false){
   };
   ctrl.after(count);bar.after(people);
  }
- function render(rows,more){
-  if(!more){viewing.clear();list.replaceChildren()}else list.querySelector('.spOlder')?.remove();
+ function render(rows,cursor){
+  if(!cursor){viewing.clear();list.replaceChildren()}else list.querySelector('.spOlder')?.remove();
   for(const r of rows){
    const item=document.createElement('article');
    if(!r.meins&&r.id)item.dataset.feedPost=r.id;
@@ -864,7 +864,7 @@ window.svSportFeed=async function(uid,raum=null,lauf=null,teilen=false){
    if(r.meins||(!pump&&r.applaudiert)){
     add('small',(r.applaudiert?'Angefeuert · ':'')+(r.jubel||0)+' × Applaus');
    }else{
-    const cheer=add('button','Anfeuern · '+(r.jubel||0));cheer.className='spJubel';cheer.onclick=()=>load('jubel',{id:r.id},cheer);
+    const cheer=add('button','Anfeuern · '+(r.jubel||0));cheer.className='spJubel';cheer.onclick=()=>load('jubel',{id:r.id},cheer,cursor);
    }
    if(r.meins){const del=add('button','Löschen');del.onclick=()=>{if(del.textContent==='Löschen'){del.textContent='Wirklich löschen?';return}load('weg',{id:r.id})}}
    if(pump){
@@ -887,7 +887,7 @@ window.svSportFeed=async function(uid,raum=null,lauf=null,teilen=false){
      cheer.setAttribute('aria-label','Anfeuern, halten für Emojis');
      cheer.onclick=()=>{
       const emoji=typeof P696Gemeinsam!=='undefined'&&P696Gemeinsam.takeReaction(cheer)||'👍';
-      if(emoji!==cheer.dataset.mine)load('jubel',{id:r.id,emoji},cheer);
+      if(emoji!==cheer.dataset.mine)load('jubel',{id:r.id,emoji},cheer,cursor);
      };
      if(photo)photo.ondblclick=()=>{if(ok()&&!busy&&!cheer.dataset.mine)cheer.click()};
     }
@@ -907,7 +907,7 @@ window.svSportFeed=async function(uid,raum=null,lauf=null,teilen=false){
    const older=document.createElement('button');older.className='spOlder';older.textContent='Ältere Beiträge';
    older.onclick=()=>load('lesen',{vor:rows.at(-1).am,id:rows.at(-1).id});list.append(older);
   }
-  if(!more&&!rows.length){
+  if(!cursor&&!rows.length){
    if(pump){
     const first=document.createElement('button');first.type='button';first.className='pump-first';
     first.innerHTML='<span>Noch keine Beiträge</span><strong>Wie lief dein Training?</strong><span>Beitrag erstellen →</span>';
@@ -916,7 +916,7 @@ window.svSportFeed=async function(uid,raum=null,lauf=null,teilen=false){
    }else list.textContent='Noch keine Beiträge. Wie lief dein Training?';
   }
  }
- async function load(action='lesen',payload={},reaction=null){
+ async function load(action='lesen',payload={},reaction=null,cursor=null){
   if(!ok()||busy)return;
   if(pump&&action==='lesen'&&!payload.vor&&!list.children.length){
    list.setAttribute('aria-busy','true');note.textContent='Beiträge werden geladen …';
@@ -924,20 +924,30 @@ window.svSportFeed=async function(uid,raum=null,lauf=null,teilen=false){
   if(reaction)reaction.setAttribute('aria-busy','true');
   lock(true);if(!list.hasAttribute('aria-busy'))note.textContent=action==='post'?'Wird gepostet …':'';
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
-  const rpc=a=>{const task=sb.rpc('fitness_feed',{p_konto:uid,p_raum:raum,p_lauf:lauf,p_aktion:a,p_daten:a==='lesen'&&action!=='lesen'?{}:payload});
+  const rpc=(a,data=payload)=>{const task=sb.rpc('fitness_feed',{p_konto:uid,p_raum:raum,p_lauf:lauf,p_aktion:a,p_daten:data});
    return task.abortSignal?task.abortSignal(controller.signal):task;
   };
   try{
    let res=await rpc(action);
    if(!ok())return;
    if(res.error)throw res.error;
-   if(action==='weg')res=await rpc('lesen');
+   if(action==='weg')res=await rpc('lesen',{});
    if(!ok()||res.error||!Array.isArray(res.data?.posts))throw Error();
    if(list.hasAttribute('aria-busy'))note.textContent='';
    ready=true;photoOK=res.data.foto_erlaubt!==false;caption();
    if(action==='jubel'&&reaction&&list.contains(reaction)){
     // Die Antwort enthält nur die zwölf neuesten Beiträge. Ältere Seiten behalten.
-    const confirmed=res.data.posts.find(row=>row.id===payload.id&&row.applaudiert);
+    const matches=row=>row.id===payload.id&&row.applaudiert;
+    let confirmed=res.data.posts.find(matches);
+    if(!confirmed&&cursor){
+     // Nur die ursprünglich geladene Seite nachlesen, nie den Schreibaufruf wiederholen.
+     let page;
+     try{page=await rpc('lesen',cursor)}catch(error){page={error}}
+     if(!ok()||!list.contains(reaction))return;
+     if(page.error?.code==='42501'||page.error?.message==='Beitrag nicht verfügbar')throw page.error;
+     confirmed=page.data?.posts?.find(matches);
+     if(!confirmed)note.textContent='Reaktion gespeichert. Anzahl beim Aktualisieren prüfen.';
+    }
     if(pump){
      const n=confirmed?.jubel;
      reaction.dataset.count=Number.isSafeInteger(n)?String(n):'';
@@ -952,7 +962,7 @@ window.svSportFeed=async function(uid,raum=null,lauf=null,teilen=false){
     reaction.textContent='Angefeuert'+(Number.isSafeInteger(confirmed?.jubel)?' · '+confirmed.jubel:'');
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
      reaction.animate?.([{transform:'scale(.96)'},{transform:'scale(1.05)'},{transform:'scale(1)'}],{duration:260,easing:'ease-out'});
-   }else render(res.data.posts,!!payload.vor);
+   }else render(res.data.posts,action==='lesen'&&payload.vor?{vor:payload.vor,id:payload.id}:null);
    if(action==='post'){reset();$('.spJubelOpt input').checked=false;text.value='';note.textContent='Gepostet';box.scrollTop=0;if(write&&!$('main').hidden)write.click()}
   }catch(err){
    if(!ok())return;
@@ -963,7 +973,7 @@ window.svSportFeed=async function(uid,raum=null,lauf=null,teilen=false){
    if(action==='lesen'||err?.code==='42501'||err?.message==='Beitrag nicht verfügbar'){
     ready=false;viewing.clear();list.replaceChildren();
    }else if(reaction&&list.contains(reaction)){
-    if(pump){delete reaction.dataset.count;reaction.setAttribute('aria-label','Erneut anfeuern')}
+    if(pump)reaction.setAttribute('aria-label','Erneut anfeuern');
     reaction.textContent='Erneut anfeuern';
    }
    note.textContent=err?.message==='Beitrag nicht verfügbar'?'Dieser Beitrag ist nicht mehr verfügbar. Bitte aktualisieren.':err?.message==='Pause'?'Bitte warte einen Moment. Bis zu 15 Beiträge am Tag sind möglich.':
@@ -1493,5 +1503,3 @@ window.addEventListener('hashchange', e => { const h = String(e.newURL || '').re
 if(/^#ausgabe=/.test(location.hash)) dgaAusAdresse(location.hash);
 
 (function(){var s=document.createElement('style');s.textContent="/* Ausgabe der Drop-Ware, Anthrazit */\nhtml.dga-offen{overflow:hidden}\n#dgaVoll{position:fixed;inset:0;z-index:55;background:#1d2422;color:#f1f5ef;display:flex;flex-direction:column;font-family:inherit}\n#dgaVoll header{display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 14px 8px}\n#dgaVoll h2{margin:0;font-size:20px}\n#dgaVoll header p{margin:0;color:#bed0c4;font-size:13px}\nhtml body:not(#_) #dgaVoll .dga-zu{min-height:44px;min-width:44px;background:transparent!important;color:#f1f5ef!important;border:1px solid rgba(193,225,209,.14)!important;border-radius:12px;padding:0 12px;font:inherit;cursor:pointer}\n#dgaVoll .dga-kopf{padding:0 14px 10px;display:grid;gap:8px;border-bottom:1px solid rgba(193,225,209,.14)}\n#dgaVoll .dga-zahl{margin:0;font-size:15px}\n#dgaVoll .dga-zahl b{font-size:22px;color:#bbd9b4}\n#dgaVoll .dga-rot{color:#ffb27a}\n#dgaVoll .dga-balken{height:6px;border-radius:3px;background:#2e3a36;overflow:hidden}\n#dgaVoll .dga-balken i{display:block;height:100%;background:#bbd9b4;transition:width .3s}\nhtml body:not(#_) #dgaVoll .dga-such{min-height:46px;border-radius:12px;background:#26312e!important;color:#f1f5ef!important;border:1px solid rgba(193,225,209,.2)!important;padding:0 14px;font:inherit;font-size:16px}\n#dgaVoll .dga-chips{display:flex;gap:6px;flex-wrap:wrap}\nhtml body:not(#_) #dgaVoll .dga-chips button{min-height:40px;border-radius:20px;padding:0 14px;background:transparent!important;color:#bed0c4!important;border:1px solid rgba(193,225,209,.2)!important;font:inherit;font-size:14px;cursor:pointer}\nhtml body:not(#_) #dgaVoll .dga-chips button.on{background:#34453e!important;color:#f1f5ef!important;border-color:#bbd9b4!important}\n#dgaVoll .dga-liste{list-style:none;margin:0;padding:6px 10px calc(30px + env(safe-area-inset-bottom));overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch}\n#dgaVoll .dga-b{padding:12px 6px 4px;color:#7f948a;font-weight:700;font-size:13px}\n#dgaVoll .dga-z{display:flex;align-items:center;gap:12px;padding:8px 6px;border-bottom:1px solid rgba(193,225,209,.08)}\n#dgaVoll .dga-z.da .dga-t b{color:#9fb3a8;text-decoration:line-through;text-decoration-color:rgba(187,217,180,.5)}\nhtml body:not(#_) #dgaVoll .dga-haken{flex:0 0 52px;width:52px;height:52px;border-radius:14px;background:transparent!important;border:2px solid rgba(193,225,209,.35)!important;color:#1d2422!important;font-size:26px;font-weight:800;cursor:pointer;padding:0}\nhtml body:not(#_) #dgaVoll .dga-z.da .dga-haken{background:#bbd9b4!important;border-color:#bbd9b4!important}\n#dgaVoll .dga-t{flex:1;min-width:0;display:grid;gap:3px}\n#dgaVoll .dga-t b{font-size:16px;overflow-wrap:anywhere}\n#dgaVoll .dga-gr{display:flex;gap:4px;flex-wrap:wrap}\n#dgaVoll .dga-gr i{font-style:normal;font-size:13px;font-weight:700;padding:2px 8px;border-radius:8px;background:#2e3a36;color:#f1f5ef}\n#dgaVoll .dga-t small{color:#8fa298;font-size:12px}\n#dgaVoll .dga-ok{color:#bbd9b4;font-size:13px;flex:0 0 auto}\nhtml body:not(#_) #dgaVoll .dga-offen{flex:0 0 auto;min-height:44px;max-width:130px;border-radius:12px;background:rgba(255,135,49,.12)!important;color:#ffb27a!important;border:1px solid rgba(255,135,49,.5)!important;font:inherit;font-size:13px;font-weight:700;padding:4px 10px;cursor:pointer;display:grid;text-align:center}\n#dgaVoll .dga-offen small{font-weight:400;font-size:11px}\n#dgaVoll .dga-leer{padding:30px 10px;text-align:center;color:#bed0c4}\n.dga-start{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0}\n.dga-start span{color:var(--muted,#bed0c4);font-size:13px}\n\n/* je Person: Anzahl vor den Größen */\n#dgaVoll .dga-gr em{font-style:normal;font-weight:600;margin-right:6px;opacity:.85}\n";document.head.appendChild(s);})();
-
-// svm163: Partnerbereich wärmer, Übergang nach außen (0.99.463, Albert 20.12.2026: „intern Anthrazit im neuen hochwertigen Look,

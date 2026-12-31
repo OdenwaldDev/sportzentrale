@@ -445,7 +445,12 @@ function hzErholung(series,index,when,mode,evidence){
 // Einzelne Wear-Einheiten nur nach Auswahl auf der Uhr und Vorschau auf dem Handy.
 function hzWatchArchive(uid,active){
  const cap=window.Capacitor,api=cap?.Plugins?.Project696Health;
+ // Anmeldung und geladenes Profil können vor SVU wechseln. Bereits bekannte
+ // Identitäten dürfen während einer laufenden Auswahl auch nicht verschwinden.
+ const session=window.SVBC?.user?.id,profile=window.SVBC?.profile?.id;
+ const same=(before,now)=>now?now===uid:!before;
  const owner=()=>typeof SVU!=='undefined'&&uid&&SVU?.id===uid&&!SVU.jugend_spieler&&!window.__svbcOut&&
+  same(session,window.SVBC?.user?.id)&&same(profile,window.SVBC?.profile?.id)&&!window.SVBC?.profile?.jugend_spieler&&
   !window.__SVBC_USER?.jugend_spieler&&(!window.__SVBC_USER?.id||window.__SVBC_USER.id===uid)&&
   !(typeof fiJugend==='function'&&fiJugend())&&!(typeof jkIstKind==='function'&&jkIstKind());
  if(!owner()||cap?.getPlatform?.()!=='android'||!cap.PluginHeaders?.some(h=>h.name==='Project696Health'&&

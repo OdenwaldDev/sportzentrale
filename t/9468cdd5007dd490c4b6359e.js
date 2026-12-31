@@ -38,7 +38,7 @@
             if(!Array.isArray(r?.kommentare))throw Error();
             status.textContent='';action.querySelector('span').textContent=r.kommentare.length||'';action.setAttribute('aria-label','Kommentare anzeigen, '+r.kommentare.length);
             panel.innerHTML=r.kommentare.map(k=>'<div data-comment="'+esc(k.id)+'"><p><b>'+esc(k.meins?'Du':k.name||'Team')+'</b> '+kommentarText(s,k.text)+'</p><div>'+
-              ['😂','🔥','👏','❤️','🚀'].map(icon=>'<button type="button" data-emoji="'+icon+'" aria-pressed="'+(k.mein===icon)+'">'+icon+(Number(k.emojis?.[icon])||'')+'</button>').join('')+
+              ['😂','🔥','👏','❤️','🚀'].map(icon=>'<button type="button" data-emoji="'+icon+'" aria-pressed="'+(k.mein===icon)+'">'+P696Gemeinsam.reactionArt(icon)+(Number(k.emojis?.[icon])||'')+'</button>').join('')+
               (k.weg?'<button type="button" data-remove aria-label="Kommentar löschen">×</button>':'')+'</div></div>').join('')||'<p>Schreib den ersten Kommentar.</p>';
             if(kind==='antwort'||kind==='diskussion')panel.scrollTop=panel.scrollHeight;
             return true;
