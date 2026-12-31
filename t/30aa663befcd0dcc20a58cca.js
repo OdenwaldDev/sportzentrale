@@ -1407,7 +1407,7 @@ function svTageskarte(host,d,art){
  const uid=typeof SVU==='undefined'?null:SVU?.id;
  let calendar=d;
  const panel=document.createElement('details');panel.className='sv-tageskarte';
- panel.innerHTML='<summary>Mein Tag · '+(art==='a'?'U19':art==='b'?'U17':'Fit-Inn')+'</summary><p>Kalender und Antworten helfen dir bei der Auswahl. Die Antworten bleiben bis zum Schließen hier auf dem Gerät. Du kannst den Check auslassen.</p><button type="button" class="sv-ein">Tagescheck erlauben</button><div class="sv-antwort"></div>';
+ panel.innerHTML='<summary>Mein Tag · '+(art==='a'?'U19':art==='b'?'U17':'Fit-Inn')+'</summary><p>Freiwillig. Deine Antworten bleiben bis zum Schließen auf diesem Gerät.</p><button type="button" class="sv-ein">Tagescheck erlauben</button><div class="sv-antwort"></div>';
  host.append(panel);
  const jahresplan=svWochenplan(host,art);
  const drills=['a','b'].includes(art)?document.createElement('section'):null;

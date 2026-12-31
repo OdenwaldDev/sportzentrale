@@ -989,7 +989,14 @@ window.svSportFeed=async function(uid,raum=null,lauf=null,teilen=false){
    for(const option of options)scope.add(option);
    if(scope.length>1){scope.hidden=false;scope.selectedIndex=teilen?1:0;raum=scope.value||null;caption()}
   }catch{if(ok())retry.hidden=false;return false}
-  $('.feedReload').hidden=false;scope.onchange=()=>{if(pump){reset();text.value='';$('.spJubelOpt input').checked=false}raum=scope.value||null;ready=false;list.replaceChildren();caption();showHere();load()};
+  $('.feedReload').hidden=false;
+  scope.onchange=()=>{
+   const next=scope.value||null;
+   if(!ok()||next===raum)return;
+   // Auch beim Teilen nach dem Training darf kein Gruppenentwurf das Publikum wechseln.
+   reset();text.value='';$('.spJubelOpt input').checked=false;
+   raum=next;ready=false;list.replaceChildren();caption();showHere();load();
+  };
   return true;
   }
   retry.onclick=async()=>{if(await groups()&&ok()&&!pump){showHere();lock(false);await load()}};
@@ -1554,5 +1561,3 @@ document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closes
   async function oeffnen(uid,m,start){
     const quelle=svtM(m).name;
     const modal=svModal('<form class="jtw"><h2>Trainer wechseln</h2><p role="status">Trainerteam wird geladen …</p></form>');
-    const form=modal.querySelector('.jtw');
-    const aktuell=()=>form.isConnected&&modal.closest('.overlay.open')&&start.isConnected&&darf(uid,m);

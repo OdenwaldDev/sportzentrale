@@ -826,7 +826,19 @@ function hzVerlauf(uid,active,canStart=true){
   for(const [key,label,unit] of [['schlaf_min','Schlaf',''],['ruhepuls','Ruhepuls',' bpm'],['aktiv_kcal','Aktivenergie',' kcal']]){
    const values=days.map(day=>byDay.get(day)?.[key]);
    const prev=values.slice(0,7).filter(Number.isFinite),now=values.slice(7).filter(Number.isFinite);
-   if(now.length<2)continue;
+   let v;
+   if(key==='schlaf_min'&&window.HZK?.schlaf){
+    let ziel;
+    try{
+     if(uid===SVU.id&&uid===HZ.bereichUid&&!SVU.jugend_spieler&&!window.__svbcOut){
+      const plan=JSON.parse(localStorage.getItem('sv-sleep-plan-v1:'+uid));
+      if(hzPlanPruefen(plan))ziel=plan.goal;
+     }
+    }catch{}
+    v=window.HZK.schlaf({dauer:values,ziel}).vergleich;
+   }
+   // Eine einzelne Nacht erlaubt bereits den Vergleich mit Ziel oder persönlichem Median.
+   if(now.length<2&&(!v||v.art==='Vergleichswert'))continue;
    const format=a=>{
     if(!a.length)return '–';
     const mean=Math.round(a.reduce((sum,n)=>sum+n,0)/a.length);
@@ -843,23 +855,13 @@ function hzVerlauf(uid,active,canStart=true){
    });
    add(row,'small','Vorwoche '+format(prev)+' · '+prev.length+'/7');
    add(row,'small',now.length+'/7 Tage');
-   if(key==='schlaf_min'&&window.HZK?.schlaf){
-    let ziel;
-    try{
-     if(uid===SVU.id&&uid===HZ.bereichUid&&!SVU.jugend_spieler&&!window.__svbcOut){
-      const plan=JSON.parse(localStorage.getItem('sv-sleep-plan-v1:'+uid));
-      if(hzPlanPruefen(plan))ziel=plan.goal;
-     }
-    }catch{}
-    const v=window.HZK.schlaf({dauer:values,ziel}).vergleich;
-    if(v&&v.art!=='Vergleichswert'){
-     const detail=add(row,'details','');detail.className='hz-nacht';
-     const diff=Math.abs(v.differenz).toLocaleString('de-DE');
-     const delta=v.differenz===0?(v.art==='Ziel'?'Ziel erreicht':'wie üblich'):diff+' min '+(v.differenz>0?'mehr':'weniger');
-     add(detail,'summary',date(days[13])+' · '+format([values[13]])+' · '+delta);
-     const basis=v.art==='Ziel'?'Dein Schlafziel auf diesem Gerät':'Dein Median der vorigen 13 Tage';
-     add(detail,'small',basis+' · '+v.min.toLocaleString('de-DE')+' min. Verglichen wird nur die Schlafdauer.');
-    }
+   if(v&&v.art!=='Vergleichswert'){
+    const detail=add(row,'details','');detail.className='hz-nacht';
+    const diff=Math.abs(v.differenz).toLocaleString('de-DE');
+    const delta=v.differenz===0?(v.art==='Ziel'?'Ziel erreicht':'wie üblich'):diff+' min '+(v.differenz>0?'mehr':'weniger');
+    add(detail,'summary',date(days[13])+' · '+format([values[13]])+' · '+delta);
+    const basis=v.art==='Ziel'?'Dein Schlafziel auf diesem Gerät':'Dein Median der vorigen 13 Tage';
+    add(detail,'small',basis+' · '+v.min.toLocaleString('de-DE')+' min. Verglichen wird nur die Schlafdauer.');
    }
   }
   if(box.querySelector('[data-messreihe]'))body.append(box);

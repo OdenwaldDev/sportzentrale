@@ -1,3 +1,5 @@
+    const form=modal.querySelector('.jtw');
+    const aktuell=()=>form.isConnected&&modal.closest('.overlay.open')&&start.isConnected&&darf(uid,m);
     // Ein unsichtbarer Dialog bleibt im gemeinsamen Modal im DOM. Beim
     // Wechsel nur das eigene Formular entfernen, nie den Folgedialog.
     const guard=setInterval(()=>{

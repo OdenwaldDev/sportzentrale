@@ -895,6 +895,12 @@
     const timerCanClose=()=>junior&&started&&!ended&&juniorTimer(uid,history)?.started===started;
     modal.oncancel=e=>{
       if(dismissRunTools(e,modal))return;
+      if(e.target===modal&&!feed.hidden&&phase==='ready'&&valid()){
+        e.preventDefault();
+        startPage();
+        nav.firstElementChild.focus({preventScroll:true});
+        return;
+      }
       if(e.target===modal&&(waiting||junior&&started&&!timerCanClose()))e.preventDefault();
     };
     modal.onclick=async ev=>{
