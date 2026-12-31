@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1075', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1076', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20873,6 +20873,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1076',v:'0.99.1076',datum:'2026-12-31',titel:'696 Feed',kurz:'Aufgabenfotos',punkte:[{t:'Wenn ein Bild beschädigt ankommt, kannst du es direkt im Feed erneut laden.'}]},
   {id:'0.99.1075',v:'0.99.1075',datum:'2026-12-31',titel:'696 Feed',kurz:'Fotokommentare',punkte:[{t:'Unter Fotos siehst du die zwei neuesten Kommentare. Ältere Antworten öffnest du mit einem Tipp.'}]},
   {id:'0.99.1074',v:'0.99.1074',datum:'2026-12-31',titel:'696 Feed',kurz:'Wischen und reagieren',punkte:[{t:'Wische auch über den Daumen zum Scrollen. Halte ihn für die Emoji-Auswahl gedrückt. Die Zahl zeigt dir, wer reagiert hat.'}]},
   {id:'0.99.1073',v:'0.99.1073',datum:'2026-12-31',titel:'696 Run Club',kurz:'Neue Motive im Feed',punkte:[{t:'Challenge und Free Run haben jetzt eigene Titelbilder. Lauf, Kraft und Hallensport erkennst du am Motiv.'}]},
@@ -85511,13 +85512,23 @@ const P696Spiel = (() => {
     const speichern=gruppenFoto(sub,uid);
   }
   // Foto aus dem Verlauf (Foto-Aufgabe, gemeinsamer Lauf). Die Spielleitung kann es streichen.
-  async function fotoBlatt(dlg,d,ref,titel,refresh,msg){
+  async function fotoBlatt(dlg,d,ref,titel,refresh,msg,ausloeser){
+    const uid=P696Tracker.owner();
+    const aktuell=()=>uid&&uid===P696Tracker.owner()&&dlg.open&&dlg.contains(ausloeser)&&ausloeser.dataset.ref===ref;
+    if(!aktuell())return;
     let r;const leit=states.get(d)?.spielleitung;
     try{r=await api2(d,'foto',{ref});}
     catch(e){
+      if(!aktuell())return;
       if(!/Foto unbekannt/.test(e.message))throw e;
       // Inzwischen gestrichen oder ersetzt: die Seite ist alt, also gleich neu holen statt sie noch einmal antippen zu lassen
       msg('Dieses Foto gibt es nicht mehr.');if(dlg.querySelector('[data-frisch]'))setTimeout(()=>void frischNeu().catch(()=>{}),200);else await refresh?.();return null;
+    }
+    if(!aktuell())return;
+    if(/^data:image\/jpeg;base64,/.test(r?.foto)){
+      const bild=new Image();bild.src=r.foto;
+      try{await bild.decode()}catch{if(aktuell())msg('Foto konnte nicht geladen werden. Bitte erneut versuchen.');return}
+      if(!aktuell())return;
     }
     const sub=blatt(dlg,'Foto',(r?.foto&&/^data:image\/jpeg;base64,/.test(r.foto)?'<p>'+esc(titel||'')+'</p><img class="p696sp-bild" alt="'+esc(titel||'Foto')+'" src="'+esc(r.foto)+'">':'<p>Das Foto ist nicht mehr gespeichert.</p>')+
       (leit?'<label>Grund, falls du es streichst<input name="grund" maxlength="300" autocomplete="off"></label><p class="p696sp-hinweis">Streichen nimmt das Bonus-Pack zurück und steht mit Grund im Verlauf.</p>':''),
@@ -86646,6 +86657,11 @@ const P696Spiel = (() => {
       const r=await api2(d,'foto',{ref});
       if(!aktuell(b)||b.dataset.ref!==ref||!/^data:image\/jpeg;base64,/.test(r?.foto))return;
       const img=new Image();img.alt='Foto von '+b.dataset.titel;img.src=r.foto;
+      try{await img.decode()}catch{
+        if(aktuell(b)&&b.dataset.ref===ref){b.textContent='Foto erneut laden';b.setAttribute('aria-label',b.textContent)}
+        return;
+      }
+      if(!aktuell(b)||b.dataset.ref!==ref)return;
       b.replaceChildren(img);
       if(!s.spielleitung&&!ref.endsWith(uid)&&('hochladen' in (s.meinFoto||{}))){
         const melden=document.createElement('button');melden.type='button';melden.dataset.vormelden='';melden.className='p696sp-textknopf';melden.textContent='Foto melden';
@@ -86978,7 +86994,7 @@ const P696Spiel = (() => {
         else if(art==='foto-gross')fotoGross(dlg,d,GEMELDET.get(b.dataset.key));
         else if(art==='foto-passt'){b.disabled=true;await api3(d,'passt',{ref:b.dataset.ref,v:b.dataset.v});msg('Bestätigt. Das Foto bleibt.');await refresh();}
         else if(art==='foto-weg'){
-          if(!b.dataset.spieler){b.disabled=true;await fotoBlatt(dlg,d,b.dataset.ref,b.dataset.name,refresh,msg);b.disabled=false;}
+          if(!b.dataset.spieler){b.disabled=true;await fotoBlatt(dlg,d,b.dataset.ref,b.dataset.name,refresh,msg,b);b.disabled=false;}
           else if(!b.dataset.sicher){b.dataset.sicher='1';b.textContent='Wirklich entfernen?';}
           else{b.disabled=true;await api3(d,'entfernen',{spieler:b.dataset.spieler});msg('Foto entfernt.');await refresh();}
         }
@@ -87002,7 +87018,7 @@ const P696Spiel = (() => {
         else if(art==='aufgabe')aufgabeBlatt(dlg,d,refresh,msg);
         else if(art==='aufgabe-setzen'){b.disabled=true;await aufgabeSetzen(dlg,d,refresh,msg);b.disabled=false;}
         else if(art==='gemeinsam'){b.disabled=true;await gemeinsamBlatt(dlg,d,refresh,msg);b.disabled=false;}
-        else if(art==='foto'){b.disabled=true;await fotoBlatt(dlg,d,b.dataset.ref,b.dataset.titel,refresh,msg);b.disabled=false;}
+        else if(art==='foto'){b.disabled=true;await fotoBlatt(dlg,d,b.dataset.ref,b.dataset.titel,refresh,msg,b);b.disabled=false;}
         else if(art==='tabtab'){(wahl[d.id]||(wahl[d.id]={})).tab=b.dataset.tab;s.tabTab=b.dataset.tab;const sec=b.closest('[data-spiel-tabelle]');
           if(sec){sec.outerHTML=tabelleHtml(d,s);bind(dlg,d,refresh,msg,zeichnen);dlg.querySelector('[data-spiel-tabelle] [data-tab="'+b.dataset.tab+'"]')?.focus();}}
         else if(art==='startpack'){const pk=(s.spiel?.packs_offen||[]).find(x=>x.quelle==='start');if(pk)packOeffnen(dlg,d,pk,refresh,msg);}

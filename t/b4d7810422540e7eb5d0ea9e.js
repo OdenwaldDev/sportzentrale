@@ -794,6 +794,11 @@
       const r=await api2(d,'foto',{ref});
       if(!aktuell(b)||b.dataset.ref!==ref||!/^data:image\/jpeg;base64,/.test(r?.foto))return;
       const img=new Image();img.alt='Foto von '+b.dataset.titel;img.src=r.foto;
+      try{await img.decode()}catch{
+        if(aktuell(b)&&b.dataset.ref===ref){b.textContent='Foto erneut laden';b.setAttribute('aria-label',b.textContent)}
+        return;
+      }
+      if(!aktuell(b)||b.dataset.ref!==ref)return;
       b.replaceChildren(img);
       if(!s.spielleitung&&!ref.endsWith(uid)&&('hochladen' in (s.meinFoto||{}))){
         const melden=document.createElement('button');melden.type='button';melden.dataset.vormelden='';melden.className='p696sp-textknopf';melden.textContent='Foto melden';
@@ -1126,7 +1131,7 @@
         else if(art==='foto-gross')fotoGross(dlg,d,GEMELDET.get(b.dataset.key));
         else if(art==='foto-passt'){b.disabled=true;await api3(d,'passt',{ref:b.dataset.ref,v:b.dataset.v});msg('Bestätigt. Das Foto bleibt.');await refresh();}
         else if(art==='foto-weg'){
-          if(!b.dataset.spieler){b.disabled=true;await fotoBlatt(dlg,d,b.dataset.ref,b.dataset.name,refresh,msg);b.disabled=false;}
+          if(!b.dataset.spieler){b.disabled=true;await fotoBlatt(dlg,d,b.dataset.ref,b.dataset.name,refresh,msg,b);b.disabled=false;}
           else if(!b.dataset.sicher){b.dataset.sicher='1';b.textContent='Wirklich entfernen?';}
           else{b.disabled=true;await api3(d,'entfernen',{spieler:b.dataset.spieler});msg('Foto entfernt.');await refresh();}
         }
@@ -1150,7 +1155,7 @@
         else if(art==='aufgabe')aufgabeBlatt(dlg,d,refresh,msg);
         else if(art==='aufgabe-setzen'){b.disabled=true;await aufgabeSetzen(dlg,d,refresh,msg);b.disabled=false;}
         else if(art==='gemeinsam'){b.disabled=true;await gemeinsamBlatt(dlg,d,refresh,msg);b.disabled=false;}
-        else if(art==='foto'){b.disabled=true;await fotoBlatt(dlg,d,b.dataset.ref,b.dataset.titel,refresh,msg);b.disabled=false;}
+        else if(art==='foto'){b.disabled=true;await fotoBlatt(dlg,d,b.dataset.ref,b.dataset.titel,refresh,msg,b);b.disabled=false;}
         else if(art==='tabtab'){(wahl[d.id]||(wahl[d.id]={})).tab=b.dataset.tab;s.tabTab=b.dataset.tab;const sec=b.closest('[data-spiel-tabelle]');
           if(sec){sec.outerHTML=tabelleHtml(d,s);bind(dlg,d,refresh,msg,zeichnen);dlg.querySelector('[data-spiel-tabelle] [data-tab="'+b.dataset.tab+'"]')?.focus();}}
         else if(art==='startpack'){const pk=(s.spiel?.packs_offen||[]).find(x=>x.quelle==='start');if(pk)packOeffnen(dlg,d,pk,refresh,msg);}

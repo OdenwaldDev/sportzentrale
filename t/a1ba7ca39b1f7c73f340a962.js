@@ -447,13 +447,23 @@
     const speichern=gruppenFoto(sub,uid);
   }
   // Foto aus dem Verlauf (Foto-Aufgabe, gemeinsamer Lauf). Die Spielleitung kann es streichen.
-  async function fotoBlatt(dlg,d,ref,titel,refresh,msg){
+  async function fotoBlatt(dlg,d,ref,titel,refresh,msg,ausloeser){
+    const uid=P696Tracker.owner();
+    const aktuell=()=>uid&&uid===P696Tracker.owner()&&dlg.open&&dlg.contains(ausloeser)&&ausloeser.dataset.ref===ref;
+    if(!aktuell())return;
     let r;const leit=states.get(d)?.spielleitung;
     try{r=await api2(d,'foto',{ref});}
     catch(e){
+      if(!aktuell())return;
       if(!/Foto unbekannt/.test(e.message))throw e;
       // Inzwischen gestrichen oder ersetzt: die Seite ist alt, also gleich neu holen statt sie noch einmal antippen zu lassen
       msg('Dieses Foto gibt es nicht mehr.');if(dlg.querySelector('[data-frisch]'))setTimeout(()=>void frischNeu().catch(()=>{}),200);else await refresh?.();return null;
+    }
+    if(!aktuell())return;
+    if(/^data:image\/jpeg;base64,/.test(r?.foto)){
+      const bild=new Image();bild.src=r.foto;
+      try{await bild.decode()}catch{if(aktuell())msg('Foto konnte nicht geladen werden. Bitte erneut versuchen.');return}
+      if(!aktuell())return;
     }
     const sub=blatt(dlg,'Foto',(r?.foto&&/^data:image\/jpeg;base64,/.test(r.foto)?'<p>'+esc(titel||'')+'</p><img class="p696sp-bild" alt="'+esc(titel||'Foto')+'" src="'+esc(r.foto)+'">':'<p>Das Foto ist nicht mehr gespeichert.</p>')+
       (leit?'<label>Grund, falls du es streichst<input name="grund" maxlength="300" autocomplete="off"></label><p class="p696sp-hinweis">Streichen nimmt das Bonus-Pack zurück und steht mit Grund im Verlauf.</p>':''),
