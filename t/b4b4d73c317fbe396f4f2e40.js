@@ -631,8 +631,11 @@
   // Kommentare unter einem Foto der Runde (531). Ein älterer Server liefert keine, dann steht hier nichts.
   function fotoKommentare(s,x){
     if(!rundenFoto(x)||!Array.isArray(x.kommentare))return '';
-    return '<div class="p696sp-kommentare p696sp-fotokommentare" data-fotokommentare="'+esc(x.foto)+'">'+x.kommentare.map(k=>'<p><span><b>'+esc(k.name)+'</b> '+esc(k.text)+'</span>'+
-        (k.weg?'<button type="button" class="p696sp-kweg" data-spiel="fotokommentar-weg" data-id="'+esc(k.id)+'" aria-label="Kommentar von '+esc(k.name)+' löschen">Löschen</button>':'')+'</p>').join('')+
+    const zeilen=x.kommentare.map(k=>'<p><span><b>'+esc(k.name)+'</b> '+esc(k.text)+'</span>'+
+        (k.weg?'<button type="button" class="p696sp-kweg" data-spiel="fotokommentar-weg" data-id="'+esc(k.id)+'" aria-label="Kommentar von '+esc(k.name)+' löschen">Löschen</button>':'')+'</p>');
+    const mehr=zeilen.length-2;
+    const archiv=mehr>0?'<details class="rc-antworten"><summary><span>'+mehr+' '+(mehr===1?'älterer Kommentar':'ältere Kommentare')+'</span><span>Weniger anzeigen</span></summary>'+zeilen.slice(0,-2).join('')+'</details>':'';
+    return '<div class="p696sp-kommentare p696sp-fotokommentare" data-fotokommentare="'+esc(x.foto)+'">'+archiv+zeilen.slice(-2).join('')+
       (s.teilnahme?'<div class="p696sp-kommentarzeile"><input name="fk'+esc(x.id)+'" maxlength="280" autocomplete="off" enterkeyhint="send" aria-label="Kommentar zum Foto von '+esc(x.name)+'" placeholder="Kommentar"><button type="button" class="p696sp-knopf" data-spiel="fotokommentar" data-ref="'+esc(x.foto)+'" aria-label="Senden"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div>':'')+'</div>';
   }
   // 04 Verlauf mit Daumen. Jedes Ereignis genau einmal. Nie eine Route, nie wer gemeldet hat.

@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1075',v:'0.99.1075',datum:'2026-12-31',titel:'696 Feed',kurz:'Fotokommentare',punkte:[{t:'Unter Fotos siehst du die zwei neuesten Kommentare. Ältere Antworten öffnest du mit einem Tipp.'}]},
   {id:'0.99.1074',v:'0.99.1074',datum:'2026-12-31',titel:'696 Feed',kurz:'Wischen und reagieren',punkte:[{t:'Wische auch über den Daumen zum Scrollen. Halte ihn für die Emoji-Auswahl gedrückt. Die Zahl zeigt dir, wer reagiert hat.'}]},
   {id:'0.99.1073',v:'0.99.1073',datum:'2026-12-31',titel:'696 Run Club',kurz:'Neue Motive im Feed',punkte:[{t:'Challenge und Free Run haben jetzt eigene Titelbilder. Lauf, Kraft und Hallensport erkennst du am Motiv.'}]},
   {id:'0.99.1072',v:'0.99.1072',datum:'2026-12-31',titel:'Orga',kurz:'Neuigkeiten nach Rollenwechsel',punkte:[{t:'Beim Wechsel der Leitungsrolle öffnet sich keine Meldung mehr aus der veralteten Vorschau.'}]},

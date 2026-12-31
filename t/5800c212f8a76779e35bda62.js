@@ -1214,8 +1214,10 @@
             const tmp=document.createElement('div');
             tmp.innerHTML=fotoKommentare(s,entries[0]);
             const line=feld.closest('.p696sp-kommentarzeile');
-            kasten.querySelectorAll(':scope > p').forEach(el=>el.remove());
-            line.before(...tmp.querySelectorAll('[data-fotokommentare] > p'));
+            const alt=kasten.querySelector('.rc-antworten'),neuArchiv=tmp.querySelector('.rc-antworten');
+            if(alt?.open&&neuArchiv)neuArchiv.open=true;
+            kasten.querySelectorAll(':scope > p,:scope > .rc-antworten').forEach(el=>el.remove());
+            line.before(...tmp.querySelectorAll('[data-fotokommentare] > :is(p,.rc-antworten)'));
             kasten.querySelectorAll('[data-spiel=fotokommentar-weg]').forEach(bindSpiel);
           }else if(frischOrt?.d===d)frischZeichnen(frischOrt,s);
         }
