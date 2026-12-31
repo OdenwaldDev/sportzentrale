@@ -588,7 +588,14 @@ const P696Tracker = (() => {
     if(p[0]>run.until/1000){if(!closing)void pause(limitNotice,true);return;}
     if(points.length>=20000){if(!closing)void pause('Die Aufzeichnung ist voll. Bitte speichere den Lauf.',true);return;}
     if(!points.length){
-      if(p[3]>45)return;
+      if(p[3]>45){
+        // No point, start RPC or timer reset until a usable fix arrives.
+        if(!closing&&Date.now()-p[0]*1000<20000){
+          const hint='Noch nicht gestartet · GPS zu ungenau. Warte unter freiem Himmel.';
+          if(signal!==hint){signal=hint;notify();}
+        }
+        return;
+      }
       // Erst die erste nutzbare Messung bestätigt den Laufstart, auch wenn der Systemdialog länger offen war.
       delete run.blind;delete run.blindBis;
       run.data.beginn=new Date(p[0]*1000).toISOString();

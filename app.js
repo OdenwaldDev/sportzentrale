@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1068', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1069', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20873,6 +20873,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1069',v:'0.99.1069',datum:'2026-12-31',titel:'GPS beim Start',kurz:'Du siehst, wenn dein Standort noch zu ungenau ist.',punkte:[{t:'Die Aufzeichnung beginnt automatisch mit dem ersten brauchbaren GPS-Punkt.'}]},
   {id:'0.99.1068',v:'0.99.1068',datum:'2026-12-31',titel:'Laufuhr im Querformat',kurz:'Zeit links, Tasten rechts.',punkte:[{t:'Auf kleinen Handys erreichst du im Querformat Pause, Beenden und Zwischenzeit ohne Scrollen.'}]},
   {id:'0.99.1067',v:'0.99.1067',datum:'2026-12-31',titel:'Laufuhr im Vollbild',kurz:'Mehr Platz für deine Zeit.',punkte:[{t:'Unter Mein Lauf kannst du die Jugend-Laufuhr vergrößern. Beim Zurückwechseln läuft sie weiter.'}]},
   {id:'0.99.1066',v:'0.99.1066',datum:'2026-12-31',titel:'Mein Training',kurz:'Deine Laufuhr bleibt im Blick.',punkte:[{t:'Tippst du in der A- oder B-Jugend erneut auf Training starten, kommst du zurück zur offenen Laufuhr oder zum Tagescheck.'}]},
@@ -81220,7 +81221,14 @@ const P696Tracker = (() => {
     if(p[0]>run.until/1000){if(!closing)void pause(limitNotice,true);return;}
     if(points.length>=20000){if(!closing)void pause('Die Aufzeichnung ist voll. Bitte speichere den Lauf.',true);return;}
     if(!points.length){
-      if(p[3]>45)return;
+      if(p[3]>45){
+        // No point, start RPC or timer reset until a usable fix arrives.
+        if(!closing&&Date.now()-p[0]*1000<20000){
+          const hint='Noch nicht gestartet · GPS zu ungenau. Warte unter freiem Himmel.';
+          if(signal!==hint){signal=hint;notify();}
+        }
+        return;
+      }
       // Erst die erste nutzbare Messung bestätigt den Laufstart, auch wenn der Systemdialog länger offen war.
       delete run.blind;delete run.blindBis;
       run.data.beginn=new Date(p[0]*1000).toISOString();
