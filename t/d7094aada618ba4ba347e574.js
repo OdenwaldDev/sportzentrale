@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1094',v:'0.99.1094',datum:'2026-12-31',titel:'Laufchallenge',kurz:'Fotos im Feed',punkte:[{t:'Wenn du zur App zurückkehrst oder wieder Netz hast, laden wartende Fotos im sichtbaren Bereich weiter.'}]},
   {id:'0.99.1093',v:'0.99.1093',datum:'2026-12-31',titel:'Free Run',kurz:'Laufbilder',punkte:[{t:'Das neueste Bild erscheint zuerst. Ältere Beiträge laden im Hintergrund.'}]},
   {id:'0.99.1092',v:'0.99.1092',datum:'2026-12-31',titel:'Free Run',kurz:'Teamfeed',punkte:[{t:'Du kannst mehrere Teamkollegen direkt hintereinander anfeuern. Wenn eine Reaktion fehlschlägt, siehst du das am jeweiligen Beitrag.'}]},
   {id:'0.99.1091',v:'0.99.1091',datum:'2026-12-31',titel:'Heute',kurz:'Spieleranfragen',punkte:[{t:'Die Vorschau lässt Kontaktdaten weg. Beim Öffnen siehst du direkt, welche Anfrage lädt.'}]},

@@ -592,7 +592,7 @@
     const kern=el=>{const c=el.cloneNode(true);c.querySelector('[data-feedposts]')?.replaceChildren();c.querySelectorAll('[data-post]').forEach(x=>x.remove());c.querySelectorAll('.p696sp-sf').forEach(x=>x.replaceWith((x.dataset.sf||'')+(x.classList.contains('da')?'#bild':'')));c.querySelectorAll('[data-jahr]').forEach(x=>x.replaceWith(x.dataset.jahrtag));c.querySelectorAll('[data-unterwegs],.p696sp-ich img,[data-vormelden]').forEach(x=>x.remove());
       c.querySelectorAll('.p696sp-ich').forEach(x=>x.replaceChildren());
       c.querySelectorAll('.bonus [data-spiel="foto"]').forEach(x=>{
-        x.closest('li').append(x);x.classList.remove('p696sp-vorfoto');x.removeAttribute('aria-label');x.textContent='Foto';
+        x.closest('li').append(x);x.classList.remove('p696sp-vorfoto');x.removeAttribute('aria-busy');x.removeAttribute('aria-label');x.textContent='Foto';
       });return c.outerHTML;};
     if(kern(alt)===kern(neu)){if(tab==='puls')feedPosts(dlg,d,s);if(tab==='puls'&&alt.querySelector('.p696sp-vorfoto:not(:has(img))'))vorFotos(dlg,d,s,o.msg);return;}
     alt.querySelectorAll('input[name]').forEach(x=>{const y=x.value&&neu.querySelector('input[name="'+CSS.escape(x.name)+'"]');if(y)y.value=x.value;});

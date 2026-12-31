@@ -783,15 +783,22 @@
   // Alte Einbindung in die Hülle der Laufchallenge: in Spielrunden nicht mehr benutzt (ui.js nimmt seite und reiter).
   function html(){return '';}
   function vorFotos(dlg,d,s,msg){
+    dlg.__vorEnde?.();
     dlg.__vorBilder?.disconnect();
     if(!dlg.querySelector('[data-spiel-verlauf]')||typeof IntersectionObserver==='undefined')return;
-    const uid=P696Tracker.owner(),wartend=[];
+    const uid=P696Tracker.owner(),wartend=new Set(),ende=new AbortController();
     let aktiv=0;
-    const aktuell=b=>dlg.open&&dlg.contains(b)&&uid===P696Tracker.owner()&&dlg.__vorBilder===io;
+    const aktuell=b=>!ende.signal.aborted&&uid&&!window.__svbcOut&&dlg.open&&dlg.contains(b)&&uid===P696Tracker.owner()&&dlg.__vorBilder===io;
     async function laden(b){
       if(!aktuell(b)||navigator.onLine===false||document.hidden)return;
       const ref=b.dataset.ref;
-      const r=await api2(d,'foto',{ref});
+      let job=b.__fotoAbruf;
+      if(!job||job.uid!==uid||job.ref!==ref||job.runde!==d.id){
+        job=b.__fotoAbruf={uid,ref,runde:d.id,promise:api2(d,'foto',{ref})};
+      }
+      let r;
+      try{r=await job.promise}
+      finally{if(b.__fotoAbruf===job)delete b.__fotoAbruf}
       if(!aktuell(b)||b.dataset.ref!==ref||!/^data:image\/jpeg;base64,/.test(r?.foto))return;
       const img=new Image();img.alt='Foto von '+b.dataset.titel;img.src=r.foto;
       try{await img.decode()}catch{
@@ -807,14 +814,37 @@
       }
     }
     function weiter(){
-      while(aktiv<2&&wartend.length){
-        aktiv++;laden(wartend.shift()).catch(()=>{}).finally(()=>{aktiv--;weiter();});
+      if(ende.signal.aborted||document.hidden||navigator.onLine===false)return;
+      while(aktiv<2&&wartend.size){
+        const b=wartend.values().next().value;
+        wartend.delete(b);io.unobserve(b);
+        if(!aktuell(b))continue;
+        aktiv++;b.setAttribute('aria-busy','true');
+        laden(b).catch(()=>{
+          if(!aktuell(b))return;
+          if(navigator.onLine===false||document.hidden){io.observe(b);return}
+          b.textContent='Foto öffnen';b.setAttribute('aria-label',b.textContent);
+        }).finally(()=>{
+          if(aktuell(b))b.removeAttribute('aria-busy');
+          aktiv--;weiter();
+        });
       }
     }
     const io=dlg.__vorBilder=new IntersectionObserver(entries=>{
-      for(const e of entries)if(e.isIntersecting&&aktuell(e.target)){io.unobserve(e.target);wartend.push(e.target);}
+      for(const e of entries){
+        if(e.isIntersecting&&aktuell(e.target))wartend.add(e.target);
+        else wartend.delete(e.target);
+      }
       weiter();
     },{rootMargin:'120px'});
+    dlg.__vorEnde=()=>{
+      ende.abort();io.disconnect();wartend.clear();
+      dlg.querySelectorAll('.p696sp-vorfoto[aria-busy]').forEach(b=>b.removeAttribute('aria-busy'));
+      delete dlg.__vorEnde;
+    };
+    dlg.addEventListener('close',()=>{if(!dlg.open)dlg.__vorEnde?.()},{signal:ende.signal});
+    document.addEventListener('visibilitychange',weiter,{signal:ende.signal});
+    window.addEventListener('online',weiter,{signal:ende.signal});
     dlg.querySelectorAll('[data-spiel-verlauf] .bonus [data-spiel="foto"]').forEach(b=>{
       if(b.querySelector('img'))return;
       b.classList.add('p696sp-vorfoto');b.setAttribute('aria-label','Foto öffnen');
