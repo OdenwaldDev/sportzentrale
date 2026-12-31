@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1070',v:'0.99.1070',datum:'2026-12-31',titel:'Schlaf im Wochenvergleich',kurz:'Frühere Nächte bleiben abrufbar.',punkte:[{t:'Auch wenn heute noch kein Wert vorliegt, siehst du die Schlafdauer beim Antippen einer früheren Nacht.'}]},
   {id:'0.99.1069',v:'0.99.1069',datum:'2026-12-31',titel:'GPS beim Start',kurz:'Du siehst, wenn dein Standort noch zu ungenau ist.',punkte:[{t:'Die Aufzeichnung beginnt automatisch mit dem ersten brauchbaren GPS-Punkt.'}]},
   {id:'0.99.1068',v:'0.99.1068',datum:'2026-12-31',titel:'Laufuhr im Querformat',kurz:'Zeit links, Tasten rechts.',punkte:[{t:'Auf kleinen Handys erreichst du im Querformat Pause, Beenden und Zwischenzeit ohne Scrollen.'}]},
   {id:'0.99.1067',v:'0.99.1067',datum:'2026-12-31',titel:'Laufuhr im Vollbild',kurz:'Mehr Platz für deine Zeit.',punkte:[{t:'Unter Mein Lauf kannst du die Jugend-Laufuhr vergrößern. Beim Zurückwechseln läuft sie weiter.'}]},

@@ -856,7 +856,7 @@ function hzPhaseMissing(hours){
  label.textContent='Schlafdauer';
  const minutes=Math.round(hours*60);
  total.textContent=Number.isFinite(hours)&&hours>0&&hours<=25?
-  (minutes<1?'<1 min':minutes<60?minutes+' min':Math.floor(minutes/60)+' h'+(minutes%60?' '+minutes%60+' min':'')):'Erfasst';
+  (minutes<1?'<1 min':minutes<60?minutes+' min':Math.floor(minutes/60)+' h'+(minutes%60?' '+minutes%60+' min':'')):'Keine Messung';
  const note=document.createElement('span');
  note.textContent='Keine verlässlichen Phasendaten';
  hint.append(label,total,note);

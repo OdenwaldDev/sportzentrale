@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1069', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1070', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20873,6 +20873,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1070',v:'0.99.1070',datum:'2026-12-31',titel:'Schlaf im Wochenvergleich',kurz:'Frühere Nächte bleiben abrufbar.',punkte:[{t:'Auch wenn heute noch kein Wert vorliegt, siehst du die Schlafdauer beim Antippen einer früheren Nacht.'}]},
   {id:'0.99.1069',v:'0.99.1069',datum:'2026-12-31',titel:'GPS beim Start',kurz:'Du siehst, wenn dein Standort noch zu ungenau ist.',punkte:[{t:'Die Aufzeichnung beginnt automatisch mit dem ersten brauchbaren GPS-Punkt.'}]},
   {id:'0.99.1068',v:'0.99.1068',datum:'2026-12-31',titel:'Laufuhr im Querformat',kurz:'Zeit links, Tasten rechts.',punkte:[{t:'Auf kleinen Handys erreichst du im Querformat Pause, Beenden und Zwischenzeit ohne Scrollen.'}]},
   {id:'0.99.1067',v:'0.99.1067',datum:'2026-12-31',titel:'Laufuhr im Vollbild',kurz:'Mehr Platz für deine Zeit.',punkte:[{t:'Unter Mein Lauf kannst du die Jugend-Laufuhr vergrößern. Beim Zurückwechseln läuft sie weiter.'}]},
@@ -46817,7 +46818,7 @@ function hzPhaseMissing(hours){
  label.textContent='Schlafdauer';
  const minutes=Math.round(hours*60);
  total.textContent=Number.isFinite(hours)&&hours>0&&hours<=25?
-  (minutes<1?'<1 min':minutes<60?minutes+' min':Math.floor(minutes/60)+' h'+(minutes%60?' '+minutes%60+' min':'')):'Erfasst';
+  (minutes<1?'<1 min':minutes<60?minutes+' min':Math.floor(minutes/60)+' h'+(minutes%60?' '+minutes%60+' min':'')):'Keine Messung';
  const note=document.createElement('span');
  note.textContent='Keine verlässlichen Phasendaten';
  hint.append(label,total,note);
@@ -47108,9 +47109,9 @@ function hzRing(label,value,unit,fraction,color,details){
     choose.onclick=()=>{
      graph.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button===choose)));
      detail.textContent='Vergleich · '+day.date+' · '+day.reading;
-     if(details?.sleepMeasured||details?.phases||day.phases||panel.querySelector('.hz-sleep-chart,.hz-phase-missing')){
+     if(label==='Schlaf'||details?.phases||day.phases){
       panel.querySelector('.hz-sleep-chart,.hz-phase-missing')?.remove();
-      const phases=day===history.at(-1)?details.phases:day.phases?.();
+      const phases=day===history.at(-1)?details?.phases:day.phases?.();
       if(phases){
        const chart=hzSleepChart(phases);
        if(day===history.at(-1))title.after(chart);else detail.after(chart);

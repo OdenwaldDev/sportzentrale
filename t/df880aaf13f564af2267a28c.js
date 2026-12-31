@@ -64,9 +64,9 @@
     choose.onclick=()=>{
      graph.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button===choose)));
      detail.textContent='Vergleich · '+day.date+' · '+day.reading;
-     if(details?.sleepMeasured||details?.phases||day.phases||panel.querySelector('.hz-sleep-chart,.hz-phase-missing')){
+     if(label==='Schlaf'||details?.phases||day.phases){
       panel.querySelector('.hz-sleep-chart,.hz-phase-missing')?.remove();
-      const phases=day===history.at(-1)?details.phases:day.phases?.();
+      const phases=day===history.at(-1)?details?.phases:day.phases?.();
       if(phases){
        const chart=hzSleepChart(phases);
        if(day===history.at(-1))title.after(chart);else detail.after(chart);
