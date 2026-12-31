@@ -5,6 +5,7 @@
       const start=pk.quelle==='start',k=[],leute=start?(r.karten||[]):[];
       const einzel=unikatSerie.findIndex(([id])=>id===r.bomber_unikat);
       if(einzel>=0&&!probe)k.push('<div class="p696sp-spielkarte ub-fund">'+unikatDruck(einzel)+'</div>');
+      if(!probe&&r.neujahr2027===true)k.push('<div class="p696sp-spielkarte ub-fund"><img class="ml-null" src="'+nullBild+'" alt="Fresh New Start · Neujahrslauf"></div>');
       if(r.schatz_gold>0)k.push(goldKarte(r.schatz_gold,'DER SCHATZ','schatz'));
       if(r.gold>0||!leute.length)k.push(goldKarte(r.gold,r.schatz_gold>0?'AUS DEM PACK':''));
       if(r.spielerkarte){const c=r.spielerkarte;k.push('<div class="p696sp-spielkarte '+esc(pk.stufe)+'"><span class="p696sp-klein">SPIELERKARTE</span><div class="p696sp-foto" aria-hidden="true">'+kartenBild(c)+'</div><b>'+esc(c.name)+'</b>'+
@@ -644,13 +645,13 @@
   }
   const gemSatz=g=>{const x=gemStufen(g);return 'Zu zweit ein '+x.stufe+'-Pack, ab '+x.ab+' '+x.gross+', ab '+x.lagerAb+' einmal pro Woche das Trainingslager.';};
   // 01 Start
-  const nullBild='https://svbsc.kaderwerk.pro/project696/media/696-null.webp';
+  const nullBild='https://svbsc.kaderwerk.pro/project696/media/696-null.webp?v=1134';
   function nullGeschenk(d,s,pk){
     return d.id==='00000000-0696-4000-8000-000000000002'&&d.jugendschutz===false&&s.spiel.teilnahme&&!s.vorschau&&
       s.spiel.offen&&!s.spiel.vorbei&&!s.spiel.pause&&s.spiel.heute==='2027-01-01'&&pk.tag===s.spiel.heute&&pk.quelle==='geschenk'&&!pk.geoeffnet;
   }
   function nullKarte(pk){
-    return '<button type="button" class="rc-null" data-geschenk data-spiel="oeffnen" data-pack="'+esc(pk.id)+'"><img alt="" src="'+nullBild+'"><span><small>01.01.27 · Mörlini</small><b>Alles auf Null</b><span>Nur heute im Neujahrspack.</span><strong>Pack öffnen →</strong></span></button>';
+    return '<button type="button" class="rc-null" data-geschenk data-spiel="oeffnen" data-pack="'+esc(pk.id)+'"><img alt="" src="'+nullBild+'"><span><small>01.01.27 · Mörlini</small><b>Fresh New Start</b><span>Nach deinem Lauf in jedem Neujahrspack.</span><strong>Geschenk öffnen →</strong></span></button>';
   }
   function startHtml(d,s){
     const sp=s.spiel;if(!sp?.teilnahme&&!spielerBlick(d,s))return '';

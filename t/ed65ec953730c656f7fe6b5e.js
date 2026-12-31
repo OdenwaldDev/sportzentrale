@@ -1030,13 +1030,19 @@ function jkWinter696(k,d){
  function kabine(r,teile,motive,summe){
   if(!valid()||document.querySelector('.jr-lock[open]'))return;
   const room=document.createElement('dialog'),offen=teile.filter(t=>!t.pack),eigene=teile.filter(t=>t.pack).map(t=>motive[Number(r.motive?.[t.tag||'2026-12-25'])-1]).filter(Boolean);
+  // Der eigene gewertete Tagesstand genügt auch vor dem Öffnen des Tagespacks.
+  const neujahr=r.tage.some(t=>t.tag==='2027-01-01'&&Number.isInteger(t.meter)&&t.meter>0);
+  if(neujahr)eigene.unshift('neujahr2027');
+  const mini=n=>n==='neujahr2027'
+    ?'<img src="https://svbsc.kaderwerk.pro/project696/media/696-null.webp?v=1134" alt="Fresh New Start · Neujahr 2027">'
+    :window.sv696Druck?.(n)||bild(n);
   room.className='p696 jr-lock';room.setAttribute('aria-label','Meine Kabine');
   const bild=n=>'<img alt="" src="'+club+'696-'+n+'.webp">';
   room.innerHTML='<div class="jr-lock-head">Meine Kabine<button type="button" aria-label="Schließen">×</button></div><div class="rc-desk"><div class="rc-objects">'+
     '<button type="button" class="rc-book" aria-label="Mörlini öffnen">'+bild('moerlini')+'</button>'+
     '<button type="button" class="rc-watch" aria-label="Meine Laufwerte">'+bild('watch')+'<b>'+(summe/1000).toLocaleString('de-DE',{maximumFractionDigits:1})+'<small>KM</small></b></button>'+
     (offen.length?'<button type="button" class="rc-parcel" aria-label="Pack öffnen">'+offen.slice(0,4).reverse().map((_,i,a)=>'<img alt="" style="--offset:'+((i-a.length+1)*9)+'%;--angle:'+((i-a.length+1)*4)+'deg" src="'+club+'run-foil-weihnacht-silber.webp">').join('')+'</button>':'')+
-    (eigene.length?'<button type="button" class="rc-stack" aria-label="Meine Motive">'+eigene.slice(0,6).reverse().map(n=>'<span class="rc-mini">'+(window.sv696Druck?.(n)||bild(n))+'</span>').join('')+'</button>':'<span class="ml-rest" aria-label="Leere Kartenablage">Karten</span>')+
+    (eigene.length?'<button type="button" class="rc-stack" aria-label="'+(neujahr?'Meine Motive · Fresh New Start':'Meine Motive')+'">'+eigene.slice(0,6).reverse().map(n=>'<span class="rc-mini">'+mini(n)+'</span>').join('')+'</button>':'<span class="ml-rest" aria-label="Leere Kartenablage">Karten</span>')+
     '</div></div><div class="jr-values" hidden></div>';
   document.body.append(room);room.showModal();
   const active=()=>valid()&&room.open,guard=setInterval(()=>{if(!active())room.close()},500);
@@ -1094,8 +1100,9 @@ function jkWinter696(k,d){
     const datum=t.tag?t.tag.slice(8)+'.'+t.tag.slice(5,7)+'.':'Start';
     const motiv=motive[Number(r.motive?.[t.tag||'2026-12-25'])-1];
     const neu=a==='pack'&&tag===t.tag;
+    const bonus=neu&&t.tag==='2027-01-01'&&t.meter>0?'<figure class="jr-fresh"><img width="96" height="134" src="https://svbsc.kaderwerk.pro/project696/media/696-null.webp?v=1134" alt="Fresh New Start"><figcaption>Neujahr</figcaption></figure>':'';
     if(!t.pack)return '<button type="button" data-jaktion="pack" data-tag="'+(t.tag||'')+'" aria-label="Pack öffnen · '+datum+'"><img width="96" height="132" src="'+club+'run-foil-weihnacht-silber.webp" alt=""><span><small>696 RUN CLUB</small><b>'+(t.tag?'Tagespack':'Startpack')+'</b>'+(t.tag?datum+' · ':'')+'Öffnen →</span></button>';
-    return '<figure class="'+(neu?'jr-fresh':'')+'">'+(motiv?window.sv696Druck?.(motiv)||'<img loading="lazy" width="96" height="132" src="'+club+'696-'+motiv+'.webp" alt="Bomber · '+motiv+'">':'<span>Im Mörlini ansehen</span>')+'<figcaption>'+datum+'</figcaption></figure>';
+    return bonus+'<figure class="'+(neu?'jr-fresh':'')+'">'+(motiv?window.sv696Druck?.(motiv)||'<img loading="lazy" width="96" height="132" src="'+club+'696-'+motiv+'.webp" alt="Bomber · '+motiv+'">':'<span>Im Mörlini ansehen</span>')+'<figcaption>'+datum+'</figcaption></figure>';
    }).join('');
    const team=(Math.floor(r.team/100)/10).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1});
    const stufe=r.team>=996000?2:r.team>=696000?1:0;

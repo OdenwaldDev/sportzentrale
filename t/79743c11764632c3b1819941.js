@@ -1236,15 +1236,17 @@ window.svKontoAlbum=async function(valid){
   function slot(id,index,seen,own){
    const el=document.createElement(seen?'button':'span');page.append(el);
    if(!seen){el.textContent=String(index+1).padStart(2,'0');return}
-   const im=new Image();im.src='project696/media/696-'+id+'.webp';const title=id.startsWith('u')?['Frankreich 98','Brasilien 02','Holland 88 · Volley','Deutschland 90','Kolumbien 90','Italien 94','England 02','Argentinien 86','Holland 88 · Kopfball','Portugal 04'][index]:['Joker','Doppelpack','Elfmeter','Doppelpass','Videobeweis','Vorlage','Schienbeinschoner','Blutgrätsche','Abwerbung'][index];
+   const special=id==='neujahr2027';
+   const im=new Image();im.src=special?'https://svbsc.kaderwerk.pro/project696/media/696-null.webp?v=1134':'project696/media/696-'+id+'.webp';const title=special?'Fresh New Start':id.startsWith('u')?['Frankreich 98','Brasilien 02','Holland 88 · Volley','Deutschland 90','Kolumbien 90','Italien 94','England 02','Argentinien 86','Holland 88 · Kopfball','Portugal 04'][index]:['Joker','Doppelpack','Elfmeter','Doppelpass','Videobeweis','Vorlage','Schienbeinschoner','Blutgrätsche','Abwerbung'][index];
    im.alt=title+' · '+(own?'In deiner Sammlung':'Im Verein entdeckt');el.append(im);
    if(own)el.className='besitz';
    el.onclick=()=>{const view=document.createElement('dialog');view.className='ringbuch';view.innerHTML='<section class="detail"><button type="button">Zurück</button></section>';
     view.querySelector('section').prepend(im.cloneNode(),document.createTextNode(im.alt));view.querySelector('button').onclick=()=>view.close();view.onclose=()=>view.remove();dlg.append(view);view.showModal()};
   }
   ids.forEach((id,i)=>{const a=data.unikate.find(x=>x.motiv===id);slot('u'+i,i,a?.entdeckt,a?.meins)});
-  if(data.motive.length){
+  if(data.motive.length||data.neujahr2027===true){
    const title=document.createElement('h2');title.textContent='Meine Motive';page.append(title);title.style.gridColumn='1/-1';
+   if(data.neujahr2027===true)slot('neujahr2027',0,true,true);
    normal.forEach((id,i)=>slot(id,i,data.motive.includes(i+1),data.motive.includes(i+1)));
   }
  }catch{

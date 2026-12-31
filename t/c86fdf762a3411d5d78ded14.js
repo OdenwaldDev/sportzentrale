@@ -372,7 +372,7 @@
     };
     try{
       const data=await verein();if(!valid())return;
-      const d={},s={verein,uid,valid,spiel:{teilnahme:true,hand:patchKeys.slice(0,9).flatMap((sonder,i)=>data.motive.includes(i+1)?[{sonder}]:[])}};
+      const d={},s={verein,uid,valid,neujahr:data.neujahr2027===true,spiel:{teilnahme:true,hand:patchKeys.slice(0,9).flatMap((sonder,i)=>data.motive.includes(i+1)?[{sonder}]:[])}};
       states.set(d,s);wait.remove();
       const sub=moerlini(host,d,s,data.unikate);
       const guard=setInterval(()=>{if(!valid()){sub.querySelectorAll('dialog[open]').forEach(x=>x.close());sub.close()}},350);
@@ -415,6 +415,7 @@
     }
     const owned=new Set((s.vorschau?[]:s.spiel?.hand||[]).map(k=>k.sonder));
     chapter('Sonderkarten',(s.verein?patchKeys.slice(0,9):Object.keys(SONDER)).map(key=>owned.has(key)?heimdruck(key):'<span aria-label="Noch nicht gesammelt">?</span>'));
+    if(s.verein&&s.neujahr)chapter('Neujahr',['<img class="ml-null" src="'+nullBild+'" alt="Fresh New Start" aria-label="Fresh New Start">']);
     if(s.jahr==='gesammelt')chapter('Silvester',jahrKarten.map(([id,t],i)=>'<div class="ml-ny" data-motiv="'+id+'" style="background-position:'+i*50+'% center" role="img" aria-label="'+esc(t)+'"></div>'));
     function bindSlots(){
     for(const slot of book.querySelectorAll('.ml-slot:not(:has(.ml-stick))')){
@@ -489,7 +490,7 @@
         for(const paper of pages.slice(1,-1))if(paper.hasAttribute('data-archive')){pages.splice(pages.indexOf(paper),1);paper.remove()}
         fillArchive(extra);pages.pop();
         if(data.neujahr2027===true&&!book.querySelector('.ml-null')){
-          chapter('Neujahr',['<img class="ml-null" src="'+nullBild+'" alt="Alles auf Null" aria-label="Alles auf Null">']);
+          chapter('Neujahr',['<img class="ml-null" src="'+nullBild+'" alt="Fresh New Start" aria-label="Fresh New Start">']);
         }
         chapter('Archiv',extra);pages.push(last);
         at=bookmark!==null&&end?Math.min(bookmark,pages.length-1):end?pages.length-1:Math.min(at,pages.length-1);bookmark=null;
