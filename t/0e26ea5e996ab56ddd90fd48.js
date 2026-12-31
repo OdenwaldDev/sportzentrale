@@ -517,12 +517,33 @@ function fwLastkurve(days,weighted){
   if(p.value==null){move=true;continue}
   const x=8+i*284/(points.length-1),y=low===high?34:56-44*(p.value-low)/span;
   path+=(move?'M':'L')+x+' '+y;move=false;
-  dots+='<circle cx="'+x+'" cy="'+y+'" r="'+(i===points.length-1?5:3.5)+'"/>';
+  dots+='<circle data-day="'+i+'" cx="'+x+'" cy="'+y+'" r="'+(i===points.length-1?5:3.5)+'"/>';
  }
- svg.innerHTML='<path d="M8 12H292 M8 34H292 M8 56H292" stroke="#37413f" stroke-dasharray="3 5"/><path d="'+path+'" stroke="currentColor" fill="none" stroke-width="2.5" stroke-linejoin="round"/>'+dots;
+ svg.innerHTML='<path d="M8 12H292 M8 34H292 M8 56H292" stroke="#37413f" stroke-dasharray="3 5"/><path d="'+path+'" stroke="currentColor" fill="none" stroke-width="2.5" stroke-linejoin="round"/><path class="fi-cursor" stroke="currentColor" stroke-dasharray="2 3"/>'+dots;
  const row=(left,right)=>{const line=document.createElement('div');for(const t of [left,right]){const item=document.createElement('span');item.textContent=t;line.append(item)}root.append(line)};
  row(label,low===high?fmt(low):low.toLocaleString('de-DE')+' – '+fmt(high));
  root.append(svg);row(date(points[0].tag),date(points[points.length-1].tag));
+ const slider=document.createElement('input');
+ slider.type='range';slider.min='0';slider.max=String(points.length-1);slider.step='1';slider.value=slider.max;
+ slider.setAttribute('aria-label','Trainingstag · '+label);
+ const stamp=p=>p.tag.split('-').reverse().join('.');
+ const reading=p=>p.value==null?'Gewicht offen':fmt(p.value);
+ const describe=p=>slider.setAttribute('aria-valuetext',stamp(p)+' · '+reading(p));
+ describe(points.at(-1));
+ const show=()=>{
+  const index=Number(slider.value),point=points[index];
+  describe(point);
+  root.firstElementChild.lastElementChild.textContent=stamp(point)+' · '+reading(point);
+  for(const dot of svg.querySelectorAll('circle')){
+   const active=Number(dot.dataset.day)===index;
+   dot.setAttribute('r',active?'5.5':'3.5');
+   dot.classList.toggle('fi-selected',active);
+  }
+  const cursor=svg.querySelector('.fi-cursor');
+  cursor.setAttribute('d','M'+(8+index*284/(points.length-1))+' 4v60');
+ };
+ slider.oninput=slider.onfocus=slider.onclick=show;
+ root.append(slider);
  return root;
 }
 function fwMehrGewicht(days){
@@ -595,7 +616,7 @@ function fwVerlaufEinrichten(h,d,current){
   const id=++seq,u=list[select.selectedIndex];
   const valid=()=>id===seq&&box.open&&box.isConnected&&uid===SVU?.id&&uid===FW.owner&&!window.__svbcOut;
   out.replaceChildren();status.textContent='';comparison.hidden=true;comparison.textContent='';
-  if(hero){hero.replaceChildren();box.querySelector('.fi-curve')?.remove()}
+  if(hero){hero.replaceChildren();hero.classList.remove('fi-baseline');box.querySelector('.fi-curve')?.remove()}
   if(!valid()||!u)return;
   status.textContent='Deine Einheiten werden geladen …';
   let timer;
@@ -611,6 +632,12 @@ function fwVerlaufEinrichten(h,d,current){
      (!u.kg||s.kg==null||(Number.isFinite(s.kg)&&s.kg>=0&&s.kg<=400)))))throw Error();
    status.textContent=data.length?'Bis zu acht abgeschlossene Trainingstage, neueste zuerst.':'Noch keine abgeschlossene Einheit mit dieser Übung.';
    comparison.textContent=(u.kg&&fwMehrGewicht(data))||fwGleicheLast(data,u.kg);comparison.hidden=!comparison.textContent;
+   if(hero&&!data.length){
+    hero.classList.add('fi-baseline');
+    const label=document.createElement('small'),hint=document.createElement('b');
+    label.textContent='DEIN VERLAUF';hint.textContent='Nach der ersten Einheit siehst du hier deine Werte.';
+    hero.append(label,hint);status.textContent='';
+   }
    if(hero&&data.length&&data[0]?.saetze?.length){
     const sets=data[0].saetze,kg=sets.map(s=>s.kg),weighted=u.kg&&kg.every(v=>Number.isFinite(v)&&v>=0&&v<=400);
     const add=(name,t)=>{const el=document.createElement(name);el.textContent=t;hero.append(el);return el};
@@ -619,6 +646,7 @@ function fwVerlaufEinrichten(h,d,current){
     add('small',weighted?'LETZTES MAXIMUM':'WIEDERHOLUNGEN');
     const score=add('strong',weighted?Math.max(...kg).toLocaleString('de-DE'):sets.reduce((n,x)=>n+x.wdh,0));
     if(weighted){const unit=document.createElement('span');unit.textContent=' kg';score.append(unit)}
+    else if(u.kg)add('b','Gewicht offen');
     const gain=fwMehrGewicht(data);
     if(weighted&&gain.startsWith('+')){
      add('b','↗ '+gain.split(' · ')[0]);comparison.textContent=gain.split(' · ')[1];
@@ -626,6 +654,7 @@ function fwVerlaufEinrichten(h,d,current){
     const curve=(u.kg&&fwLastkurve(data,true))||fwLastkurve(data,false);
     if(curve)comparison.after(curve);
     add('time',data[0].tag.split('-').reverse().join('.'));
+    if(data.length===1)status.textContent='Dein Startwert. Ab der zweiten Einheit siehst du die Entwicklung.';
    }
    const max=Math.max(1,...data.map(day=>day.saetze.reduce((n,s)=>n+s.wdh,0)));
    for(const day of data){

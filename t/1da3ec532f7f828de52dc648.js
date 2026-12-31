@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1096',v:'0.99.1096',datum:'2026-12-31',titel:'Pump Club',kurz:'Deine Entwicklung',punkte:[{t:'Tippe auf die Kurve oder streiche darüber, um Datum und Wert eines Trainingstags zu sehen. Fehlende Gewichte sind als offen markiert.'}]},
   {id:'0.99.1095',v:'0.99.1095',datum:'2026-12-31',titel:'Pump Club',kurz:'Trainingsfeed',punkte:[{t:'Beiträge erscheinen unabhängig von der Rundenauswahl. Ältere Beiträge kannst du nach einer Netzpause direkt noch einmal laden.'}]},
   {id:'0.99.1094',v:'0.99.1094',datum:'2026-12-31',titel:'Laufchallenge',kurz:'Fotos im Feed',punkte:[{t:'Wenn du zur App zurückkehrst oder wieder Netz hast, laden wartende Fotos im sichtbaren Bereich weiter.'}]},
   {id:'0.99.1093',v:'0.99.1093',datum:'2026-12-31',titel:'Free Run',kurz:'Laufbilder',punkte:[{t:'Das neueste Bild erscheint zuerst. Ältere Beiträge laden im Hintergrund.'}]},
