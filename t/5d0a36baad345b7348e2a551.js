@@ -85,7 +85,10 @@ function fwWatchToggle(){
    sample.received={time:Date.now(),tick:performance.now(),age:sample.age};
    if(source.apple)svWatchTraining(uid,time-sample.age);
    watch.missing=false;point=sample;clearTimeout(expiry);
-   expiry=setTimeout(()=>{if(point===sample)clear()},Math.max(1,15000-elapsed(sample)));
+   expiry=setTimeout(()=>{
+    if(point!==sample)return;
+    watch.missing=true;clear();
+   },Math.max(1,15000-elapsed(sample)));
    render();
   }catch(error){
    if(n!==sequence)return;
@@ -123,7 +126,8 @@ function fwGurtZeigen(){
  h.querySelector('p').hidden=!!(FW.gurt||watch);
  const help=h.querySelector('.hz-sensor-help');
  if(help)help.hidden=!!(FW.gurt||FW.koppelt||watch);
- const labelPuls=watch?'Puls · '+watch.name:FW.koppelt?'Live-Puls · Kopplung':FW.gurt?'Live-Puls · verbunden':source?'Live-Puls':'Live-Puls per Bluetooth';
+ const interrupted=!value&&(watch?watch.missing&&!watch.hint:FW.gurt&&!FW.koppelt&&FW.gurtSignalFehlt);
+ const labelPuls=interrupted?'Puls · Signal fehlt':watch?'Puls · '+watch.name:FW.koppelt?'Live-Puls · Kopplung':FW.gurt?'Live-Puls · verbunden':source?'Live-Puls':'Live-Puls per Bluetooth';
  if(h.querySelector('summary').textContent!==labelPuls)h.querySelector('summary').textContent=labelPuls;
  b.disabled=!!FW.koppelt;
  b.toggleAttribute('data-linked',!!FW.gurt);
@@ -239,6 +243,7 @@ function fwPulsSetzen(w,info='Kein Signal · Sitz prüfen'){
  if(w!=null&&!fwPulsKonto())return fwTrennen();
  clearTimeout(FW.signal);FW.signal=null;
  FW.puls=Number.isInteger(w)&&w>30&&w<240?w:null;
+ FW.gurtSignalFehlt=!!FW.gurt&&!FW.puls;
  FW.gurtInfo=FW.puls?'Puls live':info;
  if(FW.puls){
   const time=Date.now(),tick=globalThis.performance?.now?.();

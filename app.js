@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1084', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1085', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20873,6 +20873,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1085',v:'0.99.1085',datum:'2026-12-31',titel:'Fit-Inn',kurz:'Pulssignal im Blick',punkte:[{t:'Wenn die Uhr oder der Sensor keine aktuellen Werte mehr liefert, siehst du das auch bei zugeklappter Pulsanzeige. Dein Training läuft weiter.'}]},
   {id:'0.99.1084',v:'0.99.1084',datum:'2026-12-31',titel:'Fit-Inn',kurz:'Pulsquelle im Blick',punkte:[{t:'Neben dem Puls siehst du im Training, ob der Wert von der Uhr oder vom Bluetooth-Sensor kommt.'}]},
   {id:'0.99.1083',v:'0.99.1083',datum:'2026-12-31',titel:'Health',kurz:'Deine Nacht im Detail',punkte:[{t:'Streiche über den Schlafverlauf. Die ausgewählte Phase leuchtet auf und du siehst, wie lange sie gedauert hat.'}]},
   {id:'0.99.1082',v:'0.99.1082',datum:'2026-12-31',titel:'Run Club',kurz:'Uhrenimport fortsetzen',punkte:[{t:'Wenn du mehrere Läufe übernimmst und der Import unterbricht, merkt sich der automatische Abgleich bereits übernommene Aufnahmen.'}]},
@@ -74129,7 +74130,10 @@ function fwWatchToggle(){
    sample.received={time:Date.now(),tick:performance.now(),age:sample.age};
    if(source.apple)svWatchTraining(uid,time-sample.age);
    watch.missing=false;point=sample;clearTimeout(expiry);
-   expiry=setTimeout(()=>{if(point===sample)clear()},Math.max(1,15000-elapsed(sample)));
+   expiry=setTimeout(()=>{
+    if(point!==sample)return;
+    watch.missing=true;clear();
+   },Math.max(1,15000-elapsed(sample)));
    render();
   }catch(error){
    if(n!==sequence)return;
@@ -74167,7 +74171,8 @@ function fwGurtZeigen(){
  h.querySelector('p').hidden=!!(FW.gurt||watch);
  const help=h.querySelector('.hz-sensor-help');
  if(help)help.hidden=!!(FW.gurt||FW.koppelt||watch);
- const labelPuls=watch?'Puls · '+watch.name:FW.koppelt?'Live-Puls · Kopplung':FW.gurt?'Live-Puls · verbunden':source?'Live-Puls':'Live-Puls per Bluetooth';
+ const interrupted=!value&&(watch?watch.missing&&!watch.hint:FW.gurt&&!FW.koppelt&&FW.gurtSignalFehlt);
+ const labelPuls=interrupted?'Puls · Signal fehlt':watch?'Puls · '+watch.name:FW.koppelt?'Live-Puls · Kopplung':FW.gurt?'Live-Puls · verbunden':source?'Live-Puls':'Live-Puls per Bluetooth';
  if(h.querySelector('summary').textContent!==labelPuls)h.querySelector('summary').textContent=labelPuls;
  b.disabled=!!FW.koppelt;
  b.toggleAttribute('data-linked',!!FW.gurt);
@@ -74283,6 +74288,7 @@ function fwPulsSetzen(w,info='Kein Signal · Sitz prüfen'){
  if(w!=null&&!fwPulsKonto())return fwTrennen();
  clearTimeout(FW.signal);FW.signal=null;
  FW.puls=Number.isInteger(w)&&w>30&&w<240?w:null;
+ FW.gurtSignalFehlt=!!FW.gurt&&!FW.puls;
  FW.gurtInfo=FW.puls?'Puls live':info;
  if(FW.puls){
   const time=Date.now(),tick=globalThis.performance?.now?.();
