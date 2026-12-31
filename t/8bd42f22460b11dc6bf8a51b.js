@@ -1330,7 +1330,14 @@ const ZK_ICON = { spieler:'⚽', leitung:'★', stellv:'☆', team:'●', helfer
 async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswahlOffen=()=>true){
   if(!nachpflege && zgErledigt.has(id)){kToast(zgEntschiedenText);return;}
   const folge=++zgLadenFolge, konto=SVU?.id;
-  const aktuell=()=>konto&&SVU?.id===konto&&!window.__svbcOut&&folge===zgLadenFolge&&canManage()&&zielAktuell();
+  const berechtigt=()=>konto&&SVU?.id===konto&&!window.__svbcOut&&canManage()&&
+    (!window.__SVBC_USER?.id||window.__SVBC_USER.id===konto)&&(!window.SVBC?.profile?.id||window.SVBC.profile.id===konto);
+  const aktuell=()=>berechtigt()&&folge===zgLadenFolge&&zielAktuell();
+  // Nur während des Ladens prüfen. Der Korb selbst ersetzt den Dialog.
+  const dialog=()=>document.querySelector('#overlay.open #modal')?.firstElementChild;
+  const vorher=dialog(),tab=typeof svCurTab==='function'?svCurTab():null;
+  const bleibt=()=>dialog()===vorher&&(!tab||svCurTab()===tab),auswahl=auswahlOffen;
+  auswahlOffen=()=>bleibt()&&auswahl()&&(nachpflege||!zgErledigt.has(id));
   if(!aktuell()||!auswahlOffen())return;
   // Gemeinsames Zeitfenster nur für Lesezugriffe. Entscheidungen nie automatisch wiederholen.
   const bis=Date.now()+15000;
@@ -1347,7 +1354,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswa
     }finally{clearTimeout(timer);clearTimeout(hinweis);}
   }
   let K; try{ const { data, error } = await laden(SVB.sb.rpc('zugang_korb', { p_id:id })); if(error) throw error; K = data; }
-  catch(e){if(aktuell())zgFehler(id,e);return;}
+  catch(e){if(aktuell()&&auswahlOffen())zgFehler(id,e);return;}
   if(!aktuell()||!auswahlOffen())return;
   if(!nachpflege && K?.frei){if(!zgEntschieden(id))kToast(zgEntschiedenText);return;}
   const P = K.person || {}, rollen = K.rollen || ['viewer'], plus = {}; (K.plus || []).forEach(x => { plus[x.key] = x.grund; });
@@ -1356,7 +1363,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswa
     const events=new AbortController();
     const pruefen=()=>{
       const offen=form.isConnected&&document.querySelector('#zk')===form;
-      if(offen&&SVU?.id===konto&&!window.__svbcOut&&canManage())return;
+      if(offen&&berechtigt()&&(nachpflege||form.inert||!zgErledigt.has(id)))return;
       clearInterval(timer);events.abort();
       if(offen)closeOverlay();
     };
@@ -1382,7 +1389,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswa
   if(frDarf && zgFr(rolleWahl)) Z.rolle = rolleWahl; else if(frDarf && !rolleWahl && (K.frei ? K.rolle_jetzt!=='spieler' : P.art!=='spieler')) Z.rolle = zgFrVor(K, Z.rolle) || Z.rolle;
   const teile=new Set();
   let katalog=[];
-  if(frDarf){try{katalog=await laden(r80Bereiche());if(!aktuell()||!auswahlOffen())return;}catch(e){if(aktuell())kToast('Die Aufgabenliste konnte nicht geladen werden. Bitte öffne die Anfrage erneut.');return;}}
+  if(frDarf){try{katalog=await laden(r80Bereiche());if(!aktuell()||!auswahlOffen())return;}catch(e){if(aktuell()&&auswahlOffen())kToast('Die Aufgabenliste konnte nicht geladen werden. Bitte öffne die Anfrage erneut.');return;}}
   const eff = () => Z.rolle.startsWith('f:') ? 'viewer' : Z.rolle;   // Rolle, die wirklich im Konto steht
   const eigeneTeams=Array.isArray(K.eigene_teams)?K.eigene_teams:[];
   const erlaubt=k=>zgRechtWaehlbar(eff(),k,eigeneTeams);
@@ -1396,7 +1403,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswa
       const termin=data?.bereiche?.find(b=>b.key==='termine');
       if(!termin)throw Error();
       bestehendeTermine=termin.ausnahme??!!termin.vorgabe;
-    }catch(e){if(aktuell())kToast('Die Spielerrechte konnten nicht geladen werden. Öffne den Korb noch einmal.');return;}
+    }catch(e){if(aktuell()&&auswahlOffen())kToast('Die Spielerrechte konnten nicht geladen werden. Öffne den Korb noch einmal.');return;}
   }
   const bisher=k=>eff()==='spieler' && k==='termine' && bestehendeTermine!==null ? bestehendeTermine : std(k);
   const an = k => k in Z.hand ? Z.hand[k] : (bisher(k) || (eff()!=='spieler' && !!K.rechte_aendern && k in plus));   // ohne das Recht dazu zeigt der Korb nur, was die Rolle wirklich bringt

@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1091',v:'0.99.1091',datum:'2026-12-31',titel:'Heute',kurz:'Spieleranfragen',punkte:[{t:'Die Vorschau lässt Kontaktdaten weg. Beim Öffnen siehst du direkt, welche Anfrage lädt.'}]},
   {id:'0.99.1090',v:'0.99.1090',datum:'2026-12-31',titel:'Heute',kurz:'Offene Fragen',punkte:[{t:'Du siehst direkt an der Frage, wenn deine Antwort gespeichert wird. Andere Fragen bleiben bedienbar. Bei einem Ladefehler kannst du es erneut versuchen.'}]},
   {id:'0.99.1089',v:'0.99.1089',datum:'2026-12-31',titel:'Termine',kurz:'Absagen aus Mitteilungen',punkte:[{t:'Die Rückfrage zeigt den Titel deiner Einladung. Kommt dieselbe Mitteilung zweimal, bleibt deine angefangene Notiz erhalten.'}]},
   {id:'0.99.1088',v:'0.99.1088',datum:'2026-12-31',titel:'Termine',kurz:'Absagen im Kalender',punkte:[{t:'Beim Absagen siehst du den Termin. Während deine Antwort gespeichert wird, sind beide Tasten gesperrt. Bei einem Fehler bleibt die Eingabe im offenen Fenster erhalten.'}]},

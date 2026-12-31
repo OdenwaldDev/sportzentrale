@@ -1824,7 +1824,8 @@ function szLauf(){
 const ZH = { L:[], am:0, laedt:null, kanal:null, konto:null, verbunden:false, abgleich:null, erneut:false };
 const zhE = s => (typeof svEsc === 'function' ? svEsc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])));
 function zhKonto(){
-  return !window.__svbcOut&&typeof SVU!=='undefined'&&SVU?.id&&typeof canManage==='function'&&canManage()?SVU.id:null;
+  return !window.__svbcOut&&typeof SVU!=='undefined'&&SVU?.id&&typeof canManage==='function'&&canManage()&&
+    (!window.__SVBC_USER?.id||window.__SVBC_USER.id===SVU.id)&&(!window.SVBC?.profile?.id||window.SVBC.profile.id===SVU.id)?SVU.id:null;
 }
 function zhSitzung(){
   const id=zhKonto();
@@ -1886,15 +1887,20 @@ function zhHomeZeigen(home){
   if(!zhAktiv(ZH.sitzung)||!ZH.L.length){ if(k) k.remove(); return; }
   if(!k){ k = document.createElement('section'); k.id = 'zgHome'; k.className = 'card zh-karte'; k.setAttribute('aria-label', 'Neue Nutzer'); home.appendChild(k); }
   const html = `<div class="sechead" style="margin:0 0 6px">${ZH.L.length === 1 ? 'Neuer Nutzer wartet' : ZH.L.length + ' neue Nutzer warten'}</div>
-    <div class="zh-liste">${ZH.L.slice(0, 5).map(a => `<button type="button" class="zh-z" data-zh="${zhE(a.id)}"><span class="zh-av" aria-hidden="true">${zhE((String(a.name || a.email).trim()[0] || '?').toUpperCase())}</span>
-      <span class="zh-tx"><b>${zhE(a.name || a.email)}</b><small>${zhE(zhZeit(a.am))}${a.tel ? ' · ' + zhE(a.tel) : ''}</small></span><span class="zh-go" aria-hidden="true">›</span></button>`).join('')}</div>
+    <div class="zh-liste">${ZH.L.slice(0, 5).map(a => `<button type="button" class="zh-z" data-zh="${zhE(a.id)}"><span class="zh-av" aria-hidden="true">${zhE((String(a.name || '').trim()[0] || '?').toUpperCase())}</span>
+      <span class="zh-tx"><b>${zhE(String(a.name||'').trim()||'Anfrage ohne Namen')}</b><small>${zhE(zhZeit(a.am))}</small></span><span class="zh-go" aria-hidden="true">›</span></button>`).join('')}</div>
     ${ZH.L.length > 5 ? `<p class="zh-mehr">und ${ZH.L.length - 5} weitere</p>` : ''}
     <div class="btnrow"><button type="button" class="btn ghost" data-zh-alle>Alle ansehen</button></div>`;
   if(k.dataset.h !== html){ k.dataset.h = html; k.innerHTML = html;
-    k.querySelectorAll('[data-zh]').forEach(b => b.onclick = () => zhOeffnen(b.dataset.zh));
+    k.querySelectorAll('[data-zh]').forEach(b => b.onclick = () => zhOeffnen(b.dataset.zh,b));
     const al = k.querySelector('[data-zh-alle]'); if(al) al.onclick = () => zhUebersicht(); }
 }
-function zhOeffnen(id){ if(typeof zgKorb === 'function') zgKorb(id); }
+async function zhOeffnen(id,button){
+  if(typeof zgKorb!=='function'||!zhKonto()||button?.disabled)return;
+  if(button){button.disabled=true;button.setAttribute('aria-busy','true')}
+  try{await zgKorb(id)}
+  finally{if(button){button.disabled=false;button.removeAttribute('aria-busy')}}
+}
 function zhUebersicht(){ try{ if(typeof closeOverlay === 'function') closeOverlay(); }catch(e){} try{ goTab('admin'); }catch(e){} }
 if(typeof renderHome === 'function'){ const _rh113 = renderHome; renderHome = function(){ const r = _rh113.apply(this, arguments); try{ zhKarte(false); }catch(e){} return r; }; }
 // Echtzeit bleibt auf die eigenen Mitteilungen beschränkt. Beim Zurückkehren wird direkt vom Server abgeglichen.
@@ -2028,7 +2034,7 @@ window.addEventListener('hashchange', e => { let h = ''; try{ h = new URL(e.newU
 if(navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { const t = e.data && e.data.svbcZiel; if(typeof t === 'string') zhAusAdresse(t); });
 if(/^#zugang=/.test(ZH_START)) zhAusAdresse(ZH_START);
 
-(function(){ try{ const s=document.createElement('style'); s.id='svm113css'; s.textContent=".zh-karte .zh-liste,.zh-fertig .zh-liste{display:grid;gap:8px;margin-top:6px}\n.zh-z{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(148,163,196,.08);border:1px solid rgba(148,163,196,.2);border-radius:14px;padding:10px 12px;color:inherit;font:inherit;cursor:pointer;min-height:56px}\n.zh-z:hover{background:rgba(91,155,255,.12);border-color:rgba(91,155,255,.4)}\n.zh-av{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-weight:800;color:#fff;background:#2a5fe6}\n.zh-tx{display:flex;flex-direction:column;min-width:0;flex:1}.zh-tx b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.zh-tx small{opacity:.7;font-size:12.5px}\n.zh-go{opacity:.5;font-size:22px}.zh-mehr{margin:8px 2px 0;opacity:.7;font-size:13.5px}\n.zh-fertig{display:grid;gap:12px;justify-items:center;text-align:center}.zh-fertig .btnrow{justify-content:center;margin-top:6px}.zh-fertig .zh-liste{width:100%;text-align:left}\n.zh-fertig h2{margin:0}.zh-sub{margin:0;opacity:.8}.zh-h{margin:6px 0 0;font-size:15px;opacity:.85}\n.zh-haken{width:72px;height:72px;fill:none;stroke:#3ecf8e;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}\n.zh-haken circle{stroke-dasharray:145;stroke-dashoffset:145;animation:zhz .8s ease .05s forwards}.zh-haken path{stroke-dasharray:40;stroke-dashoffset:40;animation:zhz .45s ease .7s forwards}\n@keyframes zhz{to{stroke-dashoffset:0}}\n@media (prefers-reduced-motion:reduce){.zh-haken circle,.zh-haken path{animation:none;stroke-dashoffset:0}}\n"; document.head.appendChild(s); }catch(e){} })();
+(function(){ try{ const s=document.createElement('style'); s.id='svm113css'; s.textContent=".zh-karte .zh-liste,.zh-fertig .zh-liste{display:grid;gap:8px;margin-top:6px}\n.zh-z{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(148,163,196,.08);border:1px solid rgba(148,163,196,.2);border-radius:14px;padding:10px 12px;color:inherit;font:inherit;cursor:pointer;min-height:56px}\n.zh-z:hover{background:rgba(91,155,255,.12);border-color:rgba(91,155,255,.4)}\n.zh-av{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-weight:800;color:#fff;background:#2a5fe6}\n.zh-tx{display:flex;flex-direction:column;min-width:0;flex:1}.zh-tx b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.zh-tx small{opacity:.7;font-size:12.5px}\n.zh-go{opacity:.5;font-size:22px}.zh-mehr{margin:8px 2px 0;opacity:.7;font-size:13.5px}\n.zh-fertig{display:grid;gap:12px;justify-items:center;text-align:center}.zh-fertig .btnrow{justify-content:center;margin-top:6px}.zh-fertig .zh-liste{width:100%;text-align:left}\n.zh-fertig h2{margin:0}.zh-sub{margin:0;opacity:.8}.zh-h{margin:6px 0 0;font-size:15px;opacity:.85}\n.zh-haken{width:72px;height:72px;fill:none;stroke:#3ecf8e;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}\n.zh-haken circle{stroke-dasharray:145;stroke-dashoffset:145;animation:zhz .8s ease .05s forwards}.zh-haken path{stroke-dasharray:40;stroke-dashoffset:40;animation:zhz .45s ease .7s forwards}\n@keyframes zhz{to{stroke-dashoffset:0}}\n@media (prefers-reduced-motion:reduce){.zh-haken circle,.zh-haken path{animation:none;stroke-dashoffset:0}}\n\n.zh-z[aria-busy=true] .zh-go{font-size:0;opacity:1}\n.zh-z[aria-busy=true] .zh-go::after{\n content:\"\";display:block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%\n}\n@media(prefers-reduced-motion:no-preference){\n .zh-z[aria-busy=true] .zh-go::after{animation:zhWarten .85s linear infinite}\n @keyframes zhWarten{to{transform:rotate(1turn)}}\n}\n\n#panel-home[data-bereich=orga][data-hz~=leitung]>#zgHome>.sechead{\n background:linear-gradient(95deg,#101c1bf5 10%,#101c1bba 58%,#101c1b33),url('partner/r-matchball.webp') right 42%/cover;\n border-radius:20px 20px 0 0;margin:-14px -16px 8px!important;padding:23px 16px 18px!important;box-sizing:border-box;\n color:#f6faf8;text-shadow:0 1px 5px #071010;text-wrap:balance\n}\n"; document.head.appendChild(s); }catch(e){} })();
 /* =====================================================================
    Beta 0.99.52 · Die echte App für alle (Albert, 16.11.2026)
    „Ich will die Leute auf die Android und auf die Apple native App einfach drauf haben.“

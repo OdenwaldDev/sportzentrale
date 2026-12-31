@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1090', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1091', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20887,6 +20887,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1091',v:'0.99.1091',datum:'2026-12-31',titel:'Heute',kurz:'Spieleranfragen',punkte:[{t:'Die Vorschau lässt Kontaktdaten weg. Beim Öffnen siehst du direkt, welche Anfrage lädt.'}]},
   {id:'0.99.1090',v:'0.99.1090',datum:'2026-12-31',titel:'Heute',kurz:'Offene Fragen',punkte:[{t:'Du siehst direkt an der Frage, wenn deine Antwort gespeichert wird. Andere Fragen bleiben bedienbar. Bei einem Ladefehler kannst du es erneut versuchen.'}]},
   {id:'0.99.1089',v:'0.99.1089',datum:'2026-12-31',titel:'Termine',kurz:'Absagen aus Mitteilungen',punkte:[{t:'Die Rückfrage zeigt den Titel deiner Einladung. Kommt dieselbe Mitteilung zweimal, bleibt deine angefangene Notiz erhalten.'}]},
   {id:'0.99.1088',v:'0.99.1088',datum:'2026-12-31',titel:'Termine',kurz:'Absagen im Kalender',punkte:[{t:'Beim Absagen siehst du den Termin. Während deine Antwort gespeichert wird, sind beide Tasten gesperrt. Bei einem Fehler bleibt die Eingabe im offenen Fenster erhalten.'}]},
@@ -39606,7 +39607,14 @@ const ZK_ICON = { spieler:'⚽', leitung:'★', stellv:'☆', team:'●', helfer
 async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswahlOffen=()=>true){
   if(!nachpflege && zgErledigt.has(id)){kToast(zgEntschiedenText);return;}
   const folge=++zgLadenFolge, konto=SVU?.id;
-  const aktuell=()=>konto&&SVU?.id===konto&&!window.__svbcOut&&folge===zgLadenFolge&&canManage()&&zielAktuell();
+  const berechtigt=()=>konto&&SVU?.id===konto&&!window.__svbcOut&&canManage()&&
+    (!window.__SVBC_USER?.id||window.__SVBC_USER.id===konto)&&(!window.SVBC?.profile?.id||window.SVBC.profile.id===konto);
+  const aktuell=()=>berechtigt()&&folge===zgLadenFolge&&zielAktuell();
+  // Nur während des Ladens prüfen. Der Korb selbst ersetzt den Dialog.
+  const dialog=()=>document.querySelector('#overlay.open #modal')?.firstElementChild;
+  const vorher=dialog(),tab=typeof svCurTab==='function'?svCurTab():null;
+  const bleibt=()=>dialog()===vorher&&(!tab||svCurTab()===tab),auswahl=auswahlOffen;
+  auswahlOffen=()=>bleibt()&&auswahl()&&(nachpflege||!zgErledigt.has(id));
   if(!aktuell()||!auswahlOffen())return;
   // Gemeinsames Zeitfenster nur für Lesezugriffe. Entscheidungen nie automatisch wiederholen.
   const bis=Date.now()+15000;
@@ -39623,7 +39631,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswa
     }finally{clearTimeout(timer);clearTimeout(hinweis);}
   }
   let K; try{ const { data, error } = await laden(SVB.sb.rpc('zugang_korb', { p_id:id })); if(error) throw error; K = data; }
-  catch(e){if(aktuell())zgFehler(id,e);return;}
+  catch(e){if(aktuell()&&auswahlOffen())zgFehler(id,e);return;}
   if(!aktuell()||!auswahlOffen())return;
   if(!nachpflege && K?.frei){if(!zgEntschieden(id))kToast(zgEntschiedenText);return;}
   const P = K.person || {}, rollen = K.rollen || ['viewer'], plus = {}; (K.plus || []).forEach(x => { plus[x.key] = x.grund; });
@@ -39632,7 +39640,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswa
     const events=new AbortController();
     const pruefen=()=>{
       const offen=form.isConnected&&document.querySelector('#zk')===form;
-      if(offen&&SVU?.id===konto&&!window.__svbcOut&&canManage())return;
+      if(offen&&berechtigt()&&(nachpflege||form.inert||!zgErledigt.has(id)))return;
       clearInterval(timer);events.abort();
       if(offen)closeOverlay();
     };
@@ -39658,7 +39666,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswa
   if(frDarf && zgFr(rolleWahl)) Z.rolle = rolleWahl; else if(frDarf && !rolleWahl && (K.frei ? K.rolle_jetzt!=='spieler' : P.art!=='spieler')) Z.rolle = zgFrVor(K, Z.rolle) || Z.rolle;
   const teile=new Set();
   let katalog=[];
-  if(frDarf){try{katalog=await laden(r80Bereiche());if(!aktuell()||!auswahlOffen())return;}catch(e){if(aktuell())kToast('Die Aufgabenliste konnte nicht geladen werden. Bitte öffne die Anfrage erneut.');return;}}
+  if(frDarf){try{katalog=await laden(r80Bereiche());if(!aktuell()||!auswahlOffen())return;}catch(e){if(aktuell()&&auswahlOffen())kToast('Die Aufgabenliste konnte nicht geladen werden. Bitte öffne die Anfrage erneut.');return;}}
   const eff = () => Z.rolle.startsWith('f:') ? 'viewer' : Z.rolle;   // Rolle, die wirklich im Konto steht
   const eigeneTeams=Array.isArray(K.eigene_teams)?K.eigene_teams:[];
   const erlaubt=k=>zgRechtWaehlbar(eff(),k,eigeneTeams);
@@ -39672,7 +39680,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswa
       const termin=data?.bereiche?.find(b=>b.key==='termine');
       if(!termin)throw Error();
       bestehendeTermine=termin.ausnahme??!!termin.vorgabe;
-    }catch(e){if(aktuell())kToast('Die Spielerrechte konnten nicht geladen werden. Öffne den Korb noch einmal.');return;}
+    }catch(e){if(aktuell()&&auswahlOffen())kToast('Die Spielerrechte konnten nicht geladen werden. Öffne den Korb noch einmal.');return;}
   }
   const bisher=k=>eff()==='spieler' && k==='termine' && bestehendeTermine!==null ? bestehendeTermine : std(k);
   const an = k => k in Z.hand ? Z.hand[k] : (bisher(k) || (eff()!=='spieler' && !!K.rechte_aendern && k in plus));   // ohne das Recht dazu zeigt der Korb nur, was die Rolle wirklich bringt
@@ -50448,7 +50456,8 @@ function szLauf(){
 const ZH = { L:[], am:0, laedt:null, kanal:null, konto:null, verbunden:false, abgleich:null, erneut:false };
 const zhE = s => (typeof svEsc === 'function' ? svEsc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])));
 function zhKonto(){
-  return !window.__svbcOut&&typeof SVU!=='undefined'&&SVU?.id&&typeof canManage==='function'&&canManage()?SVU.id:null;
+  return !window.__svbcOut&&typeof SVU!=='undefined'&&SVU?.id&&typeof canManage==='function'&&canManage()&&
+    (!window.__SVBC_USER?.id||window.__SVBC_USER.id===SVU.id)&&(!window.SVBC?.profile?.id||window.SVBC.profile.id===SVU.id)?SVU.id:null;
 }
 function zhSitzung(){
   const id=zhKonto();
@@ -50510,15 +50519,20 @@ function zhHomeZeigen(home){
   if(!zhAktiv(ZH.sitzung)||!ZH.L.length){ if(k) k.remove(); return; }
   if(!k){ k = document.createElement('section'); k.id = 'zgHome'; k.className = 'card zh-karte'; k.setAttribute('aria-label', 'Neue Nutzer'); home.appendChild(k); }
   const html = `<div class="sechead" style="margin:0 0 6px">${ZH.L.length === 1 ? 'Neuer Nutzer wartet' : ZH.L.length + ' neue Nutzer warten'}</div>
-    <div class="zh-liste">${ZH.L.slice(0, 5).map(a => `<button type="button" class="zh-z" data-zh="${zhE(a.id)}"><span class="zh-av" aria-hidden="true">${zhE((String(a.name || a.email).trim()[0] || '?').toUpperCase())}</span>
-      <span class="zh-tx"><b>${zhE(a.name || a.email)}</b><small>${zhE(zhZeit(a.am))}${a.tel ? ' · ' + zhE(a.tel) : ''}</small></span><span class="zh-go" aria-hidden="true">›</span></button>`).join('')}</div>
+    <div class="zh-liste">${ZH.L.slice(0, 5).map(a => `<button type="button" class="zh-z" data-zh="${zhE(a.id)}"><span class="zh-av" aria-hidden="true">${zhE((String(a.name || '').trim()[0] || '?').toUpperCase())}</span>
+      <span class="zh-tx"><b>${zhE(String(a.name||'').trim()||'Anfrage ohne Namen')}</b><small>${zhE(zhZeit(a.am))}</small></span><span class="zh-go" aria-hidden="true">›</span></button>`).join('')}</div>
     ${ZH.L.length > 5 ? `<p class="zh-mehr">und ${ZH.L.length - 5} weitere</p>` : ''}
     <div class="btnrow"><button type="button" class="btn ghost" data-zh-alle>Alle ansehen</button></div>`;
   if(k.dataset.h !== html){ k.dataset.h = html; k.innerHTML = html;
-    k.querySelectorAll('[data-zh]').forEach(b => b.onclick = () => zhOeffnen(b.dataset.zh));
+    k.querySelectorAll('[data-zh]').forEach(b => b.onclick = () => zhOeffnen(b.dataset.zh,b));
     const al = k.querySelector('[data-zh-alle]'); if(al) al.onclick = () => zhUebersicht(); }
 }
-function zhOeffnen(id){ if(typeof zgKorb === 'function') zgKorb(id); }
+async function zhOeffnen(id,button){
+  if(typeof zgKorb!=='function'||!zhKonto()||button?.disabled)return;
+  if(button){button.disabled=true;button.setAttribute('aria-busy','true')}
+  try{await zgKorb(id)}
+  finally{if(button){button.disabled=false;button.removeAttribute('aria-busy')}}
+}
 function zhUebersicht(){ try{ if(typeof closeOverlay === 'function') closeOverlay(); }catch(e){} try{ goTab('admin'); }catch(e){} }
 if(typeof renderHome === 'function'){ const _rh113 = renderHome; renderHome = function(){ const r = _rh113.apply(this, arguments); try{ zhKarte(false); }catch(e){} return r; }; }
 // Echtzeit bleibt auf die eigenen Mitteilungen beschränkt. Beim Zurückkehren wird direkt vom Server abgeglichen.
@@ -50652,7 +50666,7 @@ window.addEventListener('hashchange', e => { let h = ''; try{ h = new URL(e.newU
 if(navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { const t = e.data && e.data.svbcZiel; if(typeof t === 'string') zhAusAdresse(t); });
 if(/^#zugang=/.test(ZH_START)) zhAusAdresse(ZH_START);
 
-(function(){ try{ const s=document.createElement('style'); s.id='svm113css'; s.textContent=".zh-karte .zh-liste,.zh-fertig .zh-liste{display:grid;gap:8px;margin-top:6px}\n.zh-z{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(148,163,196,.08);border:1px solid rgba(148,163,196,.2);border-radius:14px;padding:10px 12px;color:inherit;font:inherit;cursor:pointer;min-height:56px}\n.zh-z:hover{background:rgba(91,155,255,.12);border-color:rgba(91,155,255,.4)}\n.zh-av{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-weight:800;color:#fff;background:#2a5fe6}\n.zh-tx{display:flex;flex-direction:column;min-width:0;flex:1}.zh-tx b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.zh-tx small{opacity:.7;font-size:12.5px}\n.zh-go{opacity:.5;font-size:22px}.zh-mehr{margin:8px 2px 0;opacity:.7;font-size:13.5px}\n.zh-fertig{display:grid;gap:12px;justify-items:center;text-align:center}.zh-fertig .btnrow{justify-content:center;margin-top:6px}.zh-fertig .zh-liste{width:100%;text-align:left}\n.zh-fertig h2{margin:0}.zh-sub{margin:0;opacity:.8}.zh-h{margin:6px 0 0;font-size:15px;opacity:.85}\n.zh-haken{width:72px;height:72px;fill:none;stroke:#3ecf8e;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}\n.zh-haken circle{stroke-dasharray:145;stroke-dashoffset:145;animation:zhz .8s ease .05s forwards}.zh-haken path{stroke-dasharray:40;stroke-dashoffset:40;animation:zhz .45s ease .7s forwards}\n@keyframes zhz{to{stroke-dashoffset:0}}\n@media (prefers-reduced-motion:reduce){.zh-haken circle,.zh-haken path{animation:none;stroke-dashoffset:0}}\n"; document.head.appendChild(s); }catch(e){} })();
+(function(){ try{ const s=document.createElement('style'); s.id='svm113css'; s.textContent=".zh-karte .zh-liste,.zh-fertig .zh-liste{display:grid;gap:8px;margin-top:6px}\n.zh-z{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(148,163,196,.08);border:1px solid rgba(148,163,196,.2);border-radius:14px;padding:10px 12px;color:inherit;font:inherit;cursor:pointer;min-height:56px}\n.zh-z:hover{background:rgba(91,155,255,.12);border-color:rgba(91,155,255,.4)}\n.zh-av{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-weight:800;color:#fff;background:#2a5fe6}\n.zh-tx{display:flex;flex-direction:column;min-width:0;flex:1}.zh-tx b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.zh-tx small{opacity:.7;font-size:12.5px}\n.zh-go{opacity:.5;font-size:22px}.zh-mehr{margin:8px 2px 0;opacity:.7;font-size:13.5px}\n.zh-fertig{display:grid;gap:12px;justify-items:center;text-align:center}.zh-fertig .btnrow{justify-content:center;margin-top:6px}.zh-fertig .zh-liste{width:100%;text-align:left}\n.zh-fertig h2{margin:0}.zh-sub{margin:0;opacity:.8}.zh-h{margin:6px 0 0;font-size:15px;opacity:.85}\n.zh-haken{width:72px;height:72px;fill:none;stroke:#3ecf8e;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}\n.zh-haken circle{stroke-dasharray:145;stroke-dashoffset:145;animation:zhz .8s ease .05s forwards}.zh-haken path{stroke-dasharray:40;stroke-dashoffset:40;animation:zhz .45s ease .7s forwards}\n@keyframes zhz{to{stroke-dashoffset:0}}\n@media (prefers-reduced-motion:reduce){.zh-haken circle,.zh-haken path{animation:none;stroke-dashoffset:0}}\n\n.zh-z[aria-busy=true] .zh-go{font-size:0;opacity:1}\n.zh-z[aria-busy=true] .zh-go::after{\n content:\"\";display:block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%\n}\n@media(prefers-reduced-motion:no-preference){\n .zh-z[aria-busy=true] .zh-go::after{animation:zhWarten .85s linear infinite}\n @keyframes zhWarten{to{transform:rotate(1turn)}}\n}\n\n#panel-home[data-bereich=orga][data-hz~=leitung]>#zgHome>.sechead{\n background:linear-gradient(95deg,#101c1bf5 10%,#101c1bba 58%,#101c1b33),url('partner/r-matchball.webp') right 42%/cover;\n border-radius:20px 20px 0 0;margin:-14px -16px 8px!important;padding:23px 16px 18px!important;box-sizing:border-box;\n color:#f6faf8;text-shadow:0 1px 5px #071010;text-wrap:balance\n}\n"; document.head.appendChild(s); }catch(e){} })();
 /* =====================================================================
    Beta 0.99.52 · Die echte App für alle (Albert, 16.11.2026)
    „Ich will die Leute auf die Android und auf die Apple native App einfach drauf haben.“
