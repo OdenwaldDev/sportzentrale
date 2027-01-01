@@ -1273,7 +1273,7 @@ const P696Live = (() => {
     const s=session;if(!s)return;
     session=null;clearTimeout(s.timeout);clearInterval(s.clock);
     if(s.watch!==undefined)navigator.geolocation.clearWatch(s.watch);
-    void s.pending.catch(()=>{}).then(()=>{if(s.uid===T.owner()&&!session)return T.rpc('p696_live',{c:s.id,modus:'aus',p:{}});}).catch(()=>{});
+    void s.pending.catch(()=>{}).then(()=>{if(s.uid===T.owner()&&!session)return T.rpc('p696_live',{c:s.id,modus:'aus',p:{}},s.uid,()=>!session&&s.uid===T.owner());}).catch(()=>{});
     draw();
   }
   function payload(pt,prev){
@@ -1281,14 +1281,22 @@ const P696Live = (() => {
     const y=prev?(pt[2]-prev[2])*Math.cos(pt[1]*Math.PI/180):0, x=prev?pt[1]-prev[1]:0;
     return {lat:pt[1],lon:pt[2],acc:pt[3],t:pt[0],speed:moving?moving.m/moving.dt:null,kurs:moving?(Math.atan2(y,x)*180/Math.PI+360)%360:null};
   }
+  function current(s){
+    if(session!==s||s.uid!==T.owner())return false;
+    if(s.mode==='suche')return !document.hidden;
+    const {active,run}=T.state();
+    return active&&run?.id===s.client&&run?.c===s.id;
+  }
   function tick(s,pt,prev){
-    if(session!==s||s.uid!==T.owner()){stop();return;}
-    if(!pt||pt[3]>45||Date.now()/1000-pt[0]>25||s.busy||Date.now()<s.next)return;
+    if(session!==s)return;
+    if(!current(s)){stop();return;}
+    if(!pt||pt[3]>35||Date.now()/1000-pt[0]>20||pt[0]>Date.now()/1000+5||pt[0]<=(s.sentAt??0)||s.busy||Date.now()<s.next)return;
     s.busy=true;s.next=Date.now()+5500;
     const run=T.state().run;
     const p=payload(pt,prev);if(s.mode==='lauf')p.client=run?.id;
-    s.pending=T.rpc('p696_live',{c:s.id,modus:s.mode,p}).then(data=>{
-      if(session!==s)return;
+    s.pending=T.rpc('p696_live',{c:s.id,modus:s.mode,p},s.uid,()=>current(s)).then(data=>{
+      if(!current(s)){if(session===s)stop();return;}
+      s.sentAt=pt[0];
       const peers=data.personen||[],factor=Number(data.faktor)||1;
       const distance=T.state().run?.preview||0;
       if(s.mode==='lauf'&&s.lastDistance!==undefined&&s.lastFactor>1&&Date.now()-s.lastAt<24000){
@@ -1298,23 +1306,45 @@ const P696Live = (() => {
       s.info=peers.length?(peers.map(p=>p.name).join(', ')+(s.mode==='lauf'?' · '+(peers.length+1)+' Läufer · ×'+factor.toLocaleString('de-DE')+' · '+(s.common/1000).toLocaleString('de-DE',{maximumFractionDigits:2})+' km gemeinsam · '+s.bonus.toLocaleString('de-DE',{maximumFractionDigits:2})+' Bonus-XP vorläufig':' · am Treffpunkt. Du kannst sie unten zum Lauf einladen.')):
         (s.mode==='lauf'?'Noch kein gemeinsamer Abschnitt erkannt.':'Noch niemand in Reichweite.');
       draw();
-    }).catch(e=>{if(session===s){s.info=e.message;draw();}}).finally(()=>{s.busy=false;});
+    }).catch(e=>{if(current(s)){s.info=e.message;draw();}else if(session===s)stop();}).finally(()=>{s.busy=false;});
   }
   function bind(dlg,d){
-    const btn=dlg.querySelector('[data-live-switch]');
-    if(session&&(session.uid!==T.owner()||session.id!==d.id||!d.pack||!d.teilen||!btn||btn?.dataset.mode!==session.mode))stop();
-    if(!btn)return;
+    const btn=dlg.querySelector('[data-live-switch]'),uid=T.owner();
+    if(session&&(!current(session)||d.jugendschutz||session.id!==d.id||!d.pack||!d.teilen||!btn||btn?.dataset.mode!==session.mode))stop();
+    if(!btn||!uid||d.jugendschutz||!d.pack||!d.teilen){
+      if(btn)btn.onclick=null;
+      return;
+    }
     draw();
     btn.onclick=()=>{
+      if(!btn.isConnected||uid!==T.owner()||dlg.querySelector('[data-live-switch]')!==btn||d.jugendschutz||!d.pack||!d.teilen)return;
       if(session){stop();return;}
       const mode=btn.dataset.mode,s={uid:T.owner(),id:d.id,mode,common:0,bonus:0,info:'Suche läuft …',pending:Promise.resolve(),next:0};
-      if(mode==='lauf'&&!T.state().active)return;
+      if(mode==='lauf'){
+        const {active,run}=T.state();
+        if(!active||!run?.id||run.c!==d.id)return;
+        s.client=run.id;
+      }else if(mode!=='suche'||document.hidden)return;
       session=s;draw();
       dlg.addEventListener('close',()=>{if(session===s)stop();},{once:true});
       if(mode==='suche'){
         if(!navigator.geolocation){stop();return;}
-        s.timeout=setTimeout(stop,60000);
-        s.watch=navigator.geolocation.watchPosition(v=>{s.pt=P696Engine.point(v.coords.latitude,v.coords.longitude,v.coords.accuracy,v.timestamp,0);tick(s,s.pt);},()=>{stop();const el=dlg.querySelector('[data-live-result]');if(el)el.textContent='Für die Suche ist Standortzugriff nötig.';},{enableHighAccuracy:true,maximumAge:0,timeout:14000});
+        s.timeout=setTimeout(()=>{if(session===s)stop();},60000);
+        const failed=err=>{
+          if(session!==s)return;
+          const show=current(s);stop();
+          const el=dlg.querySelector('[data-live-result]');
+          if(show&&el)el.textContent=err?.code===1?'Für die Suche ist Standortzugriff nötig.':'Kein GPS-Signal. Suche erneut starten.';
+        };
+        try{
+          s.watch=navigator.geolocation.watchPosition(v=>{
+            if(session!==s)return;
+            const pt=P696Engine.point(v.coords.latitude,v.coords.longitude,v.coords.accuracy,v.timestamp,0);
+            if(!pt||pt[3]>35||pt[0]>Date.now()/1000+5||pt[0]<=(s.pt?.[0]??0))return;
+            s.pt=pt;tick(s,pt);
+          },failed,{enableHighAccuracy:true,maximumAge:0,timeout:14000});
+        }catch(e){failed(e);return;}
+        if(session!==s){navigator.geolocation.clearWatch(s.watch);return;}
         s.clock=setInterval(()=>tick(s,s.pt),6500);
       }else onTrack();
     };
