@@ -193,6 +193,7 @@ function hzBereiche(home,hello,plan){
     club=document.createElement('button');club.type='button';club.className='hz-run-entry';club.dataset.uid=uid;
     club.innerHTML='<small>Laufchallenge</small><strong>696 Run Club</strong><b>Zum Run Club →</b>';
     club.onclick=()=>{
+      if(!club.isConnected||club.parentNode!==row||home.dataset.bereich!=='gesundheit')return;
       if(uid!==SVU?.id||window.__svbcOut||home.hasAttribute('data-hz-junior')||SVU.jugend_spieler)return;
       P696.clubHub(uid,club);
     };

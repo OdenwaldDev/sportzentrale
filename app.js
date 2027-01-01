@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1167', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1168', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21146,6 +21146,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1168',v:'0.99.1168',datum:'2027-01-01',titel:'Run Club',kurz:'Heute',punkte:[{t:'Du kannst den Run Club auch während des Nachladens öffnen.',r:'team'}]},
   {id:'0.99.1167',v:'0.99.1167',datum:'2027-01-01',titel:'Spieltag',kurz:'Ansagen',punkte:[{t:'Die Aufnahme stoppt, wenn du die App in den Hintergrund schickst.',r:'team'}]},
   {id:'0.99.1166',v:'0.99.1166',datum:'2027-01-01',titel:'Run Club',kurz:'Lauf direkt aufzeichnen',punkte:[{t:'In der Jugendchallenge kannst du die Aufzeichnung direkt unter dem Mannschaftsziel öffnen und danach die Übernahme prüfen.',r:'team'}]},
   {id:'0.99.1165',v:'0.99.1165',datum:'2027-01-01',titel:'B-Jugend',kurz:'Anfragen prüfen',punkte:[{t:'Die Rückfrage zur Freigabe lässt mehr Platz für lange Namen.',r:'team'}]},
@@ -49419,6 +49420,7 @@ function hzBereiche(home,hello,plan){
     club=document.createElement('button');club.type='button';club.className='hz-run-entry';club.dataset.uid=uid;
     club.innerHTML='<small>Laufchallenge</small><strong>696 Run Club</strong><b>Zum Run Club →</b>';
     club.onclick=()=>{
+      if(!club.isConnected||club.parentNode!==row||home.dataset.bereich!=='gesundheit')return;
       if(uid!==SVU?.id||window.__svbcOut||home.hasAttribute('data-hz-junior')||SVU.jugend_spieler)return;
       P696.clubHub(uid,club);
     };
