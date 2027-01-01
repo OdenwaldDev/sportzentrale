@@ -332,7 +332,14 @@ function mnTeamOrd(t){ const i=MN_TEAMS.indexOf(t); return i<0?9:i; }
 { const _sq18=trSquad; trSquad=function(){ const L=_sq18.apply(this,arguments); try{ return L.filter(p=>mnTeam(p)!=='U'); }catch(e){ return L; } }; }
 function mnApplyGw(){ players.forEach(p=>{ const C=CRM[p.id], g=C?+C.gw:NaN; if(!('_gw0' in p))p._gw0=p.gewicht??null; p.gewicht=g>=40&&g<=160?g:p._gw0; }); }
 { const _ca18=crmApply; crmApply=function(){ const r=_ca18.apply(this,arguments); try{ mnApplyGw(); }catch(e){} return r; }; }
-function mnLoadOnce(key,fn,after){ if(MN.loadTry[key])return; MN.loadTry[key]=1; Promise.resolve().then(fn).then(()=>{ try{ after&&after(); }catch(e){} }).catch(()=>{}); }
+function mnLoadOnce(key,fn,after){
+  const scoped=['u22','u91','m91','sv91p'].includes(key);
+  const konto=scoped?SVU?.id:1;
+  if(!konto||MN.loadTry[key]===konto)return;
+  MN.loadTry[key]=konto;
+  const aktuell=()=>!scoped||(konto===SVU?.id&&!window.__svbcOut&&MN.loadTry[key]===konto);
+  Promise.resolve().then(()=>aktuell()&&fn()).then(()=>{if(aktuell())after?.();}).catch(()=>{});
+}
 function mnRerender(v){ return ()=>{ if(svCurTab()==='training'&&(!v||TR.view===v))trRender(); }; }
 const mnMiss=t=>`<i class="miss50">${t||'fehlt'}</i>`;
 

@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1154', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1155', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -12501,23 +12501,44 @@ if(typeof SV50_COLS!=='undefined'&&SV50_COLS.treue)SV50_COLS.treue.h=p=>{ const 
    - Materialdienst: ein Team ist für einen Zeitraum zuständig (Standard vier Wochen). Das Trainerteam teilt ein,
      die Kabine zeigt es an, der Kabinen-Bot schreibt den Eingeteilten zum Start und an Trainingstagen.
    ===================================================================== */
-const SV91={abw:[],md:[],loaded:false,busy:false,wochen:4};
+const SV91={
+  wochen:4,konto:null,request:null,
+  get aktuell(){return !!this.konto&&this.konto===SVU?.id&&!window.__svbcOut;},
+  get loaded(){return this.aktuell&&!!this.ready;},set loaded(v){this.ready=v;},
+  get busy(){return !!this.request;},
+  get abw(){return this.aktuell&&this.abwOk&&canTraining()?this.absences:[];},set abw(v){this.absences=v;},
+  get md(){return this.aktuell?this.material:[];},set md(v){this.material=v;},
+  absences:[],material:[]
+};
 const SV91_GR={urlaub:'Urlaub',arbeit:'Arbeit',uni:'Schule/Uni',familie:'Familie',privat:'Privat',krank:'Krank',verletzt:'Verletzt'};
 const sv91Tag=d=>{ try{ return new Date(d+'T12:00:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'}); }catch(e){ return d; } };
 const sv91Add=(d,n)=>{ const x=new Date(d+'T12:00:00Z'); x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10); };
 async function sv91Load(force){
-  const konto=SVU?.id;
-  if(SV91.konto!==konto){SV91.loaded=false;SV91.abw=[];SV91.md=[];}
-  if(SV91.busy||(SV91.loaded&&!force)||!SVB||!SVB.sb)return; SV91.busy=true;
-  try{ const t=trToday();
-    const [a,m]=await Promise.all([
-      canTraining()?SVB.sb.from('abwesenheiten').select('*').gte('bis',sv91Add(t,-14)).order('von').limit(400):Promise.resolve({data:[]}),
-      SVB.sb.from('materialdienst').select('*').gte('bis',sv91Add(t,-120)).order('von').limit(60)]);
-    if(!konto||konto!==SVU?.id||window.__svbcOut)return;
-    SV91.konto=konto;
-    SV91.abwOk=Array.isArray(a?.data)&&!a.error&&canTraining();
-    SV91.abw=(a&&a.data)||[]; SV91.md=(m&&m.data)||[]; SV91.loaded=true;
-  }catch(e){ console.warn('Kabine 0.7',e); } finally{ SV91.busy=false; }
+  const konto=window.__svbcOut?null:SVU?.id;
+  if(SV91.konto!==konto){
+    Object.assign(SV91,{konto,request:null,loaded:false,abwOk:false,abw:[],md:[],_m31all:[],_m31f:null});
+  }
+  if(!konto||!SVB?.sb)return;
+  if(SV91.request)return SV91.request.promise;
+  if(SV91.loaded&&!force)return;
+  // Ein später Rückwechsel zum selben Konto darf alte Antworten nicht reaktivieren.
+  const request=SV91.request={};
+  const abfragen=canTraining();
+  request.promise=(async()=>{
+    try{
+      const t=trToday();
+      const [a,m]=await Promise.all([
+        abfragen?SVB.sb.from('abwesenheiten').select('*').gte('bis',sv91Add(t,-14)).order('von').limit(400):null,
+        SVB.sb.from('materialdienst').select('*').gte('bis',sv91Add(t,-120)).order('von').limit(60)]);
+      if(SV91.request!==request||!SV91.aktuell)return;
+      SV91.abwOk=abfragen&&Array.isArray(a?.data)&&!a.error&&canTraining();
+      SV91.abw=SV91.abwOk?a.data:[];
+      SV91.md=Array.isArray(m?.data)&&!m.error?m.data:[];
+      SV91.loaded=true;
+    }catch(e){console.warn('Kabine 0.7',e);}
+    finally{if(SV91.request===request)SV91.request=null;}
+  })();
+  return request.promise;
 }
 function sv91Abw(pid,d){ return SV91.abw.find(a=>a.player_id===pid&&a.von<=d&&d<=a.bis)||null; }
 function sv91MdAm(d){ return SV91.md.find(m=>m.von<=d&&d<=m.bis)||null; }
@@ -13912,7 +13933,14 @@ function mnTeamOrd(t){ const i=MN_TEAMS.indexOf(t); return i<0?9:i; }
 { const _sq18=trSquad; trSquad=function(){ const L=_sq18.apply(this,arguments); try{ return L.filter(p=>mnTeam(p)!=='U'); }catch(e){ return L; } }; }
 function mnApplyGw(){ players.forEach(p=>{ const C=CRM[p.id], g=C?+C.gw:NaN; if(!('_gw0' in p))p._gw0=p.gewicht??null; p.gewicht=g>=40&&g<=160?g:p._gw0; }); }
 { const _ca18=crmApply; crmApply=function(){ const r=_ca18.apply(this,arguments); try{ mnApplyGw(); }catch(e){} return r; }; }
-function mnLoadOnce(key,fn,after){ if(MN.loadTry[key])return; MN.loadTry[key]=1; Promise.resolve().then(fn).then(()=>{ try{ after&&after(); }catch(e){} }).catch(()=>{}); }
+function mnLoadOnce(key,fn,after){
+  const scoped=['u22','u91','m91','sv91p'].includes(key);
+  const konto=scoped?SVU?.id:1;
+  if(!konto||MN.loadTry[key]===konto)return;
+  MN.loadTry[key]=konto;
+  const aktuell=()=>!scoped||(konto===SVU?.id&&!window.__svbcOut&&MN.loadTry[key]===konto);
+  Promise.resolve().then(()=>aktuell()&&fn()).then(()=>{if(aktuell())after?.();}).catch(()=>{});
+}
 function mnRerender(v){ return ()=>{ if(svCurTab()==='training'&&(!v||TR.view===v))trRender(); }; }
 const mnMiss=t=>`<i class="miss50">${t||'fehlt'}</i>`;
 
@@ -20978,6 +21006,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1155',v:'0.99.1155',datum:'2027-01-01',titel:'Kontowechsel',kurz:'Aktuelle Mannschaftsdaten',punkte:[{t:'Abwesenheiten und Materialdienst laden nach einem Kontowechsel neu.',r:'team'}]},
   {id:'0.99.1154',v:'0.99.1154',datum:'2027-01-01',titel:'Spielplan',kurz:'Verfügbarkeit im Team',punkte:[{t:'Die Übersicht zeigt Ausfälle nur mit den passenden Rechten für Abwesenheiten und Verletzungen.',r:'team'}]},
   {id:'0.99.1153',v:'0.99.1153',datum:'2027-01-01',titel:'Spielplan',kurz:'Alle Spiele des Tages im Blick.',punkte:[{t:'Lange Gegnernamen und Anstoßzeiten sind auf kleinen Bildschirmen besser lesbar.',r:'team'}]},
   {id:'0.99.1152',v:'0.99.1152',datum:'2027-01-01',titel:'Training und Spiele',kurz:'Mehr Platz auf kleinen Displays.',punkte:[{t:'Ältere Links öffnen wieder die nächsten Spiele und Abwesenheiten. Die Spielauswahl passt auch auf schmale Bildschirme.',r:'team'}]},
