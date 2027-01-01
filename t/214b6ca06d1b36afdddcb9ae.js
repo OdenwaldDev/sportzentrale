@@ -4,7 +4,7 @@
       }
       if(!aktuell()||fiJugend())return;
       daten=fiEigeneTermine(d.teilnahme,w);
-      feedback.textContent='Gespeichert. '+fiAntwortText(daten[art],art);
+      feedback.textContent=art==='athletik'&&daten[art].stand==='warteliste'?'':('Gespeichert. '+fiAntwortText(daten[art],art));
     }catch{
       if(aktuell()&&!fiJugend())feedback.textContent='Antwort nicht bestätigt. Bitte prüfe deine Auswahl erneut.';
     }finally{

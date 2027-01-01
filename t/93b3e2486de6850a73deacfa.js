@@ -1179,7 +1179,10 @@ function fiAntwortText(e,art){
   if(art==='einweisung'&&e.slot==='selbst')return 'Du machst selbst einen Termin aus.';
   if(art==='athletik'&&e.dabei&&!e.verstanden&&e.stand!=='warteliste')return 'Bitte bestätige die Uhrzeit.';
   if(e.stand==='platz')return 'Du hast einen Platz.';
-  if(e.stand==='warteliste')return 'Warteliste · Platz '+(e.rang-e.plaetze);
+  if(e.stand==='warteliste'){
+    const platz=e.rang-e.plaetze;
+    return Number.isInteger(e.rang)&&Number.isInteger(e.plaetze)&&e.plaetze>=0&&platz>0?'Warteliste · Platz '+platz:'Warteliste';
+  }
   if(e.stand==='nein')return art==='einweisung'?'Einzeltermin vereinbaren':'Abgesagt';
   return e.offen?'Antwort offen':'Anmeldung geschlossen';
 }
@@ -1217,7 +1220,7 @@ function fiUmfrage(d,kopf){
   const st=d.teilnahme?.status, mit=(d.mitbringen||[]).length?d.mitbringen.join(' und '):'Handtuch und Trinkflasche';
   const titel=kopf||(fiEingewiesen(d.teilnahme)?'Dein Athletikkurs':st==='spieler'?'Wähle deine Termine':'Dein Verein hat zugestimmt.');
   const vorab=fiEingewiesen(d.teilnahme)?'Bist du beim Athletiktraining dabei?':st==='spieler'?'Der Verein zeichnet deine Anmeldung noch gegen. Deine Termine wählst du schon jetzt.':fiVersand(d);
-  const M=fiDialog('<div class="fi-blatt" data-fi-wahl><p class="fi-auge">Fit-Inn</p><h2>'+fiE(titel)+'</h2><p>'+fiE(vorab)+'</p><div data-fi-pushbox></div><div data-fi-antworten></div>'+
+  const M=fiDialog('<div class="fi-blatt" data-fi-wahl><p class="fi-auge">Fit-Inn</p><h2>'+fiE(titel)+'</h2><p data-fi-vorab>'+fiE(vorab)+'</p><div data-fi-pushbox></div><div data-fi-antworten></div>'+
     '<p class="fi-mit"><b>Mitbringen</b><span>'+fiE(mit)+'. Getränke im Fit-Inn sind für dich kostenlos.</span></p>'+
     '<p data-fi-fehlt></p><p role="status" aria-live="polite" data-fi-feedback></p><button class="btn ghost" type="button" data-fi-schluss>Schließen</button></div>');
   const box=M.querySelector('[data-fi-antworten]'), feedback=M.querySelector('[data-fi-feedback]'), pbox=M.querySelector('[data-fi-pushbox]');
@@ -1236,6 +1239,8 @@ function fiUmfrage(d,kopf){
   function zeichnen(fokus){
     if(!aktuell())return;
     if(!pushAn){ box.innerHTML=''; M.querySelector('[data-fi-fehlt]').textContent=''; return; }
+    const kurs=daten.athletik;
+    M.querySelector('[data-fi-vorab]').hidden=!!(fiEingewiesen(d.teilnahme)&&kurs&&(!kurs.offen||kurs.dabei===false||kurs.verstanden&&kurs.dabei));
     box.innerHTML=Object.entries(fiBenannt).sort(([a],[b])=>Number(!!daten[b]?.offen)-Number(!!daten[a]?.offen)).map(([art,name])=>{
       const e=daten[art];if(!e)return '';
       if(!e.offen)return '<details class="fi-vergangen"><summary>'+fiE(name)+' · '+(e.status==='abgesagt'?'abgesagt':'geschlossen')+'</summary><p>'+fiE(fiZeitAnzeige(e))+' · '+fiE(fiAntwortText(e,art))+'</p></details>';
@@ -1255,13 +1260,15 @@ function fiUmfrage(d,kopf){
       const wartet=ja&&e.stand==='warteliste';
       return '<fieldset class="fi-termin'+(offenVerst?' fi-achtung':'')+'" data-fi-kurs="'+(wartet?'warteliste':ja?'platz':nein?'nein':'offen')+'"><legend>'+name+'</legend><span>'+fiE(fiTerminZeit(e.beginn))+' Uhr</span>'+
         (offenVerst?(wartet?'<small>'+fiE(fiAntwortText(e,art))+'</small>':'')+'<small><b>Der Kurs ist am '+fiE(new Date(e.beginn).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',weekday:'long'})+' um '+new Date(e.beginn).toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'}))+' Uhr.</b> Bitte bestätige, dass du das so verstanden hast.</small><div class="btnrow"><button type="button" class="btn" data-fi-wert="athletik:0"'+zu+'>Verstanden</button><button type="button" class="btn ghost" data-fi-wert="athletik:1"'+zu+'>Ich komme doch nicht</button></div>'
-          :'<small>'+fiE(fiAntwortText(e,art))+'</small><div class="btnrow"><button type="button" class="btn fi-ja'+(ja?' fi-an':'')+'" data-fi-wert="athletik:0" aria-pressed="'+ja+'"'+zu+'>'+(wartet?'Auf Warteliste':'Ich bin dabei')+'</button><button type="button" class="btn ghost fi-nein'+(nein?' fi-an':'')+'" data-fi-wert="athletik:1" aria-pressed="'+nein+'"'+zu+'>'+(wartet?'Austragen':'Ich komme nicht')+'</button></div>')+
+          :wartet?'<div class="fi-warteplatz"><strong tabindex="-1" data-fi-rang>'+fiE(fiAntwortText(e,art))+'</strong><button type="button" class="btn ghost" data-fi-wert="athletik:1">Austragen</button></div>'
+          :'<small>'+fiE(fiAntwortText(e,art))+'</small><div class="btnrow"><button type="button" class="btn fi-ja'+(ja?' fi-an':'')+'" data-fi-wert="athletik:0" aria-pressed="'+ja+'"'+zu+'>Ich bin dabei</button><button type="button" class="btn ghost fi-nein'+(nein?' fi-an':'')+'" data-fi-wert="athletik:1" aria-pressed="'+nein+'"'+zu+'>Ich komme nicht</button></div>')+
         fiKalenderLinks(e)+'</fieldset>';
     }).join('');
     const fehlt=fiOffeneAntworten(daten);
     M.querySelector('[data-fi-fehlt]').textContent=fehlt===2?'Für Einweisung und Athletikkurs fehlt deine Antwort.':fehlt===1?'Ein Punkt fehlt noch.':'';
     M.querySelector('[data-fi-schluss]').textContent=fehlt?'Später antworten':'Fertig';
-    if(fokus)box.querySelector('[data-fi-slot="'+fokus+'"],[data-fi-wert="'+fokus+'"]')?.focus();
+    if(fokus==='athletik:0'&&box.querySelector('[data-fi-rang]'))box.querySelector('[data-fi-rang]').focus();
+    else if(fokus)box.querySelector('[data-fi-slot="'+fokus+'"],[data-fi-wert="'+fokus+'"]')?.focus();
   }
   let speichert=false;
   async function terminRpc(name,args,ms){
