@@ -1271,7 +1271,7 @@ const P696Live = (() => {
   }
   function stop(){
     const s=session;if(!s)return;
-    session=null;clearTimeout(s.timeout);clearInterval(s.clock);
+    session=null;clearTimeout(s.timeout);clearTimeout(s.expiry);clearInterval(s.clock);
     if(s.watch!==undefined)navigator.geolocation.clearWatch(s.watch);
     void s.pending.catch(()=>{}).then(()=>{if(s.uid===T.owner()&&!session)return T.rpc('p696_live',{c:s.id,modus:'aus',p:{}},s.uid,()=>!session&&s.uid===T.owner());}).catch(()=>{});
     draw();
@@ -1287,16 +1287,28 @@ const P696Live = (() => {
     const {active,run}=T.state();
     return active&&run?.id===s.client&&run?.c===s.id;
   }
+  // Wie im Serverabgleich gelten Kontakte nur 15 Sekunden.
+  function expire(s){
+    if(!s||session!==s||!s.until||Date.now()<s.until)return;
+    s.until=0;s.lastFactor=1;
+    s.info='Warte auf aktuelle Standortdaten …';draw();
+  }
   function tick(s,pt,prev){
     if(session!==s)return;
     if(!current(s)){stop();return;}
     if(!pt||pt[3]>35||Date.now()/1000-pt[0]>20||pt[0]>Date.now()/1000+5||pt[0]<=(s.sentAt??0)||s.busy||Date.now()<s.next)return;
-    s.busy=true;s.next=Date.now()+5500;
+    const started=Date.now();
+    s.busy=true;s.next=started+5500;
     const run=T.state().run;
     const p=payload(pt,prev);if(s.mode==='lauf')p.client=run?.id;
     s.pending=T.rpc('p696_live',{c:s.id,modus:s.mode,p},s.uid,()=>current(s)).then(data=>{
       if(!current(s)){if(session===s)stop();return;}
       s.sentAt=pt[0];
+      expire(s);
+      clearTimeout(s.expiry);
+      s.until=started+15000;
+      if(Date.now()>=s.until){expire(s);return;}
+      s.expiry=setTimeout(()=>expire(s),s.until-Date.now());
       const peers=data.personen||[],factor=Number(data.faktor)||1;
       const distance=T.state().run?.preview||0;
       if(s.mode==='lauf'&&s.lastDistance!==undefined&&s.lastFactor>1&&Date.now()-s.lastAt<24000){
@@ -1356,7 +1368,7 @@ const P696Live = (() => {
     const points=run.data.punkte;tick(s,points.at(-1),points.at(-2));
   }
   window.addEventListener('p696track',onTrack);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&session?.mode==='suche')stop();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&session?.mode==='suche')stop();else expire(session);});
   window.addEventListener('pagehide',stop);
   return {html,bind};
 })();
