@@ -90,7 +90,12 @@ const P696Engine = (() => {
   async function access(mode,task,retry=true) {
     const pending=open(),conn=await pending;
     let tr;
-    try{tr=conn.transaction('session',mode);}
+    try{
+      // Die native Empfangsbestätigung folgt erst auf den dauerhaften Schreibabschluss.
+      // Ältere WebViews ohne durability behalten ihren bisherigen Transaktionsmodus.
+      const strict=mode==='readwrite'&&typeof IDBTransaction!=='undefined'&&'durability' in IDBTransaction.prototype;
+      tr=strict?conn.transaction('session',mode,{durability:'strict'}):conn.transaction('session',mode);
+    }
     catch(e){
       if(e.name!=='InvalidStateError'||!retry)throw storageError();
       // Hier wurde noch kein Auftrag erteilt. Abgebrochene Schreibvorgänge nie blind wiederholen.

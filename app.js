@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1202', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1204', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21262,6 +21262,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1204',v:'0.99.1204',datum:'2027-01-01',titel:'Run Club',kurz:'GPS-Aufzeichnung',punkte:[{t:'Free Run und Laufchallenge sichern deine aufgezeichneten Laufpunkte auf unterstützten Geräten zuverlässiger.'}]},
   {id:'0.99.1202',v:'0.99.1202',datum:'2027-01-01',titel:'Android-Test',kurz:'Teilnahme prüfen',punkte:[{t:'Auf der Startseite für die Installation kannst du jetzt auch mit installierter App deinen Teststatus bei Google prüfen.'}]},
   {id:'0.99.1201',v:'0.99.1201',datum:'2027-01-01',titel:'Schlaf und Ruhepuls',kurz:'Letzte Messung',punkte:[{t:'Auch nach dem Wechsel zwischen Tagen siehst du beim letzten Messwert, ob für heute noch Daten fehlen.'}]},
   {id:'0.99.1200',v:'0.99.1200',datum:'2027-01-01',titel:'Schlafverlauf',kurz:'Sieben Tage',punkte:[{t:'Auch wenn deine Uhr eine Nacht auslässt, bleiben die folgenden Werte beim richtigen Datum.'}]},
@@ -82618,7 +82619,12 @@ const P696Engine = (() => {
   async function access(mode,task,retry=true) {
     const pending=open(),conn=await pending;
     let tr;
-    try{tr=conn.transaction('session',mode);}
+    try{
+      // Die native Empfangsbestätigung folgt erst auf den dauerhaften Schreibabschluss.
+      // Ältere WebViews ohne durability behalten ihren bisherigen Transaktionsmodus.
+      const strict=mode==='readwrite'&&typeof IDBTransaction!=='undefined'&&'durability' in IDBTransaction.prototype;
+      tr=strict?conn.transaction('session',mode,{durability:'strict'}):conn.transaction('session',mode);
+    }
     catch(e){
       if(e.name!=='InvalidStateError'||!retry)throw storageError();
       // Hier wurde noch kein Auftrag erteilt. Abgebrochene Schreibvorgänge nie blind wiederholen.
