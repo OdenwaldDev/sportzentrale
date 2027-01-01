@@ -467,7 +467,20 @@ async function pushHinweisSpeichern(id,sport=false){
   }catch{}
 }
 function pushKonto(){
-  return i1Angemeldet()&&!window.__svbcOut&&SVU.id;
+  if(!i1Angemeldet()||window.__svbcOut||!SVU.id)return false;
+  // Anmeldung und Vereinsprofil können vor der Startseite wechseln.
+  const id=SVU.id;
+  if([window.__SVBC_USER,window.SVBC?.user,window.SVBC?.profile].some(x=>x?.id&&x.id!==id))return false;
+  return id;
+}
+function pushDialogKonto(el,id){
+  const guard=setInterval(()=>{
+    if(!el.open||!el.isConnected||id!==pushKonto()){
+      clearInterval(guard);
+      if(el.open)el.close();
+    }
+  },500);
+  el.addEventListener('close',()=>clearInterval(guard),{once:true});
 }
 function pushBereit(){
   const app=typeof SVB!=='undefined'?SVB:window.SVBC;
@@ -721,4 +734,5 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
   document.body.append(el);
   try{el.showModal()}catch{el.remove();return false}
   if(resume!==undefined)void beta(connect);
+  pushDialogKonto(el,id);
   pushDialog={el,id,check:()=>{

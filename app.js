@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1177', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1178', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21148,6 +21148,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1178',v:'0.99.1178',datum:'2027-01-01',titel:'Einrichtung',kurz:'Kontowechsel',punkte:[{t:'Wenn du das Konto wechselst, schließen sich die Hinweise für das vorige Profil.',r:'team'}]},
   {id:'0.99.1177',v:'0.99.1177',datum:'2027-01-01',titel:'Health',kurz:'Schlafverlauf',punkte:[{t:'Auf schmalen Bildschirmen findest du jede Schlafphase direkt unter der Uhrzeit.',r:'team'}]},
   {id:'0.99.1176',v:'0.99.1176',datum:'2027-01-01',titel:'Feed',kurz:'Reaktionen',punkte:[{t:'Wenn du beim Halten scrollst, bleibt die Emoji-Auswahl geschlossen.',r:'team'}]},
   {id:'0.99.1175',v:'0.99.1175',datum:'2027-01-01',titel:'Mitteilungen',kurz:'Kontowechsel',punkte:[{t:'Die App prüft beim Öffnen einer Anfrage erneut dein Konto.',r:'team'}]},
@@ -27378,7 +27379,20 @@ async function pushHinweisSpeichern(id,sport=false){
   }catch{}
 }
 function pushKonto(){
-  return i1Angemeldet()&&!window.__svbcOut&&SVU.id;
+  if(!i1Angemeldet()||window.__svbcOut||!SVU.id)return false;
+  // Anmeldung und Vereinsprofil können vor der Startseite wechseln.
+  const id=SVU.id;
+  if([window.__SVBC_USER,window.SVBC?.user,window.SVBC?.profile].some(x=>x?.id&&x.id!==id))return false;
+  return id;
+}
+function pushDialogKonto(el,id){
+  const guard=setInterval(()=>{
+    if(!el.open||!el.isConnected||id!==pushKonto()){
+      clearInterval(guard);
+      if(el.open)el.close();
+    }
+  },500);
+  el.addEventListener('close',()=>clearInterval(guard),{once:true});
 }
 function pushBereit(){
   const app=typeof SVB!=='undefined'?SVB:window.SVBC;
@@ -27632,6 +27646,7 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
   document.body.append(el);
   try{el.showModal()}catch{el.remove();return false}
   if(resume!==undefined)void beta(connect);
+  pushDialogKonto(el,id);
   pushDialog={el,id,check:()=>{
    if(!valid()){el.close();return}
    // Bei der Rückkehr nur lesen. Die Systemabfrage bleibt immer an einen Tipp gebunden.
@@ -27713,6 +27728,7 @@ async function pushStart(){
     show(state);
     document.body.append(el);
     try{el.showModal()}catch{el.remove();return}
+    pushDialogKonto(el,id);
     pushDialog={el,id,check};
     pushMerken(id);void pushHinweisSpeichern(id);
   }finally{pushPrueft=false}

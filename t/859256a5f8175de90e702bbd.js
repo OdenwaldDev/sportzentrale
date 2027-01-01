@@ -78,6 +78,7 @@ async function pushStart(){
     show(state);
     document.body.append(el);
     try{el.showModal()}catch{el.remove();return}
+    pushDialogKonto(el,id);
     pushDialog={el,id,check};
     pushMerken(id);void pushHinweisSpeichern(id);
   }finally{pushPrueft=false}
