@@ -1459,7 +1459,7 @@ function svzParse(h){ h=String(h||'').replace(/^#/,''); const m=/^meldung=(\d{1,
     return {ids:[...new Set(ids)]};
   }
   return /^[a-z]+$/.test(h)?{tab:h}:null; }
-async function svzMerkzettel(erwartet){ // vom Service Worker abgelegt (max. 10 Minuten alt), einmal abholen
+async function svzMerkzettel(erwartet,ersetzt){ // vom Service Worker abgelegt (max. 10 Minuten alt), einmal abholen
   try{
     if(!('caches' in window))return null;
     const c=await caches.open(SVZ.cache),r=await c.match(SVZ.key);
@@ -1468,7 +1468,7 @@ async function svzMerkzettel(erwartet){ // vom Service Worker abgelegt (max. 10 
     if(!j?.ziel||!(age>=0&&age<600000))return null;
     // Start und Sichtbarkeitswechsel können denselben Eintrag gleichzeitig lesen.
     // Ein verspäteter Abruf darf einen neueren Tipp nicht entfernen.
-    if(erwartet&&j.ziel!==String(erwartet).replace(/^#/,''))return null;
+    if(erwartet&&![erwartet,ersetzt].some(z=>z&&j.ziel===String(z).replace(/^#/,'')))return null;
     if(Number(j.t)<SVZ.abgeholtAm)return null;
     SVZ.abgeholtAm=Number(j.t);
     const stamp=JSON.stringify([j.t,j.ziel]);
@@ -1600,9 +1600,17 @@ async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
   if(start){
     pending?.discard();
     delete window.SVBC.startMitteilung;
-    void svzMerkzettel(start);
-    if(location.hash===start)history.replaceState(history.state,'',location.pathname+location.search);
-    return svZiel(start,'start');
+    // Zwischen Boot-Snapshot und Router kann ein weiterer Push eintreffen.
+    // Nur ein gültiges Push-Ziel verdrängt den Snapshot, kein regulärer Tab.
+    const hash=location.hash||'';
+    const neu=/^#meldung=/.test(hash)&&svzParse(hash)?.ids||
+      /^#frage=[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}(?::(?:ja|nein))?$/i.test(hash);
+    const ziel=neu?hash:start;
+    void svzMerkzettel(ziel,start);
+    if(hash===start||/^#(?:meldung|frage)=/.test(hash)){
+      try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
+    }
+    return svZiel(ziel,'start');
   }
   let h=(location.hash||'').slice(1);
   if(/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ pending?.discard();try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(e){} void svzMerkzettel(h); return svZiel(h,'adresse'); }

@@ -732,6 +732,7 @@ function sammelAnfrage(){
       screen(name,'Hol dir die App.',ios?'Du findest SVBSC im App Store.':'Für Google Play brauchst du einmalig die Testgruppe des Vereins.');
       if(ios)option('Im App Store laden',store);else option('App installieren','group');
       option('Schon installiert','account');
+      if(!ios)option('Teststatus prüfen','tester');
     }else if(next==='account'){
       screen(name,'Dein Zugang','Hast du schon ein Konto beim SV/BSC?');
       option('Neu hier','role');option('Schon registriert','login');
@@ -748,11 +749,12 @@ function sammelAnfrage(){
       screen('Google Play','Link fehlt','Der Zugang zur Testgruppe konnte nicht geladen werden.');
       option('Erneut versuchen',()=>location.reload());
     }else if(next==='group'){
-      screen('Android · 1 von 3','Gruppe beitreten','Wähle dein Play-Store-Konto, tippe auf „Gruppe beitreten“ und komm zurück.');
+      screen('Android · 1 von 3','Gruppe beitreten','Mit deinem Play-Store-Konto beitreten und zurückkommen. Erst im nächsten Schritt bestätigst du den Test.');
       option('Testgruppe öffnen',S.gruppe);option('Bin Mitglied','tester');
     }else if(next==='tester'){
-      screen('Android · 2 von 3','Test bestätigen','Tippe bei Google auf „Tester werden“. Wenn du schon Tester bist, kannst du direkt weiter.');
-      option('Testseite öffnen',S.play_test);option('Bin Tester','play');
+      screen('Android · 2 von 3','Test bestätigen','Wähle dasselbe Google-Konto und tippe auf „Tester werden“. Steht dort „Du bist Tester“, bleib bitte 14 Tage dabei.');
+      option('Testseite öffnen','https://play.google.com/apps/testing/pro.kaderwerk.svbsc');option('Bin Tester','play');
+      if(!trail.includes('group'))option('Zugang fehlt','group');
     }else{
       screen('Android · 3 von 3','App installieren','Tippe auf „Installieren“. Fehlt die App noch? Prüfe dein Google-Konto und versuch es in ein paar Minuten erneut.');
       option('Zu Google Play',S.play_store);option('Weiter zur Anmeldung','account');
@@ -772,7 +774,9 @@ function sammelAnfrage(){
   if(saved&&location.hash==='#app-'+saved.verein&&allowed.includes(saved.verein)&&['ios','android'].includes(saved.device)&&Array.isArray(saved.trail)&&saved.trail.every(x=>allowed.includes(x))){
     device=saved.device;trail=saved.trail.slice(-10);show(saved.verein,false);
   }else if(startRoute&&['android','ios'].includes(P0.get('geraet'))){
-    device=P0.get('geraet');trail=['device'];show('install',false);
+    device=P0.get('geraet');trail=['device'];
+    if(device==='android'&&P0.get('test')==='1'){trail.push('install');show('group',false)}
+    else show('install',false);
   }else show('device');
   const finish=()=>{ready=true;if(step==='group')show(step,false)};
   const timer=setTimeout(finish,6000);

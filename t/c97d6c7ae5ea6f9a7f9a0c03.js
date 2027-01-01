@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1202',v:'0.99.1202',datum:'2027-01-01',titel:'Android-Test',kurz:'Teilnahme prüfen',punkte:[{t:'Auf der Startseite für die Installation kannst du jetzt auch mit installierter App deinen Teststatus bei Google prüfen.'}]},
   {id:'0.99.1201',v:'0.99.1201',datum:'2027-01-01',titel:'Schlaf und Ruhepuls',kurz:'Letzte Messung',punkte:[{t:'Auch nach dem Wechsel zwischen Tagen siehst du beim letzten Messwert, ob für heute noch Daten fehlen.'}]},
   {id:'0.99.1200',v:'0.99.1200',datum:'2027-01-01',titel:'Schlafverlauf',kurz:'Sieben Tage',punkte:[{t:'Auch wenn deine Uhr eine Nacht auslässt, bleiben die folgenden Werte beim richtigen Datum.'}]},
   {id:'0.99.1199',v:'0.99.1199',datum:'2027-01-01',titel:'Vereinskontakte',kurz:'Eigene Karte',punkte:[{t:'Die App lädt die Mobilnummer erst beim Öffnen der eigenen Visitenkarte.'}]},

@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1201', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1202', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -15261,7 +15261,7 @@ function svzParse(h){ h=String(h||'').replace(/^#/,''); const m=/^meldung=(\d{1,
     return {ids:[...new Set(ids)]};
   }
   return /^[a-z]+$/.test(h)?{tab:h}:null; }
-async function svzMerkzettel(erwartet){ // vom Service Worker abgelegt (max. 10 Minuten alt), einmal abholen
+async function svzMerkzettel(erwartet,ersetzt){ // vom Service Worker abgelegt (max. 10 Minuten alt), einmal abholen
   try{
     if(!('caches' in window))return null;
     const c=await caches.open(SVZ.cache),r=await c.match(SVZ.key);
@@ -15270,7 +15270,7 @@ async function svzMerkzettel(erwartet){ // vom Service Worker abgelegt (max. 10 
     if(!j?.ziel||!(age>=0&&age<600000))return null;
     // Start und Sichtbarkeitswechsel können denselben Eintrag gleichzeitig lesen.
     // Ein verspäteter Abruf darf einen neueren Tipp nicht entfernen.
-    if(erwartet&&j.ziel!==String(erwartet).replace(/^#/,''))return null;
+    if(erwartet&&![erwartet,ersetzt].some(z=>z&&j.ziel===String(z).replace(/^#/,'')))return null;
     if(Number(j.t)<SVZ.abgeholtAm)return null;
     SVZ.abgeholtAm=Number(j.t);
     const stamp=JSON.stringify([j.t,j.ziel]);
@@ -15402,9 +15402,17 @@ async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
   if(start){
     pending?.discard();
     delete window.SVBC.startMitteilung;
-    void svzMerkzettel(start);
-    if(location.hash===start)history.replaceState(history.state,'',location.pathname+location.search);
-    return svZiel(start,'start');
+    // Zwischen Boot-Snapshot und Router kann ein weiterer Push eintreffen.
+    // Nur ein gültiges Push-Ziel verdrängt den Snapshot, kein regulärer Tab.
+    const hash=location.hash||'';
+    const neu=/^#meldung=/.test(hash)&&svzParse(hash)?.ids||
+      /^#frage=[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}(?::(?:ja|nein))?$/i.test(hash);
+    const ziel=neu?hash:start;
+    void svzMerkzettel(ziel,start);
+    if(hash===start||/^#(?:meldung|frage)=/.test(hash)){
+      try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
+    }
+    return svZiel(ziel,'start');
   }
   let h=(location.hash||'').slice(1);
   if(/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ pending?.discard();try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(e){} void svzMerkzettel(h); return svZiel(h,'adresse'); }
@@ -21254,6 +21262,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1202',v:'0.99.1202',datum:'2027-01-01',titel:'Android-Test',kurz:'Teilnahme prüfen',punkte:[{t:'Auf der Startseite für die Installation kannst du jetzt auch mit installierter App deinen Teststatus bei Google prüfen.'}]},
   {id:'0.99.1201',v:'0.99.1201',datum:'2027-01-01',titel:'Schlaf und Ruhepuls',kurz:'Letzte Messung',punkte:[{t:'Auch nach dem Wechsel zwischen Tagen siehst du beim letzten Messwert, ob für heute noch Daten fehlen.'}]},
   {id:'0.99.1200',v:'0.99.1200',datum:'2027-01-01',titel:'Schlafverlauf',kurz:'Sieben Tage',punkte:[{t:'Auch wenn deine Uhr eine Nacht auslässt, bleiben die folgenden Werte beim richtigen Datum.'}]},
   {id:'0.99.1199',v:'0.99.1199',datum:'2027-01-01',titel:'Vereinskontakte',kurz:'Eigene Karte',punkte:[{t:'Die App lädt die Mobilnummer erst beim Öffnen der eigenen Visitenkarte.'}]},
