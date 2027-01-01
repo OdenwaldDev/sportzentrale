@@ -1802,22 +1802,38 @@ const P696Laufkarte = (() => {
   const basis = () => { const b = document.baseURI || location.href; return b.slice(0, b.lastIndexOf('/') + 1); };
   const skript = (src, test) => test() ? Promise.resolve() : new Promise((ok, nein) => {
     const s = document.createElement('script'); s.src = src + '?v=' + encodeURIComponent((window.SVBC_CFG && SVBC_CFG.build) || '');
-    s.onload = () => ok(); s.onerror = () => nein(new Error('Karte konnte nicht geladen werden')); document.head.appendChild(s);
+    const ende=erfolg=>{
+      clearTimeout(timer);s.onload=s.onerror=null;
+      if(erfolg&&test())ok();
+      else{s.remove();nein(new Error('Karte konnte nicht geladen werden'))}
+    };
+    const timer=setTimeout(()=>ende(false),8000);
+    s.onload=()=>ende(true);s.onerror=()=>ende(false);document.head.appendChild(s);
   });
   function bibliothek() {
     if (laden) return laden;
     laden = (async () => {
       if (!document.querySelector('link[data-maplibre]')) {
         const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.maplibre = '1';
-        l.href = 'vendor/maplibre-gl.css?v=' + encodeURIComponent((window.SVBC_CFG && SVBC_CFG.build) || ''); document.head.appendChild(l);
+        l.onerror=()=>l.remove();l.href = 'vendor/maplibre-gl.css?v=' + encodeURIComponent((window.SVBC_CFG && SVBC_CFG.build) || ''); document.head.appendChild(l);
       }
       await skript('vendor/maplibre-gl.js', () => !!window.maplibregl);
       await skript('vendor/pmtiles.js', () => !!window.pmtiles);
       if (!protokoll) { const p = new pmtiles.Protocol(); maplibregl.addProtocol('pmtiles', p.tile); protokoll = true; }
       if (!stil) {
-        const response=await fetch(basis()+'project696/karte/stil.json');
-        if(!response.ok)throw Error('Kartenstil fehlt');
-        const text=await response.text(),style=JSON.parse(text);
+        // Auch ein hängender Antwortkörper darf den gemeinsamen Ladeversuch nicht festhalten.
+        const controller=new AbortController();
+        let timer,text;
+        try{
+          text=await Promise.race([
+            fetch(basis()+'project696/karte/stil.json',{signal:controller.signal}).then(response=>{
+              if(!response.ok)throw Error('Kartenstil fehlt');
+              return response.text();
+            }),
+            new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('Kartenstil nicht erreichbar'))},8000)})
+          ]);
+        }finally{clearTimeout(timer)}
+        const style=JSON.parse(text);
         if(!Array.isArray(style.layers)||!style.sources)throw Error('Ungültiger Kartenstil');
         stil=text;
       }

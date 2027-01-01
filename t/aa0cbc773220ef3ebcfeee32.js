@@ -26,6 +26,18 @@
     }
     await T.logout(uid).catch(()=>{});
   }
+  // Auch ohne neue GPS-Punkte (Pause, Laufende) die Ersatzkarte nach Netzrückkehr ablösen.
+  function laufkarteWiederherstellen(){
+    if(!dlg?.open||document.hidden||navigator.onLine===false||!viewOwner||viewOwner!==me())return;
+    for(const host of dlg.querySelectorAll('#p696route,[data-hier]')){
+      if(!host.__rcRetryAt||host.__rcLastMap?.uid!==viewOwner||!host.isConnected)continue;
+      host.__rcRetryAt=0;
+      clearTimeout(host.__rcRegionTimer);host.__rcRegionTimer=null;
+      void karteZeigen(host,host.__rcLastMap.o);
+    }
+  }
+  window.addEventListener('online',laufkarteWiederherstellen);
+  document.addEventListener('visibilitychange',laufkarteWiederherstellen);
   window.addEventListener('online',event=>{
     if(!dlg?.open||viewOwner!==me()||!(offline||queue.length))return;
     const uid=viewOwner,round=d?.id,epoch=openGeneration;

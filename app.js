@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1234', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1235', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21297,6 +21297,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1235',v:'0.99.1235',datum:'2027-01-01',titel:'Nach dem Funkloch',kurz:'Run Club',punkte:[{t:'Die Laufkarte versucht es bei Netzrückkehr erneut. Nach der Health-Auswahl prüft die App nochmals, ob deine Uhr erreichbar ist.'}]},
   {id:'0.99.1234',v:'0.99.1234',datum:'2027-01-01',titel:'Deine nächste Sitzung',kurz:'Leitung',punkte:[{t:'Auf kleinen Bildschirmen stehen Zeit, Ort und Themenzahl getrennt. Die Tasten passen sich der verfügbaren Breite an.'}]},
   {id:'0.99.1233',v:'0.99.1233',datum:'2027-01-01',titel:'Spieleranfragen',kurz:'Kontowechsel',punkte:[{t:'Beim Wechsel der Anmeldung verschwinden offene Anfragen und persönliche Zugangslinks aus der bisherigen Ansicht.'}]},
   {id:'0.99.1232',v:'0.99.1232',datum:'2027-01-01',titel:'Dein Bild',kurz:'Mein Konto',punkte:[{t:'Dein privates Foto aus der Spieleranfrage kannst du nach der Freigabe im eigenen Konto sehen und wechseln.'}]},
@@ -27719,7 +27720,7 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
    skip.onclick=()=>{if(valid()&&later)later()};
    el.scrollTop=0;if(el.open)title.focus({preventScroll:true});
   }
-  async function wait(fn){
+  async function wait(fn,onReturn){
    const ticket=++rev;let timer;
    go.disabled=true;status.textContent='Warte auf dein Gerät …';
    try{
@@ -27730,7 +27731,7 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
     clearTimeout(timer);
     if(el.open&&!valid())el.close();
     // Auch die noch laufende Kontoprüfung verliert hier ihre Freigabe.
-    if(ticket===rev){rev++;go.disabled=false}
+    if(ticket===rev){rev++;go.disabled=false;if(valid())onReturn?.()}
    }
   }
   async function next(){
@@ -27821,7 +27822,7 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
    if(!step)betaLink('696 fehlt auf meiner Uhr',()=>beta(()=>uhrHilfe()));
   }
   let selected='',watchReady=false;
-  function watchHint(){
+  function watchHint(keepMessage=false){
    const cap=window.Capacitor,ticket=rev;
    if(!cap?.PluginHeaders?.some(h=>h.name==='Project696Health'&&h.methods?.some(m=>m.name==='watchStatus')))return;
    const plugin=cap.Plugins?.Project696Health;
@@ -27830,23 +27831,20 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
    const check=async()=>{
     if(!valid()||ticket!==rev||document.hidden||go.disabled)return;
     const current=++request;
-    try{
-     const state=await plugin.watchStatus({account:id});
-     if(current!==request||!valid()||ticket!==rev||document.hidden||go.disabled)return;
-     watchReady=!state?.waiting&&state?.reachable===true;
-     status.toggleAttribute('data-reachable',watchReady);
-     const change=el.querySelector('.sport-change');
-     if(change)change.textContent=watchReady?'Andere Uhr':selected?'Gerät wechseln':'Uhr auswählen';
-     const install=el.querySelector('.sport-beta');
-     if(install)install.hidden=watchReady;
-     if(state?.waiting&&++attempt<=2)setTimeout(check,800);
-     status.textContent=state?.waiting?'':state?.reachable===true?
-      (setup.os==='ios'?'Apple Watch erreichbar':'Wear OS erreichbar'):
-      state?.installed===true?'Watch-App installiert':state?.paired===true?'Apple Watch gekoppelt':'';
-    }catch{if(current===request&&valid()&&rev===ticket){
-     watchReady=false;delete status.dataset.reachable;status.textContent='';
-     const install=el.querySelector('.sport-beta');if(install)install.hidden=false;
-    }}
+    let state;
+    try{state=await plugin.watchStatus({account:id})}catch{}
+    if(current!==request||!valid()||ticket!==rev||document.hidden||go.disabled)return;
+    watchReady=!state?.waiting&&state?.reachable===true;
+    if(state?.waiting&&++attempt<=2)setTimeout(check,800);
+    if(!keepMessage)status.toggleAttribute('data-reachable',watchReady);
+    const change=el.querySelector('.sport-change');
+    if(change)change.textContent=watchReady?'Andere Uhr':selected?'Gerät wechseln':'Uhr auswählen';
+    const install=el.querySelector('.sport-beta');
+    if(install)install.hidden=watchReady;
+    if(keepMessage)return;
+    status.textContent=state?.waiting?'':state?.reachable===true?
+     (setup.os==='ios'?'Apple Watch erreichbar':'Wear OS erreichbar'):
+     state?.installed===true?'Watch-App installiert':state?.paired===true?'Apple Watch gekoppelt':'';
    };
    erneut=check;void check();
   }
@@ -27868,12 +27866,15 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
     'Wähle in '+source+', ob du Schlaf, Puls und Aktivenergie mit SVBSC teilst.',
     'Freigaben auswählen',async()=>{
      delete status.dataset.reachable;
-     const reply=await wait(setup.health);if(!reply)return;
+     const nativeWatch=!selected||selected==='Apple Watch'||selected==='Samsung Health';
+     // Die Systemfreigabe beendet die alte Statusprüfung. Bei Rückkehr nur die Uhr neu lesen.
+     const reply=await wait(setup.health,nativeWatch?()=>watchHint(true):null);
+     if(!reply)return;
      el.querySelector('.sport-beta')?.remove();
      health=true;
      el.querySelector('.sport-devices')?.remove();
      status.textContent=setup.os==='ios'?'Apple zeigt nur erlaubte Werte.':reply.result?.granted?.length?'Auswahl übernommen.':'Keine Werte freigegeben.';
-     const watch=(!selected||selected==='Apple Watch'||selected==='Samsung Health')&&typeof fwWatchSource==='function'&&fwWatchSource();
+     const watch=nativeWatch&&typeof fwWatchSource==='function'&&fwWatchSource();
      go.textContent=watch?'Live-Puls einrichten':'Weiter';
      go.onclick=()=>{if(valid())watch?uhrHilfe(watchReady?1:0):next()};skip.hidden=!watch;
      if(watch)skip.textContent='Ohne Live-Puls weiter';
@@ -84608,22 +84609,38 @@ const P696Laufkarte = (() => {
   const basis = () => { const b = document.baseURI || location.href; return b.slice(0, b.lastIndexOf('/') + 1); };
   const skript = (src, test) => test() ? Promise.resolve() : new Promise((ok, nein) => {
     const s = document.createElement('script'); s.src = src + '?v=' + encodeURIComponent((window.SVBC_CFG && SVBC_CFG.build) || '');
-    s.onload = () => ok(); s.onerror = () => nein(new Error('Karte konnte nicht geladen werden')); document.head.appendChild(s);
+    const ende=erfolg=>{
+      clearTimeout(timer);s.onload=s.onerror=null;
+      if(erfolg&&test())ok();
+      else{s.remove();nein(new Error('Karte konnte nicht geladen werden'))}
+    };
+    const timer=setTimeout(()=>ende(false),8000);
+    s.onload=()=>ende(true);s.onerror=()=>ende(false);document.head.appendChild(s);
   });
   function bibliothek() {
     if (laden) return laden;
     laden = (async () => {
       if (!document.querySelector('link[data-maplibre]')) {
         const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.maplibre = '1';
-        l.href = 'vendor/maplibre-gl.css?v=' + encodeURIComponent((window.SVBC_CFG && SVBC_CFG.build) || ''); document.head.appendChild(l);
+        l.onerror=()=>l.remove();l.href = 'vendor/maplibre-gl.css?v=' + encodeURIComponent((window.SVBC_CFG && SVBC_CFG.build) || ''); document.head.appendChild(l);
       }
       await skript('vendor/maplibre-gl.js', () => !!window.maplibregl);
       await skript('vendor/pmtiles.js', () => !!window.pmtiles);
       if (!protokoll) { const p = new pmtiles.Protocol(); maplibregl.addProtocol('pmtiles', p.tile); protokoll = true; }
       if (!stil) {
-        const response=await fetch(basis()+'project696/karte/stil.json');
-        if(!response.ok)throw Error('Kartenstil fehlt');
-        const text=await response.text(),style=JSON.parse(text);
+        // Auch ein hängender Antwortkörper darf den gemeinsamen Ladeversuch nicht festhalten.
+        const controller=new AbortController();
+        let timer,text;
+        try{
+          text=await Promise.race([
+            fetch(basis()+'project696/karte/stil.json',{signal:controller.signal}).then(response=>{
+              if(!response.ok)throw Error('Kartenstil fehlt');
+              return response.text();
+            }),
+            new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('Kartenstil nicht erreichbar'))},8000)})
+          ]);
+        }finally{clearTimeout(timer)}
+        const style=JSON.parse(text);
         if(!Array.isArray(style.layers)||!style.sources)throw Error('Ungültiger Kartenstil');
         stil=text;
       }
@@ -94561,6 +94578,18 @@ const P696 = (() => {
     }
     await T.logout(uid).catch(()=>{});
   }
+  // Auch ohne neue GPS-Punkte (Pause, Laufende) die Ersatzkarte nach Netzrückkehr ablösen.
+  function laufkarteWiederherstellen(){
+    if(!dlg?.open||document.hidden||navigator.onLine===false||!viewOwner||viewOwner!==me())return;
+    for(const host of dlg.querySelectorAll('#p696route,[data-hier]')){
+      if(!host.__rcRetryAt||host.__rcLastMap?.uid!==viewOwner||!host.isConnected)continue;
+      host.__rcRetryAt=0;
+      clearTimeout(host.__rcRegionTimer);host.__rcRegionTimer=null;
+      void karteZeigen(host,host.__rcLastMap.o);
+    }
+  }
+  window.addEventListener('online',laufkarteWiederherstellen);
+  document.addEventListener('visibilitychange',laufkarteWiederherstellen);
   window.addEventListener('online',event=>{
     if(!dlg?.open||viewOwner!==me()||!(offline||queue.length))return;
     const uid=viewOwner,round=d?.id,epoch=openGeneration;

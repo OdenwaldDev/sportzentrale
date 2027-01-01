@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1235',v:'0.99.1235',datum:'2027-01-01',titel:'Nach dem Funkloch',kurz:'Run Club',punkte:[{t:'Die Laufkarte versucht es bei Netzrückkehr erneut. Nach der Health-Auswahl prüft die App nochmals, ob deine Uhr erreichbar ist.'}]},
   {id:'0.99.1234',v:'0.99.1234',datum:'2027-01-01',titel:'Deine nächste Sitzung',kurz:'Leitung',punkte:[{t:'Auf kleinen Bildschirmen stehen Zeit, Ort und Themenzahl getrennt. Die Tasten passen sich der verfügbaren Breite an.'}]},
   {id:'0.99.1233',v:'0.99.1233',datum:'2027-01-01',titel:'Spieleranfragen',kurz:'Kontowechsel',punkte:[{t:'Beim Wechsel der Anmeldung verschwinden offene Anfragen und persönliche Zugangslinks aus der bisherigen Ansicht.'}]},
   {id:'0.99.1232',v:'0.99.1232',datum:'2027-01-01',titel:'Dein Bild',kurz:'Mein Konto',punkte:[{t:'Dein privates Foto aus der Spieleranfrage kannst du nach der Freigabe im eigenen Konto sehen und wechseln.'}]},
