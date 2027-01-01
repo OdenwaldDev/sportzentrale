@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1166', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1167', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21146,6 +21146,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1167',v:'0.99.1167',datum:'2027-01-01',titel:'Spieltag',kurz:'Ansagen',punkte:[{t:'Die Aufnahme stoppt, wenn du die App in den Hintergrund schickst.',r:'team'}]},
   {id:'0.99.1166',v:'0.99.1166',datum:'2027-01-01',titel:'Run Club',kurz:'Lauf direkt aufzeichnen',punkte:[{t:'In der Jugendchallenge kannst du die Aufzeichnung direkt unter dem Mannschaftsziel öffnen und danach die Übernahme prüfen.',r:'team'}]},
   {id:'0.99.1165',v:'0.99.1165',datum:'2027-01-01',titel:'B-Jugend',kurz:'Anfragen prüfen',punkte:[{t:'Die Rückfrage zur Freigabe lässt mehr Platz für lange Namen.',r:'team'}]},
   {id:'0.99.1164',v:'0.99.1164',datum:'2027-01-01',titel:'Mitteilungen',kurz:'Direkt zur Anfrage',punkte:[{t:'Die App spart beim Start aus einer Mitteilung eine zweite Zielabfrage.',r:'team'}]},
@@ -24325,10 +24326,15 @@ function sptMicTitel(){ return SPT.modus?(SPT.an?'Ich höre zu · ':'Interview: 
 function sptMicUnter(vn){ return SPT.modus?SPT.modus.frage+(SPT.an?' Tippen, wenn du fertig bist.':''):SPT.an?'Tippen, wenn du fertig bist.':sptFrage(vn); }
 
 /* ---------- Laden ---------- */
+function sptAnsageLeeren(){
+    if(SPT.micSession)sptStopp(false);
+    Object.assign(SPT,{auswertung:null,busy:false,text:'',zwischen:'',erg:null,weiter:null,liste:null,modus:null});
+}
 async function sptLaden(still){
   const owner=SVU?.id;
   if(!owner||window.__svbcOut)return null;
   if(SPT.C&&SPT.C.ich?.id!==owner){
+    sptAnsageLeeren();
     SPT.C=null;SPT.eigen=false;SPT.darf=undefined;
     document.getElementById('sptHome')?.remove();
     document.getElementById('panel-sptag')?.replaceChildren();
@@ -24350,6 +24356,7 @@ async function sptLaden(still){
   }catch(e){
     if(!current())return null;
     if(/Berechtigung|Could not find the function|schema cache|PGRST202/i.test(e.message)){
+      sptAnsageLeeren();
       SPT.C=null;SPT.darf=false;SPT.eigen=false;
       document.getElementById('sptHome')?.remove();
       document.getElementById('panel-sptag')?.replaceChildren();
@@ -24365,7 +24372,7 @@ function sptTabbar(){ try{ const r=svRole(), L=SV_TABBAR[r]; if(!Array.isArray(L
 /* ---------- Seite ---------- */
 async function sptRender(neu){
   const P=sptPanel(); if(!P)return;
-  if(SPT.C?.ich?.id!==SVU?.id||window.__svbcOut){P.replaceChildren();SPT.C=null}
+  if(SPT.C?.ich?.id!==SVU?.id||window.__svbcOut){P.replaceChildren();sptAnsageLeeren();SPT.C=null}
   if(!SPT.C||neu){ if(!SPT.C)P.innerHTML='<div class="card"><div class="empty">Lade deinen Spieltag …</div></div>';
     try{ await sptLaden(); }catch(e){ P.innerHTML=`<div class="card"><div class="empty">${/Could not find the function|schema cache|PGRST202/i.test(e.message)?'Dieser Bereich ist auf dem Server noch nicht freigeschaltet. Bitte etwas später nochmal.':sptE(e.message)}</div></div>`; try{ sv4NavVis(); svBuildTabbar(); }catch(x){} return; } }
   if(!SPT.C||SPT.C.ich.id!==SVU?.id||window.__svbcOut||svCurTab()!=='sptag')return;
@@ -24442,27 +24449,56 @@ function sptSprich(text,cb){
   catch(e){ if(cb)cb(); }
 }
 function sptStill(){ try{ if('speechSynthesis'in window)speechSynthesis.cancel(); }catch(e){} }
+function sptMicDarf(owner){
+  const ich=SPT.C?.ich;
+  return !!owner&&owner===SVU?.id&&owner===ich?.id&&!window.__svbcOut&&
+    (!window.__SVBC_USER?.id||window.__SVBC_USER.id===owner)&&
+    SPT.darf===true;
+}
 function sptStart(listeId,modus){
+  const owner=SVU?.id;
+  if(SPT.an||document.hidden||svCurTab()!=='sptag'||!sptMicDarf(owner))return;
   SPT.micZiel=null;
   if(SPT.busy)return; SPT.liste=listeId||null; SPT.modus=modus||null; SPT.weiter=null; SPT.text=''; SPT.zwischen=''; SPT.erg=null; const E=document.getElementById('sptErg'); if(E)E.innerHTML='';
   const vn=(SPT.C&&SPT.C.ich.vorname)||'du', SR=sptSR();
   const ansage=SPT.modus?`${vn}, ${SPT.modus.frage}`:sptFrage(vn);
   if(!SR){ sptMicUI(); const t=document.getElementById('sptTipp'); if(t){ t.hidden=false; t.querySelector('textarea').focus(); } sptSprich(ansage); return; }
   SPT.an=true; sptMicUI(); try{ svHaptic('light'); }catch(e){}
-  const los=()=>{ if(!SPT.an||SPT.rec)return;
+  const session=SPT.micSession={owner};
+  const stop=()=>{if(SPT.micSession===session)sptStopp(false)};
+  const active=()=>{
+    if(!SPT.an||SPT.micSession!==session)return false;
+    if(document.hidden||svCurTab()!=='sptag'||!sptMicDarf(owner)){stop();return false}
+    return true;
+  };
+  session.stop=stop;
+  session.guard=setInterval(active,500);
+  document.addEventListener('visibilitychange',stop);
+  window.addEventListener('pagehide',stop);
+  const los=()=>{ if(!active()||SPT.rec)return;
     try{ const r=new SR(); r.lang='de-DE'; r.continuous=true; r.interimResults=true; r.maxAlternatives=1; SPT.rec=r; SPT.start=Date.now();
-      r.onresult=ev=>{ let fin='', zw=''; for(let i=ev.resultIndex;i<ev.results.length;i++){ const t=ev.results[i][0].transcript; if(ev.results[i].isFinal)fin+=t+' '; else zw+=t; }
+      r.onresult=ev=>{ if(!active()||SPT.rec!==r)return; let fin='', zw=''; for(let i=ev.resultIndex;i<ev.results.length;i++){ const t=ev.results[i][0].transcript; if(ev.results[i].isFinal)fin+=t+' '; else zw+=t; }
         if(fin)SPT.text=(SPT.text+' '+fin).replace(/\s+/g,' ').trim(); SPT.zwischen=zw; sptLiveUI(); };
-      r.onerror=ev=>{ const k=ev.error||''; if(k==='no-speech'||k==='aborted')return;
-        console.warn('Spracherkennung',k); SPT.an=false; sptMicUI(); const t=document.getElementById('sptTipp'); if(t){ t.hidden=false; }
+      r.onerror=ev=>{ if(!active()||SPT.rec!==r)return; const k=ev.error||''; if(k==='no-speech')return; if(k==='aborted'){stop();return;}
+        console.warn('Spracherkennung',k); stop(); const t=document.getElementById('sptTipp'); if(t){ t.hidden=false; }
         kToast(k==='not-allowed'||k==='service-not-allowed'?'Das Mikrofon ist nicht freigegeben. Du kannst stattdessen tippen oder das Mikrofon deiner Tastatur nutzen.':'Die Spracherkennung klappt gerade nicht. Tippen geht immer.'); };
-      r.onend=()=>{ if(SPT.an&&SPT.rec===r){ try{ r.start(); }catch(e){ /* iOS beendet nach Pausen: einfach weiter */ } } };
+      r.onend=()=>{ if(active()&&SPT.rec===r){ try{ r.start(); }catch(e){ stop(); } } };
       r.start(); }
-    catch(e){ console.warn('Spracherkennung',e); SPT.an=false; sptMicUI(); const t=document.getElementById('sptTipp'); if(t)t.hidden=false; } };
+    catch(e){ console.warn('Spracherkennung',e); stop(); const t=document.getElementById('sptTipp'); if(t)t.hidden=false; } };
   sptSprich(ansage,los);
 }
 function sptStopp(auswerten){
-  SPT.an=false; const r=SPT.rec; SPT.rec=null; try{ if(r){ r.onend=null; r.stop(); } }catch(e){}
+  const session=SPT.micSession;
+  SPT.micSession=null;
+  if(session){
+    clearInterval(session.guard);
+    document.removeEventListener('visibilitychange',session.stop);
+    window.removeEventListener('pagehide',session.stop);
+    if(!sptMicDarf(session.owner)){SPT.text=SPT.zwischen='';auswerten=false}
+    if(document.hidden||svCurTab()!=='sptag')auswerten=false;
+    sptStill();
+  }
+  SPT.an=false; const r=SPT.rec; SPT.rec=null; try{ if(r){ r.onresult=r.onerror=r.onend=null; r.stop(); } }catch(e){}
   if(SPT.zwischen){ SPT.text=(SPT.text+' '+SPT.zwischen).trim(); SPT.zwischen=''; }
   sptMicUI();
   if(auswerten){ if(SPT.text.trim().length<3){ kToast('Ich habe nichts verstanden. Versuch es nochmal, ruhig etwas näher ans Handy.'); const t=document.getElementById('sptTipp'); if(t)t.hidden=false; return; } sptAuswerten(SPT.liste); }
@@ -24474,14 +24510,19 @@ function sptLiveUI(){ const p=document.getElementById('sptLiveT'); if(!p)return;
 
 /* ---------- Auswerten (Server) und bestätigen ---------- */
 async function sptAuswerten(listeId){
-  if(SPT.busy)return; SPT.busy=true; const E=document.getElementById('sptErg'); if(E)E.innerHTML=`<div class="card spt-erg"><div class="spt-denkt"><span></span><span></span><span></span></div><p>${SPT.modus?'Ich schreibe das für deinen Nachfolger auf …':'Ich sortiere das in die Checkliste …'}</p></div>`;
+  const owner=SVU?.id;
+  if(SPT.busy||!sptMicDarf(owner)||document.hidden||svCurTab()!=='sptag')return;
+  const task=SPT.auswertung={};
+  const valid=()=>SPT.auswertung===task&&sptMicDarf(owner);
+  SPT.busy=true; const E=document.getElementById('sptErg'); if(E)E.innerHTML=`<div class="card spt-erg"><div class="spt-denkt"><span></span><span></span><span></span></div><p>${SPT.modus?'Ich schreibe das für deinen Nachfolger auf …':'Ich sortiere das in die Checkliste …'}</p></div>`;
   try{ const M=SPT.modus; const {data,error}=await SVB.sb.functions.invoke('spieltag-ki',{body:M?{modus:'interview',thema:M.t,frage:M.frage,text:SPT.text}:{liste:listeId||null,text:SPT.text}});
+    if(!valid())return;
     if(error)throw new Error((error.context&&error.context.status===401)?'Bitte neu anmelden.':(error.message||'Server nicht erreichbar'));
     if(!data||!data.ok){ const k=data&&data.error; throw new Error(k==='kein-schluessel'?'Die KI ist noch nicht eingerichtet (Admin: Schlüssel hinterlegen).':k==='ki-weg'?'Die KI antwortet gerade nicht. Deine Ansage ist nicht verloren, tippe gleich nochmal auf Auswerten.':k==='schluessel'?'Der KI-Schlüssel passt nicht (Admin).':(k||'Unbekannter Fehler')); }
-    SPT.erg=data; sptErgebnisZeigen(); sptSprich(data.antwort+(data.rueckfrage?' '+data.rueckfrage:''));
-  }catch(e){ if(E)E.innerHTML=`<div class="card spt-erg fehler"><p>⚠️ ${sptE(e.message)}</p><div class="btnrow"><button type="button" class="btn sm" id="sptNochmal">Nochmal auswerten</button><button type="button" class="btn ghost sm" id="sptTippenJetzt">Text ansehen</button></div></div>`;
+    SPT.erg=data; if(svCurTab()!=='sptag')return; sptErgebnisZeigen(); if(!document.hidden)sptSprich(data.antwort+(data.rueckfrage?' '+data.rueckfrage:''));
+  }catch(e){ if(!valid()||svCurTab()!=='sptag')return; if(E)E.innerHTML=`<div class="card spt-erg fehler"><p>⚠️ ${sptE(e.message)}</p><div class="btnrow"><button type="button" class="btn sm" id="sptNochmal">Nochmal auswerten</button><button type="button" class="btn ghost sm" id="sptTippenJetzt">Text ansehen</button></div></div>`;
     const b=document.getElementById('sptNochmal'); if(b)b.onclick=()=>sptAuswerten(listeId); const t=document.getElementById('sptTippenJetzt'); if(t)t.onclick=()=>{ const x=document.getElementById('sptTipp'); if(x){ x.hidden=false; x.querySelector('textarea').value=SPT.text; } }; }
-  finally{ SPT.busy=false; }
+  finally{ if(SPT.auswertung===task){SPT.busy=false;SPT.auswertung=null} }
 }
 function sptErgebnisZeigen(){
   const E=document.getElementById('sptErg'), R=SPT.erg; if(!E||!R)return;
