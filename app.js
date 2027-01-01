@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1218', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1219', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21272,6 +21272,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1219',v:'0.99.1219',datum:'2027-01-01',titel:'Feed',kurz:'Lesestand',punkte:[{t:'Beim Wechsel in eine andere App bleiben neue Beiträge im Run und Pump Club ungelesen.'}]},
   {id:'0.99.1218',v:'0.99.1218',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Social Pump',punkte:[{t:'Beim Zurückkehren aktualisiert sich der Treff. Offene Eingaben bleiben beim selben Konto erhalten.'}]},
   {id:'0.99.1217',v:'0.99.1217',datum:'2027-01-01',titel:'Health',kurz:'Kontowechsel',punkte:[{t:'Beim Kontowechsel schließt sich der offene Gesundheitsverlauf.'}]},
   {id:'0.99.1216',v:'0.99.1216',datum:'2027-01-01',titel:'Vereinsfinanzen',kurz:'App-Wechsel',punkte:[{t:'Die Finanzansicht blendet Beträge beim Wechsel in den Hintergrund aus.'}]},
@@ -81675,6 +81676,20 @@ function fwFotoImpuls(parent,uid,training={}){
  b.after(tip);
 }
 // Ein lokaler Lesestand je Konto und Gruppe. Im Pump Club zusätzlich geräteübergreifend.
+// WebView und Betriebssystem können den Vordergrund unabhängig melden.
+(()=>{
+ let paused=false,away=false,inactive=false;
+ window.svFeedVisible=()=>!document.hidden&&!paused&&!away&&!inactive;
+ function change(e){
+  if(e.type==='sv-native-pause')paused=true;
+  if(e.type==='sv-native-resume')paused=false;
+  if(e.type==='pagehide')away=true;
+  if(e.type==='pageshow')away=false;
+  if(e.type==='sv-app-active')inactive=e.detail===false;
+  window.dispatchEvent(new Event('sv-feed-visibility'));
+ }
+ for(const ev of ['sv-native-pause','sv-native-resume','sv-app-active','pagehide','pageshow'])window.addEventListener(ev,change);
+})();
 (function(){
  const feeds=new Map(),bound=new WeakMap();
  const key=(uid,raum,lauf)=>'sv_feed_1:'+uid+':'+(lauf?'run:'+lauf:raum?'gruppe:'+raum:'fit');
@@ -81810,8 +81825,9 @@ window.svSportFeed=async function(uid,raum=null,lauf=null,teilen=false){
  }
  const resetViewing=()=>viewing.clear();
  document.addEventListener('visibilitychange',resetViewing);
+ window.addEventListener('sv-feed-visibility',resetViewing);
  const readTimer=setInterval(()=>{
-  if(!ok()||document.hidden||(pump&&!$('main').hidden)){viewing.clear();return}
+  if(!ok()||!window.svFeedVisible()||(pump&&!$('main').hidden)){viewing.clear();return}
   for(const el of list.querySelectorAll('article[data-feed-post]')){
    if(!visible(el)){viewing.delete(el);continue}
    if(!viewing.has(el))viewing.set(el,performance.now());
@@ -81820,7 +81836,7 @@ window.svSportFeed=async function(uid,raum=null,lauf=null,teilen=false){
    }
   }
  },300);
- box.addEventListener('close',()=>{clearInterval(readTimer);document.removeEventListener('visibilitychange',resetViewing);viewing.clear()},{once:true});
+ box.addEventListener('close',()=>{clearInterval(readTimer);window.removeEventListener('sv-feed-visibility',resetViewing);document.removeEventListener('visibilitychange',resetViewing);viewing.clear()},{once:true});
  box.onclose=()=>{clearInterval(guard);box.remove()};close.onclick=()=>box.close();
  let busy=false,photo='',ready=false,photoOK=false;
  function lock(v){
@@ -88750,8 +88766,23 @@ const P696Spiel = (() => {
         if(!slot.posts&&Array.isArray(r?.posts)&&uid===P696Tracker.owner()){slot.posts=r.posts;slot.malen()}
       }).catch(()=>{}).finally(()=>{slot.laden=null});
     }
+    slot.warten?.abort();slot.warten=null;
     const lesen=()=>{
-      if(!aktuell()||!feed||!dlg.contains(feed)||document.hidden||!feed.getClientRects().length||
+      if(!aktuell()||!feed||!dlg.contains(feed)||slot.malen!==malen)return;
+      if(document.hidden||window.svFeedVisible?.()===false){
+        if(!slot.warten){
+          const wait=slot.warten=new AbortController(),signal=wait.signal;
+          const again=()=>{
+            if(document.hidden||window.svFeedVisible?.()===false)return;
+            wait.abort();slot.warten=null;requestAnimationFrame(lesen);
+          };
+          window.addEventListener('sv-feed-visibility',again,{signal});
+          document.addEventListener('visibilitychange',again,{signal});
+          dlg.addEventListener('close',()=>wait.abort(),{signal,once:true});
+        }
+        return;
+      }
+      if(!feed.getClientRects().length||
          dlg.querySelector('dialog[open]')||(document.activeElement?.closest?.('dialog[open]')||[...document.querySelectorAll('dialog[open]')].at(-1))!==dlg||
          !vor&&(s.filter||'alle')!=='alle'||!Array.isArray(s.spielverlauf?.eintraege))return;
       const events=feedEreignisse(d,s,posts);
@@ -88909,21 +88940,28 @@ const P696Spiel = (() => {
     // Was schon im Feed steht. Gesehenes gilt auch in der Vereins-App als gelesen, sonst bliebe dort die Zahl stehen.
     const liste=document.createElement('section');liste.className='p696sp-feed';liste.setAttribute('aria-label','Beiträge der Runde');
     sub.querySelector('.p696sp-blattfuss').before(liste);
+    const imVordergrund=()=>sub.open&&!document.hidden&&window.svFeedVisible?.()!==false&&uid===P696Tracker.owner?.();
     const wiederSichtbar=()=>{
-      if(document.hidden||!beobachter)return;
+      if(!beobachter)return;
       beobachter.disconnect();
+      if(!imVordergrund())return;
       liste.querySelectorAll('[data-neu]').forEach(x=>beobachter.observe(x));
     };
     document.addEventListener('visibilitychange',wiederSichtbar);
-    sub.addEventListener('close',()=>document.removeEventListener('visibilitychange',wiederSichtbar),{once:true});
+    window.addEventListener('sv-feed-visibility',wiederSichtbar);
+    sub.addEventListener('close',()=>{
+      document.removeEventListener('visibilitychange',wiederSichtbar);
+      window.removeEventListener('sv-feed-visibility',wiederSichtbar);
+      beobachter?.disconnect();
+    },{once:true});
     const zeichne=posts=>{
       beobachter?.disconnect();
       liste.innerHTML=!posts.length?'':'<p class="p696sp-klein">ZULETZT GETEILT</p>'+posts.map(x=>'<article data-post="'+esc(x.id)+'"'+(x.meins?'':' data-neu')+'><div class="p696sp-reihe"><b>'+(x.meins?'Du':esc(x.name))+'</b><small>'+esc(wann(x.am))+'</small></div>'+
         (x.inhalt?'<p>'+esc(x.inhalt)+'</p>':'')+(typeof x.bild==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(x.bild)?'<img class="p696sp-bild" loading="lazy" alt="Foto von '+(x.meins?'dir':esc(x.name))+'" src="'+x.bild+'">':'')+
         (x.meins?'<button type="button" class="p696sp-neben" data-loeschen="'+esc(x.id)+'">Löschen</button>':'')+'</article>').join('');
       if(typeof IntersectionObserver!=='undefined'&&window.svFeedSeen){
-        beobachter=new IntersectionObserver(l=>l.forEach(x=>{if(x.isIntersecting&&x.intersectionRatio>=.5&&!document.hidden&&liste.contains(x.target)&&x.target.hasAttribute('data-neu')){beobachter.unobserve(x.target);x.target.removeAttribute('data-neu');window.svFeedSeen(uid,null,d.id,x.target.dataset.post);}}),{root:sub,threshold:.5});
-        liste.querySelectorAll('[data-neu]').forEach(x=>beobachter.observe(x));
+        beobachter=new IntersectionObserver(l=>l.forEach(x=>{if(x.isIntersecting&&x.intersectionRatio>=.5&&imVordergrund()&&liste.contains(x.target)&&x.target.hasAttribute('data-neu')){beobachter.unobserve(x.target);x.target.removeAttribute('data-neu');window.svFeedSeen(uid,null,d.id,x.target.dataset.post);}}),{root:sub,threshold:.5});
+        wiederSichtbar();
       }
     };
     const lesen=()=>ruf('lesen').then(r=>{
@@ -88938,7 +88976,6 @@ const P696Spiel = (() => {
       b.disabled=true;
       try{await ruf('weg',{id:b.dataset.loeschen});await lesen();}catch(err){b.disabled=false;status.textContent=klar(err).message;}
     });
-    sub.addEventListener('close',()=>beobachter?.disconnect(),{once:true});
     lesen().catch(e=>{if(sub.open&&e?.code==='42501')status.textContent=klar(e).message;});
   }
 

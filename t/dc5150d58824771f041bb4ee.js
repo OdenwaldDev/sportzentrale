@@ -1200,8 +1200,23 @@
         if(!slot.posts&&Array.isArray(r?.posts)&&uid===P696Tracker.owner()){slot.posts=r.posts;slot.malen()}
       }).catch(()=>{}).finally(()=>{slot.laden=null});
     }
+    slot.warten?.abort();slot.warten=null;
     const lesen=()=>{
-      if(!aktuell()||!feed||!dlg.contains(feed)||document.hidden||!feed.getClientRects().length||
+      if(!aktuell()||!feed||!dlg.contains(feed)||slot.malen!==malen)return;
+      if(document.hidden||window.svFeedVisible?.()===false){
+        if(!slot.warten){
+          const wait=slot.warten=new AbortController(),signal=wait.signal;
+          const again=()=>{
+            if(document.hidden||window.svFeedVisible?.()===false)return;
+            wait.abort();slot.warten=null;requestAnimationFrame(lesen);
+          };
+          window.addEventListener('sv-feed-visibility',again,{signal});
+          document.addEventListener('visibilitychange',again,{signal});
+          dlg.addEventListener('close',()=>wait.abort(),{signal,once:true});
+        }
+        return;
+      }
+      if(!feed.getClientRects().length||
          dlg.querySelector('dialog[open]')||(document.activeElement?.closest?.('dialog[open]')||[...document.querySelectorAll('dialog[open]')].at(-1))!==dlg||
          !vor&&(s.filter||'alle')!=='alle'||!Array.isArray(s.spielverlauf?.eintraege))return;
       const events=feedEreignisse(d,s,posts);

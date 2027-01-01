@@ -1,3 +1,10 @@
+// Direkter Link #ausgabe=<drop>: wie #drops (svm137) über svZiel und hashchange, wartet bis die Anmeldung fertig ist.
+function dgaAusAdresse(h){ const m = /^#?ausgabe=([a-z0-9-]{1,60})$/.exec(String(h || '')); if(!m) return false; const t0 = Date.now();
+  const los = () => { const g = document.getElementById('gate');
+    if(typeof _remoteDone !== 'undefined' && _remoteDone && g && g.classList.contains('done') && typeof SVU !== 'undefined' && SVU && SVU.id){ if(!DGA.el) dgaOeffnen(m[1]); }
+    else if(Date.now() - t0 < 90000) setTimeout(los, 400); };
+  los(); return true; }
+if(typeof svZiel === 'function'){ const _zz162 = svZiel; svZiel = function(h){ if(dgaAusAdresse(h)) return Promise.resolve(true); return _zz162.apply(this, arguments); }; }
 window.addEventListener('hashchange', e => { const h = String(e.newURL || '').replace(/^[^#]*/, ''); if(dgaAusAdresse(h)){ try{ history.replaceState(history.state, '', location.pathname + location.search); }catch(x){} } });
 if(/^#ausgabe=/.test(location.hash)) dgaAusAdresse(location.hash);
 

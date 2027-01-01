@@ -105,21 +105,28 @@
     // Was schon im Feed steht. Gesehenes gilt auch in der Vereins-App als gelesen, sonst bliebe dort die Zahl stehen.
     const liste=document.createElement('section');liste.className='p696sp-feed';liste.setAttribute('aria-label','Beiträge der Runde');
     sub.querySelector('.p696sp-blattfuss').before(liste);
+    const imVordergrund=()=>sub.open&&!document.hidden&&window.svFeedVisible?.()!==false&&uid===P696Tracker.owner?.();
     const wiederSichtbar=()=>{
-      if(document.hidden||!beobachter)return;
+      if(!beobachter)return;
       beobachter.disconnect();
+      if(!imVordergrund())return;
       liste.querySelectorAll('[data-neu]').forEach(x=>beobachter.observe(x));
     };
     document.addEventListener('visibilitychange',wiederSichtbar);
-    sub.addEventListener('close',()=>document.removeEventListener('visibilitychange',wiederSichtbar),{once:true});
+    window.addEventListener('sv-feed-visibility',wiederSichtbar);
+    sub.addEventListener('close',()=>{
+      document.removeEventListener('visibilitychange',wiederSichtbar);
+      window.removeEventListener('sv-feed-visibility',wiederSichtbar);
+      beobachter?.disconnect();
+    },{once:true});
     const zeichne=posts=>{
       beobachter?.disconnect();
       liste.innerHTML=!posts.length?'':'<p class="p696sp-klein">ZULETZT GETEILT</p>'+posts.map(x=>'<article data-post="'+esc(x.id)+'"'+(x.meins?'':' data-neu')+'><div class="p696sp-reihe"><b>'+(x.meins?'Du':esc(x.name))+'</b><small>'+esc(wann(x.am))+'</small></div>'+
         (x.inhalt?'<p>'+esc(x.inhalt)+'</p>':'')+(typeof x.bild==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(x.bild)?'<img class="p696sp-bild" loading="lazy" alt="Foto von '+(x.meins?'dir':esc(x.name))+'" src="'+x.bild+'">':'')+
         (x.meins?'<button type="button" class="p696sp-neben" data-loeschen="'+esc(x.id)+'">Löschen</button>':'')+'</article>').join('');
       if(typeof IntersectionObserver!=='undefined'&&window.svFeedSeen){
-        beobachter=new IntersectionObserver(l=>l.forEach(x=>{if(x.isIntersecting&&x.intersectionRatio>=.5&&!document.hidden&&liste.contains(x.target)&&x.target.hasAttribute('data-neu')){beobachter.unobserve(x.target);x.target.removeAttribute('data-neu');window.svFeedSeen(uid,null,d.id,x.target.dataset.post);}}),{root:sub,threshold:.5});
-        liste.querySelectorAll('[data-neu]').forEach(x=>beobachter.observe(x));
+        beobachter=new IntersectionObserver(l=>l.forEach(x=>{if(x.isIntersecting&&x.intersectionRatio>=.5&&imVordergrund()&&liste.contains(x.target)&&x.target.hasAttribute('data-neu')){beobachter.unobserve(x.target);x.target.removeAttribute('data-neu');window.svFeedSeen(uid,null,d.id,x.target.dataset.post);}}),{root:sub,threshold:.5});
+        wiederSichtbar();
       }
     };
     const lesen=()=>ruf('lesen').then(r=>{
@@ -134,7 +141,6 @@
       b.disabled=true;
       try{await ruf('weg',{id:b.dataset.loeschen});await lesen();}catch(err){b.disabled=false;status.textContent=klar(err).message;}
     });
-    sub.addEventListener('close',()=>beobachter?.disconnect(),{once:true});
     lesen().catch(e=>{if(sub.open&&e?.code==='42501')status.textContent=klar(e).message;});
   }
 

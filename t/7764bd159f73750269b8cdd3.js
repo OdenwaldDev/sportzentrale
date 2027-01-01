@@ -668,6 +668,20 @@ function fwFotoImpuls(parent,uid,training={}){
  b.after(tip);
 }
 // Ein lokaler Lesestand je Konto und Gruppe. Im Pump Club zusätzlich geräteübergreifend.
+// WebView und Betriebssystem können den Vordergrund unabhängig melden.
+(()=>{
+ let paused=false,away=false,inactive=false;
+ window.svFeedVisible=()=>!document.hidden&&!paused&&!away&&!inactive;
+ function change(e){
+  if(e.type==='sv-native-pause')paused=true;
+  if(e.type==='sv-native-resume')paused=false;
+  if(e.type==='pagehide')away=true;
+  if(e.type==='pageshow')away=false;
+  if(e.type==='sv-app-active')inactive=e.detail===false;
+  window.dispatchEvent(new Event('sv-feed-visibility'));
+ }
+ for(const ev of ['sv-native-pause','sv-native-resume','sv-app-active','pagehide','pageshow'])window.addEventListener(ev,change);
+})();
 (function(){
  const feeds=new Map(),bound=new WeakMap();
  const key=(uid,raum,lauf)=>'sv_feed_1:'+uid+':'+(lauf?'run:'+lauf:raum?'gruppe:'+raum:'fit');
@@ -803,8 +817,9 @@ window.svSportFeed=async function(uid,raum=null,lauf=null,teilen=false){
  }
  const resetViewing=()=>viewing.clear();
  document.addEventListener('visibilitychange',resetViewing);
+ window.addEventListener('sv-feed-visibility',resetViewing);
  const readTimer=setInterval(()=>{
-  if(!ok()||document.hidden||(pump&&!$('main').hidden)){viewing.clear();return}
+  if(!ok()||!window.svFeedVisible()||(pump&&!$('main').hidden)){viewing.clear();return}
   for(const el of list.querySelectorAll('article[data-feed-post]')){
    if(!visible(el)){viewing.delete(el);continue}
    if(!viewing.has(el))viewing.set(el,performance.now());
@@ -813,7 +828,7 @@ window.svSportFeed=async function(uid,raum=null,lauf=null,teilen=false){
    }
   }
  },300);
- box.addEventListener('close',()=>{clearInterval(readTimer);document.removeEventListener('visibilitychange',resetViewing);viewing.clear()},{once:true});
+ box.addEventListener('close',()=>{clearInterval(readTimer);window.removeEventListener('sv-feed-visibility',resetViewing);document.removeEventListener('visibilitychange',resetViewing);viewing.clear()},{once:true});
  box.onclose=()=>{clearInterval(guard);box.remove()};close.onclick=()=>box.close();
  let busy=false,photo='',ready=false,photoOK=false;
  function lock(v){
@@ -1507,10 +1522,3 @@ if(typeof drpZeichnen === 'function'){
       const k = document.createElement('div'); k.className = 'dga-start'; k.innerHTML = '<button type="button" class="btn" id="dgaStart">Ausgabe abhaken</button><span>Wer hat seine Ware schon? Alphabetisch zum Abhaken.</span>';
       const h = box.querySelector('#drzBox') || box.querySelector('.drp-h'); box.insertBefore(k, h || null);
       k.querySelector('button').onclick = () => dgaOeffnen(DRP.slug); }catch(e){ console.warn('Ausgabe', e); } }; }
-// Direkter Link #ausgabe=<drop>: wie #drops (svm137) über svZiel und hashchange, wartet bis die Anmeldung fertig ist.
-function dgaAusAdresse(h){ const m = /^#?ausgabe=([a-z0-9-]{1,60})$/.exec(String(h || '')); if(!m) return false; const t0 = Date.now();
-  const los = () => { const g = document.getElementById('gate');
-    if(typeof _remoteDone !== 'undefined' && _remoteDone && g && g.classList.contains('done') && typeof SVU !== 'undefined' && SVU && SVU.id){ if(!DGA.el) dgaOeffnen(m[1]); }
-    else if(Date.now() - t0 < 90000) setTimeout(los, 400); };
-  los(); return true; }
-if(typeof svZiel === 'function'){ const _zz162 = svZiel; svZiel = function(h){ if(dgaAusAdresse(h)) return Promise.resolve(true); return _zz162.apply(this, arguments); }; }
