@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1175', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1176', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21148,6 +21148,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1176',v:'0.99.1176',datum:'2027-01-01',titel:'Feed',kurz:'Reaktionen',punkte:[{t:'Wenn du beim Halten scrollst, bleibt die Emoji-Auswahl geschlossen.',r:'team'}]},
   {id:'0.99.1175',v:'0.99.1175',datum:'2027-01-01',titel:'Mitteilungen',kurz:'Kontowechsel',punkte:[{t:'Die App prüft beim Öffnen einer Anfrage erneut dein Konto.',r:'team'}]},
   {id:'0.99.1174',v:'0.99.1174',datum:'2027-01-01',titel:'Run Club',kurz:'Geräte',punkte:[{t:'Die Uhrensuche prüft nach einem Kontowechsel erneut dein Profil.',r:'team'}]},
   {id:'0.99.1173',v:'0.99.1173',datum:'2027-01-01',titel:'Jugendtraining',kurz:'Kontowechsel',punkte:[{t:'Die Trainingsbank prüft auch nach dem Öffnen, ob Konto und Mannschaft noch passen.',r:'team'}]},
@@ -84178,7 +84179,8 @@ const P696Gemeinsam=(()=>{
       const pointer=hold?.button===b?hold.id:null;
       if(pointer!=null)blocked=b;
       cancel();
-      if(pointer!=null&&press?.account!==T.owner())return;
+      // Scrollen kann den Halte-Timer vor dem nativen Kontextmenü beenden.
+      if(press?.button===b&&(blocked===b&&pointer==null||press.account!==T.owner()))return;
       reactionPicker(b,pointer);
     },true);
     document.addEventListener('keydown',e=>{const b=target(e);if(b&&e.key==='ArrowDown'){e.preventDefault();reactionPicker(b)}},true);

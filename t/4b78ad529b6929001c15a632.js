@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1176',v:'0.99.1176',datum:'2027-01-01',titel:'Feed',kurz:'Reaktionen',punkte:[{t:'Wenn du beim Halten scrollst, bleibt die Emoji-Auswahl geschlossen.',r:'team'}]},
   {id:'0.99.1175',v:'0.99.1175',datum:'2027-01-01',titel:'Mitteilungen',kurz:'Kontowechsel',punkte:[{t:'Die App prüft beim Öffnen einer Anfrage erneut dein Konto.',r:'team'}]},
   {id:'0.99.1174',v:'0.99.1174',datum:'2027-01-01',titel:'Run Club',kurz:'Geräte',punkte:[{t:'Die Uhrensuche prüft nach einem Kontowechsel erneut dein Profil.',r:'team'}]},
   {id:'0.99.1173',v:'0.99.1173',datum:'2027-01-01',titel:'Jugendtraining',kurz:'Kontowechsel',punkte:[{t:'Die Trainingsbank prüft auch nach dem Öffnen, ob Konto und Mannschaft noch passen.',r:'team'}]},

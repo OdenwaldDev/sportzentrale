@@ -168,7 +168,8 @@
       const pointer=hold?.button===b?hold.id:null;
       if(pointer!=null)blocked=b;
       cancel();
-      if(pointer!=null&&press?.account!==T.owner())return;
+      // Scrollen kann den Halte-Timer vor dem nativen Kontextmenü beenden.
+      if(press?.button===b&&(blocked===b&&pointer==null||press.account!==T.owner()))return;
       reactionPicker(b,pointer);
     },true);
     document.addEventListener('keydown',e=>{const b=target(e);if(b&&e.key==='ArrowDown'){e.preventDefault();reactionPicker(b)}},true);
