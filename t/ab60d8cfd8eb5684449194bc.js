@@ -968,6 +968,11 @@ function jkWinter696(k,d){
  [data-j696] .jr-stack figure:only-child{flex-basis:min(66%,220px);margin-inline:auto}
  [data-j696] .jr-body details:not(.jr-team) summary{display:flex;align-items:center;gap:8px;color:#c5d6d2}
  [data-j696] .jr-body details:not(.jr-team) summary:before{content:'☰'}
+ [data-j696] .jr-body .jr-start{display:flex;width:100%;align-items:center;justify-content:center;gap:12px;min-height:54px;background:var(--track,#c5e2bc);color:#11211b;font:800 17px/1.2 InterV,system-ui;border-radius:16px}
+ [data-j696] .jr-start svg{width:24px;height:24px}
+ [data-j696] .jr-body details.jr-manual summary{font-size:14px;justify-content:center}
+ [data-j696] .jr-body details.jr-manual summary:before{content:'+'}
+ [data-j696] .jr-body details.jr-manual[open] summary:before{content:'−'}
  [data-j696] .jr-body details details summary:before{content:'+'}
  [data-j696] .jr-body details button{margin:4px 0}
  [data-j696] .jr-body details p{font-size:14px;margin-bottom:8px}
@@ -992,6 +997,8 @@ function jkWinter696(k,d){
   angebot=null;
   const status=out.querySelector('[role=status]'),alt=feld.value.trim().replace(',','.');
   if(uebernommen.has(key))return;
+  const manual=feld.closest('.jr-manual');
+  if(manual)manual.open=true;
   status.textContent='Free Run · '+km(meter)+' km';
   if(!alt){
    feld.value=km(meter);
@@ -1109,11 +1116,20 @@ function jkWinter696(k,d){
    const ziel=[696,996,1896][stufe],zielText=ziel.toLocaleString('de-DE');
    const titel=r.team>=1896000?'Gold erreicht ✓':['Mannschaftsziel','Bronze ✓ · Silberziel','Silber ✓ · Goldziel'][stufe];
    const rest=ziel*1000-r.team,stufenName=['Bronze','Silber','Gold'][stufe];
+   const frei=box.closest('.jr-club')?.querySelector(':scope>button.fr696');
+   const start=r.gestartet&&frei?'<button type="button" class="jr-start"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>Lauf aufzeichnen</button>':'';
    out.innerHTML='<div class="p696 jr-team-shell"><div class="p696sp-start"><details class="jr-team rc-team-goal" data-mannschaftsziel data-stage="'+stufenName+'"'+(offen?' open':'')+'><summary><span class="rc-goal-top">'+titel+'</span><span class="rc-team-total"><b>'+team+'</b> von '+zielText+' km</span><progress aria-label="Mannschaftsziel" aria-valuetext="'+team+' von '+zielText+' Kilometern" max="'+ziel*1000+'" value="'+Math.min(r.team,ziel*1000)+'"></progress></summary>'+
     '<div class="rc-goal-detail"><div class="rc-goal-foot"><strong>'+(rest<=0?'Ziel erreicht!':'Noch '+(rest<1000?rest+' m':km(Math.ceil(rest/100)*100)+' km'))+'</strong>'+
     (r.team>0?'<button type="button" class="jr-share" aria-pressed="false" aria-label="Mein Anteil am Teamstand">Du · '+km(summe)+' km</button>':'<span>Du · '+km(summe)+' km</span>')+'</div></div></details></div></div>'+
-    (r.gestartet?'<div><label for="jr696-km">Heute insgesamt in km</label><div class="jr-input"><input id="jr696-km" type="text" inputmode="decimal" value="'+(heute?km(heute.meter):'')+'" placeholder="3,5">'+btn('lauf',heute?'Ändern':'Speichern')+'</div><small role="status">'+(r.konflikt?'Stand geändert. Bitte prüfe die aktuelle Tagesstrecke.':a==='lauf'?'Tagesstrecke gespeichert.':'')+'</small></div>':'<p>Am 28.12. geht’s los.</p>')+
+    start+(start?'<details class="jr-manual"'+(entwurf||r.konflikt||a==='lauf'?' open':'')+'><summary>Strecke eintragen</summary>':'')+
+    (r.gestartet?'<div><label for="jr696-km">Heute insgesamt in km</label><div class="jr-input"><input id="jr696-km" type="text" inputmode="decimal" value="'+(heute?km(heute.meter):'')+'" placeholder="3,5">'+btn('lauf',heute?'Ändern':'Speichern')+'</div><small role="status">'+(r.konflikt?'Stand geändert. Bitte prüfe die aktuelle Tagesstrecke.':a==='lauf'?'Tagesstrecke gespeichert.':'')+'</small></div>':'<p>Am 28.12. geht’s los.</p>')+(start?'</details>':'')+
     '<button type="button" class="jr-locker">Meine Kabine <span aria-hidden="true">↗</span></button>'+(karten?'<div class="jr-stack">'+karten+'</div>':'')+'<details><summary>Mehr</summary>'+btn('stand','Aktualisieren')+(r.karte?btn('karte_aus','Meine Karte deaktivieren'):'')+'<details><summary>Teilnahme beenden</summary><p>Deine Strecken und Packs werden entfernt. Du kannst dieser Runde nicht erneut beitreten.</p>'+btn('austreten','Austreten und löschen')+'</details></details>';
+   if(start){
+    const button=out.querySelector('.jr-start');
+    button.onclick=()=>{
+     if(valid()&&box.open&&!busy&&button.isConnected&&frei.isConnected&&frei.parentElement===box.parentElement)frei.click();
+    };
+   }
    const anteil=out.querySelector('.jr-share');
    if(anteil)anteil.onclick=()=>{
     if(!valid())return;

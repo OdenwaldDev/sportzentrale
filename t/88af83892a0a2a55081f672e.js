@@ -366,7 +366,8 @@ function jkBewegung(k,d){
   if(d.mannschaft.id==='b'&&typeof window.svRingside==='function'){
     const bank=document.createElement('button');
     bank.type='button';bank.className='jk-pump-bank';bank.setAttribute('aria-haspopup','dialog');
-    bank.innerHTML='<img alt="" src="project696/media/696-moerlini.webp"><span><small>696 PUMP CLUB</small>Meine Kabine</span><span aria-hidden="true">↗</span>';
+    bank.setAttribute('aria-label','Bank · Trainingsbank und Mörlini');
+    bank.innerHTML='<img alt="" src="project696/media/696-moerlini.webp"><span><small>696 PUMP CLUB</small>Bank</span><span aria-hidden="true">↗</span>';
     const valid=()=>box.open&&box.jkTrainingFuer(uid,'b')&&bank.isConnected&&
       (!window.__SVBC_USER?.id||window.__SVBC_USER.id===uid);
     bank.onclick=()=>{if(valid())window.svRingside(valid,null,{jugend:true})};
