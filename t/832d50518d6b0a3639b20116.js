@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1188',v:'0.99.1188',datum:'2027-01-01',titel:'Meldungen',kurz:'Freigaben',punkte:[{t:'Beim Wischen bleiben offene Meldungen und Freigaben erhalten.',r:'leitung'}]},
   {id:'0.99.1187',v:'0.99.1187',datum:'2027-01-01',titel:'Scouting',kurz:'Hinweise',punkte:[{t:'Die Sammelaktion gilt nur für sichtbare Hinweise. Offene Freigaben bleiben erhalten.',r:'leitung'}]},
   {id:'0.99.1186',v:'0.99.1186',datum:'2027-01-01',titel:'Run Club',kurz:'Drei Könige',punkte:[{t:'Am 6. Januar wartet eine Überraschung im Mörlini.',r:'team'}]},
   {id:'0.99.1185',v:'0.99.1185',datum:'2027-01-01',titel:'Run Club',kurz:'Mitteilungen',punkte:[{t:'Ein angetippter Hinweis öffnet sich, sobald du das aktuelle Untermenü schließt.',r:'team'}]},

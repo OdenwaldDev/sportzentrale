@@ -432,7 +432,7 @@ document.addEventListener('click',e=>{
    - Beim ersten Mal zeigt ein Eintrag kurz, was geht (einmal pro Gerät)
    ===================================================================== */
 const SW45={on:null,hintShown:false,justSwiped:0};
-const SW45_SEL='.tra.vrms[data-ms],.tra.vrback,.sw45no[data-id],#list .row[data-id],#gemlist .row[data-id],.rdit,.sc2k,.sc2f[data-sc2open],.bk4r,.sc2m[data-m],.svc-i[data-ins],[data-sc2h]';
+const SW45_SEL='.tra.vrms[data-ms],.tra.vrback,.sw45no[data-id],#list .row[data-id],#gemlist .row[data-id],.rdit,.sc2k,.sc2f[data-sc2open],.bk4r,.svc-i[data-ins]';
 const sw45Today=()=>new Date().toLocaleDateString('sv-SE');
 function sw45Get(k,d){ try{ return JSON.parse(localStorage.getItem(k)||'null')||d; }catch(e){ return d; } }
 function sw45Set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
@@ -453,9 +453,7 @@ function sw45What(el){
   if(el.matches('.sw45no[data-id]')){ const q=trP(el.dataset.id); return q?{kind:'nolist',pid:q.id,p:q}:null; }
   if(el.matches('.row[data-id]'))pid=el.dataset.id;
   else if(el.matches('.sc2f'))return {kind:'follow',pid:el.dataset.sc2open};
-  else if(el.matches('.sc2m'))return {kind:'meld',id:+el.dataset.m};
   else if(el.matches('.svc-i'))return {kind:'ins',idx:+el.dataset.ins};
-  else if(el.matches('[data-sc2h]'))return {kind:'meldall'};
   else { const h=el.querySelector('[data-sc2p]')||el.querySelector('[data-svp]'); pid=h?(h.dataset.sc2p||h.dataset.svp):null;
     if(!pid&&el.matches('.rdit'))return el.dataset.rid?{kind:'radar',rid:el.dataset.rid}:null; }
   const p=pid&&typeof trP==='function'?trP(pid):null;
@@ -463,7 +461,7 @@ function sw45What(el){
   if(!canScout())return null;
   return {kind:'player',pid:p.id,p};
 }
-const SW45_LAB={player:{r:['🚫','Kein Interesse','no'],l:['⭐','Merkliste','fav']},ehem:{r:['🚫','Weg damit','no'],l:['⭐','Interessiert','fav']},ms:{r:['✓','Ausblenden','ok']},nolist:{r:['↩️','Zurückholen','back'],l:['⭐','Zurück auf die Merkliste','fav']},follow:{r:['🔕','Nicht mehr beobachten','no']},meld:{r:['✓','Gelesen','ok']},meldall:{r:['✓','Alle gelesen','ok']},radar:{r:['✓','Ausblenden','ok']},ins:{r:['✓','Für heute erledigt','ok']}};
+const SW45_LAB={player:{r:['🚫','Kein Interesse','no'],l:['⭐','Merkliste','fav']},ehem:{r:['🚫','Weg damit','no'],l:['⭐','Interessiert','fav']},ms:{r:['✓','Ausblenden','ok']},nolist:{r:['↩️','Zurückholen','back'],l:['⭐','Zurück auf die Merkliste','fav']},follow:{r:['🔕','Nicht mehr beobachten','no']},radar:{r:['✓','Ausblenden','ok']},ins:{r:['✓','Für heute erledigt','ok']}};
 
 function sw45Bg(el,w){
   const par=el.parentElement; if(!par)return null;
@@ -539,14 +537,6 @@ async function sw45Do(w,dir){
     if(w.kind==='follow'){
       const p=trP(w.pid); SC2.follow.delete(w.pid); const {error}=await SVB.sb.from('scout_follow').delete().eq('player_id',w.pid); if(error)throw error;
       sv44Refresh(); kToast('🔕 '+(p?p.name:'Spieler')+' wird nicht mehr beobachtet','Rückgängig',async()=>{ await SVB.sb.from('scout_follow').insert({player_id:w.pid}); SC2.follow.add(w.pid); sv44Refresh(); }); return; }
-    if(w.kind==='meld'){
-      const m=SC2.meld.find(x=>x.id===w.id); if(m)m.gelesen_at=new Date().toISOString();
-      SVB.sb.rpc('meldungen_gelesen',{p_ids:[w.id]}).then(()=>{},()=>{});
-      sv44Refresh(); try{ sc2HomeCard(); }catch(x){} kToast('✓ Gelesen'); return; }
-    if(w.kind==='meldall'){
-      const now=new Date().toISOString(); SC2.meld.forEach(m=>{ if(!m.gelesen_at)m.gelesen_at=now; });
-      SVB.sb.rpc('meldungen_gelesen',{p_ids:null}).then(()=>{},()=>{});
-      try{ sc2HomeCard(); }catch(x){} sv44Refresh(); kToast('✓ Alle Scouting-Meldungen gelesen'); return; }
     if(w.kind==='radar'){
       const H=sw45Get('svRdHide',[]); H.push(String(w.rid)); sw45Set('svRdHide',H.slice(-400));
       try{ rdRender(); }catch(x){}
