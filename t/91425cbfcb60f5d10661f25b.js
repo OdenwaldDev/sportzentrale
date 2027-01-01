@@ -58,12 +58,20 @@ function fwWatchToggle(){
   sequence++;clearInterval(interval);unwatch();FW.watchPulse=null;clear();
  };
  const watch={stop,series:[],name:source.name,hint:source.apple?fwAppleWatchHint():'',missing:false,value:()=>point&&valid()&&!unwatch.suspended()&&elapsed(point)<15000?point.bpm:null};
+ let resumePending=false;
  const wake=()=>{
   if(!valid()){stop();return}
-  if(unwatch.suspended()){sequence++;pending=null;clear();return}
+  if(unwatch.suspended()){resumePending=true;sequence++;pending=null;clear();return}
   if(!watch.value())clear();
+  if(resumePending){
+   resumePending=false;
+   clearInterval(interval);
+   interval=setInterval(poll,4000);
+   void poll();
+  }
  };
  const unwatch=fwGurtWach(wake);
+ resumePending=unwatch.suspended();
  FW.watchPulse=watch;
  const poll=async()=>{
   if(!valid()){stop();return}

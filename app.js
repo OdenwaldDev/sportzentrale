@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1238', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1239', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21297,6 +21297,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1239',v:'0.99.1239',datum:'2027-01-02',titel:'Live-Puls',kurz:'Pump Club',punkte:[{t:'Beim Zurückkehren ins Training fragt die App deine Uhr sofort nach dem aktuellen Puls.'}]},
   {id:'0.99.1238',v:'0.99.1238',datum:'2027-01-02',titel:'Uhr einrichten',kurz:'Health',punkte:[{t:'Ist die Watch-App installiert, geht es direkt zur Trainingsauswahl. Auch wenn die Uhr gerade schläft.'}]},
   {id:'0.99.1237',v:'0.99.1237',datum:'2027-01-01',titel:'Fotos im Feed',kurz:'Run Club',punkte:[{t:'Beim Reagieren bleibt dein Foto stehen. Neue Bilder erscheinen mit einem kurzen Übergang.'}]},
   {id:'0.99.1236',v:'0.99.1236',datum:'2027-01-01',titel:'Deine Reaktion',kurz:'Run Club',punkte:[{t:'Tippe erneut, um deine Reaktion zurückzunehmen. Halte gedrückt, um ein Emoji zu wählen. Unter Fotos siehst du nur Bildbeiträge.'}]},
@@ -76017,12 +76018,20 @@ function fwWatchToggle(){
   sequence++;clearInterval(interval);unwatch();FW.watchPulse=null;clear();
  };
  const watch={stop,series:[],name:source.name,hint:source.apple?fwAppleWatchHint():'',missing:false,value:()=>point&&valid()&&!unwatch.suspended()&&elapsed(point)<15000?point.bpm:null};
+ let resumePending=false;
  const wake=()=>{
   if(!valid()){stop();return}
-  if(unwatch.suspended()){sequence++;pending=null;clear();return}
+  if(unwatch.suspended()){resumePending=true;sequence++;pending=null;clear();return}
   if(!watch.value())clear();
+  if(resumePending){
+   resumePending=false;
+   clearInterval(interval);
+   interval=setInterval(poll,4000);
+   void poll();
+  }
  };
  const unwatch=fwGurtWach(wake);
+ resumePending=unwatch.suspended();
  FW.watchPulse=watch;
  const poll=async()=>{
   if(!valid()){stop();return}
