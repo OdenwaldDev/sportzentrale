@@ -1229,6 +1229,7 @@ function jkSportDialog(id,manuell=false){
  };
  function show(key,label,heading,text,main,action,second,cancel){
    rev++;step=key;el.dataset.step=key;
+   el.querySelector('.sport-devices')?.remove();delete el.dataset.watch;go.hidden=false;
    el.querySelector('small').textContent=label;title.textContent=heading;
    el.querySelector('p').textContent=text;status.textContent='';
    go.disabled=false;go.textContent=main;back.hidden=!cancel;back.textContent=second||'';
@@ -1242,7 +1243,23 @@ function jkSportDialog(id,manuell=false){
    show(key,(health?'01':'02')+' · Elternfreigabe',health?'Deine Uhr':'Deine Strecke',
     health?'Schlaf, Puls und Aktivenergie helfen dir, dein Training einzuschätzen.':'GPS misst beim Laufen deine Strecke und dein Tempo.',
     health?'Weiter':'Okay',next,stand[key]?'Freigabe widerrufen':null,stand[key]?()=>confirmKey(key,name):null);
-   status.textContent=stand[key]?'Erlaubt. Die Geräteverbindung ist ein eigener Schritt.':'Keine Freigabe. Du kannst die App trotzdem nutzen.';
+   status.textContent=stand[key]?'Erlaubt.':'Keine Freigabe. Du kannst die App trotzdem nutzen.';
+   if(!health||!stand.health||typeof hzUhrAnleitung!=='function'||typeof sportUhrListe!=='function')return;
+   const os=window.Capacitor?.getPlatform?.();
+   if(os!=='ios'&&os!=='android')return;
+   const choose=document.createElement('button');
+   choose.type='button';choose.className='sport-devices sport-change';choose.textContent='Uhr auswählen';
+   function pick(){
+     if(!valid()||go.disabled||!stand.health||document.hidden||paused)return;
+     show('health','696 · Health','Welche Uhr?','Wähle die App deiner Uhr.','',()=>{},'Zurück',()=>display('health'));
+     el.dataset.watch='pick';go.hidden=true;
+     go.before(sportUhrListe(hzUhrAnleitung(os==='ios'),(_,label,info)=>{
+       if(!valid()||go.disabled||!stand.health||document.hidden||paused)return;
+       show('health','696 · Gerätehilfe',label,info,'Fertig',()=>display('health'),'Zurück',pick);
+       el.dataset.watch='guide';
+     }));
+   }
+   choose.onclick=pick;el.dataset.watch='connect';go.before(choose);
  }
  function confirmKey(key,name){
    show('finish',name,'Widerrufen?', 'Damit endet die Elternfreigabe für '+name+'. Die andere Auswahl bleibt bestehen.',
@@ -1250,6 +1267,7 @@ function jkSportDialog(id,manuell=false){
  }
  async function request(key,seite='health'){
    if(!valid()||go.disabled)return;
+   if(el.dataset.watch)show('health','696 · Training','Deine Freigaben','','',()=>{},null,null);
    const ticket=++rev;
    controller?.abort();controller=new AbortController();
    const signal=controller.signal;

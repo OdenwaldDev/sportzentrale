@@ -731,18 +731,12 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
    const ios=setup.os==='ios',options=hzUhrAnleitung(ios);
    show('health','696 · 01 / 03','Welche Uhr?','Wähle die App, mit der deine Uhr synchronisiert.','',()=>{},()=>connect());
    el.dataset.watch='pick';go.hidden=true;skip.textContent='Zurück';
-   const list=document.createElement('div');list.className='sport-devices';
-   for(const [brand,info] of Object.entries(options)){
-    const b=document.createElement('button');b.type='button';
-    b.textContent=brand==='Fitbit / Google Health'?'Fitbit':brand==='Xiaomi / Mi Fitness'?'Xiaomi':brand;
-    b.onclick=()=>{
+   const list=sportUhrListe(options,(brand,label,info)=>{
      if(!valid())return;
      selected=brand;
-     show('intro','696 · 02 / 03',b.textContent,info,'Weiter zu '+source,()=>connect(brand),devices);
+     show('intro','696 · 02 / 03',label,info,'Weiter zu '+source,()=>connect(brand),devices);
      el.dataset.watch='guide';skip.textContent='Zurück';
-    };
-    list.append(b);
-   }
+   });
    go.before(list);
   }
   function connect(brand=''){
