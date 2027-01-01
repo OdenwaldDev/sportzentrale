@@ -855,7 +855,28 @@
       io.observe(b);
     });
   }
+  function rangTasten(dlg){
+    for(const row of dlg.querySelectorAll('[data-spiel-tabelle] .p696sp-ranks,[data-spiel-tabelle] .p696sp-wsicht')){
+      row.onkeydown=e=>{
+        if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;
+        const tabs=[...row.querySelectorAll('[role="tab"]:not(:disabled)')],i=tabs.indexOf(e.target);
+        if(i<0)return;
+        const n=tabs.length;
+        let next;
+        switch(e.key){
+          case 'ArrowLeft':next=(i+n-1)%n;break;
+          case 'ArrowRight':next=(i+1)%n;break;
+          case 'Home':next=0;break;
+          case 'End':next=n-1;break;
+          default:return;
+        }
+        e.preventDefault();e.stopPropagation();
+        if(next!==i)tabs[next].click();
+      };
+    }
+  }
   function bind(dlg,d,refresh,msg,zeichnen){
+    rangTasten(dlg);
     const sort=dlg.querySelector('[data-rank-sort]'),rangState=states.get(d);
     if(rangState?.tabTab==='duell')void turnierLaden(dlg,d,rangState).catch(()=>{});
     if(sort&&rangState){

@@ -705,7 +705,7 @@
     const z=s.tabelle?.zeilen||[];
     const tab=s.tabTab||'gold',wo=s.woche,du=s.duell;
     const reiter='<div class="p696sp-seg3 p696sp-ranks" role="tablist" aria-label="Tabelle">'+[['gold','Gold'],['km','km'],['woche','Woche'],['duell','Duell']].map(([k,t])=>
-      '<button type="button" role="tab" class="'+(tab===k?'an':'')+'" aria-selected="'+(tab===k)+'" data-spiel="tabtab" data-tab="'+k+'">'+t+'</button>').join('')+'</div>';
+      '<button type="button" role="tab" class="'+(tab===k?'an':'')+'" aria-selected="'+(tab===k)+'" tabindex="'+(tab===k?'0':'-1')+'" data-spiel="tabtab" data-tab="'+k+'">'+t+'</button>').join('')+'</div>';
     let inhalt='';
     if(tab==='gold'){
       if(!z.length)inhalt='<div class="p696sp-k"><p>Noch steht niemand in der Tabelle.</p></div>';
@@ -725,16 +725,21 @@
       const l=wo?.listen||{},preise=(wo?.preise||[]).map(goldTxt),pt=preise.length>1?preise.slice(0,-1).join(', ')+' und '+preise[preise.length-1]:preise.join('');
       const ws=s.wsicht==='gesamt'?'gesamt':'woche';
       const umschalter='<div class="p696sp-seg p696sp-wsicht" role="tablist" aria-label="Zeitraum">'+[['woche','Diese Woche'],['gesamt','Gesamt']].map(([k,t])=>
-        '<button type="button" role="tab" class="'+(ws===k?'an':'')+'" aria-selected="'+(ws===k)+'" data-spiel="wsicht" data-wsicht="'+k+'">'+t+'</button>').join('')+'</div>';
+        '<button type="button" role="tab" class="'+(ws===k?'an':'')+'" aria-selected="'+(ws===k)+'" tabindex="'+(ws===k?'0':'-1')+'" data-spiel="wsicht" data-wsicht="'+k+'">'+t+'</button>').join('')+'</div>';
       if(ws==='gesamt')inhalt=umschalter+gesamtHtml(s.gesamt,s.endstand?.fest);
       else inhalt=umschalter+wochenKarten(wo)+
         '<details class="rc-week-rules"><summary>Gold &amp; Regeln</summary><p class="p696sp-leise klein">Die besten '+preise.length+' jeder Liste bekommen nach Sonntag '+pt+' Gold. Gleicher Wert, gleicher Platz. In den Minuten zählen höchstens '+esc(wo?.sport_tag_max??90)+' Minuten anderer Sport am Tag.</p></details>';
     }else{
+      const praemien=[['sieg','Sieg'],['gleich','Gleichstand je'],['freilos','Freilos']]
+        .filter(([key])=>Number.isFinite(du?.gold?.[key]))
+        .map(([key,label])=>label+' '+goldTxt(du.gold[key])+' Gold');
       inhalt=!du?'<p role="status">Duelle gerade nicht verfügbar.</p>'+turnierPlatz(d,s):(s.vorschau?'':duellKarte(du))+turnierPlatz(d,s)+
         '<p class="p696sp-lbl">Alle Duelle · Woche '+esc(du?.woche_nr??'')+'</p>'+((du?.alle||[]).length?'<ul class="p696sp-liste p696sp-duelle">'+du.alle.map(x=>'<li class="'+(x.meins?'ich':'')+'">'+
           (x.art==='freilos'?'<span>'+esc(x.a)+'</span><b>Freilos</b>':duellBalken(x.a_meter,x.b_meter,x.a||'Ausgetreten',x.b||'Ausgetreten',x.a_id,x.b_id,x.id)+(x.art==='gefordert'?'<small>gefordert</small>':'' ))+'</li>').join('')+'</ul>':
           '<div class="p696sp-k"><p>'+(du?.gelost?'Diese Woche gibt es keine Duelle.':'Die Paarungen stehen ab Dienstag fest.')+'</p></div>')+
-        '<p class="p696sp-leise klein">Jeder hat ein Duell pro Woche über Laufkilometer. Sieger '+goldTxt(du?.gold?.sieg)+' Gold, Gleichstand je '+goldTxt(du?.gold?.gleich)+', Freilos '+goldTxt(du?.gold?.freilos)+'. Wer mitten in der Woche pausiert, gibt sein Duell ab.</p>';
+        '<details class="rc-week-rules"><summary>'+(praemien.length?'Gold &amp; Regeln':'Regeln')+'</summary>'+
+        (praemien.length?'<p>'+praemien.join(' · ')+'</p>':'')+
+        '<p>Im Wochenduell zählen die Laufkilometer. Wer mitten in der Woche pausiert, gibt sein Duell ab.</p></details>';
     }
     // Das Ende des Laufzeitraums ist keine Bestätigung der Wertung.
     const hinweis=s.spiel?.vorbei?s.endstand?.fest?'<p class="p696sp-hinweis" data-endstand>Endstand. Daran ändert sich nichts mehr.</p>':'<p class="p696sp-hinweis" data-wertung-offen>Vorläufige Wertung. Korrekturen können die Platzierung noch ändern.</p>':'';
