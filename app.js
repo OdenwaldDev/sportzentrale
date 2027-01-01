@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1204', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1206', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21262,6 +21262,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1206',v:'0.99.1206',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Kontowechsel',punkte:[{t:'Beim Kontowechsel verwirft Fit-Inn verspätete Antworten deiner Uhr.'}]},
   {id:'0.99.1204',v:'0.99.1204',datum:'2027-01-01',titel:'Run Club',kurz:'GPS-Aufzeichnung',punkte:[{t:'Free Run und Laufchallenge sichern deine aufgezeichneten Laufpunkte auf unterstützten Geräten zuverlässiger.'}]},
   {id:'0.99.1202',v:'0.99.1202',datum:'2027-01-01',titel:'Android-Test',kurz:'Teilnahme prüfen',punkte:[{t:'Auf der Startseite für die Installation kannst du jetzt auch mit installierter App deinen Teststatus bei Google prüfen.'}]},
   {id:'0.99.1201',v:'0.99.1201',datum:'2027-01-01',titel:'Schlaf und Ruhepuls',kurz:'Letzte Messung',punkte:[{t:'Auch nach dem Wechsel zwischen Tagen siehst du beim letzten Messwert, ob für heute noch Daten fehlen.'}]},
@@ -74790,14 +74791,19 @@ function fwSchlafTage(data,now=new Date()){
  });
 }
 async function fwGeraeteLesen(uid,valid,read,metric='',parallel=false){
+ // Die Gerätebrücke kann bereits umgeschaltet sein, während die Ansicht noch das alte Konto zeigt.
+ const ids=()=>[globalThis.SVBC?.user?.id,globalThis.SVBC?.profile?.id,globalThis.__SVBC_USER?.id];
+ const initial=ids();
+ const current=()=>valid()&&!!uid&&!globalThis.__svbcOut&&ids().every((id,i)=>
+  (!initial[i]||initial[i]===id)&&(!id||id===uid));
  const check=async()=>{
-  if(!valid())throw Error('Beendet');
+  if(!current())throw Error('Beendet');
   let result;
   // Eine unterbrochene Kontoprüfung muss auch bereits gelesene Teilwerte verwerfen.
   try{result=await fwSb()?.rpc('sv_geraetezugriff',{p_konto:uid,p_bereich:'fitness'})}
   catch{throw Object.assign(Error('Kontoprüfung unterbrochen'),{code:'HEALTH_ACCESS',verbindung:true})}
   if(result?.error && result.status===0)throw Object.assign(Error('Kontoprüfung unterbrochen'),{code:'HEALTH_ACCESS',verbindung:true});
-  if(!valid()||result?.error||result?.data!==true)throw Object.assign(Error('Keine Freigabe'),{code:'HEALTH_ACCESS'});
+  if(!current()||result?.error||result?.data!==true)throw Object.assign(Error('Keine Freigabe'),{code:'HEALTH_ACCESS'});
  };
  // Nur gleichzeitig gestartete Messungen derselben Ansicht teilen die Vorprüfung.
  // Nach jeder einzelnen Geräteantwort wird der Zugriff erneut geprüft.
@@ -74811,7 +74817,7 @@ async function fwGeraeteLesen(uid,valid,read,metric='',parallel=false){
   }
   await first.pending;
  }else await check();
- if(!valid())throw Error('Beendet');
+ if(!current())throw Error('Beendet');
  const start=new Date();
  // Auch bei Sensorfehlern hat ein Widerruf Vorrang vor der Gerätefehlermeldung.
  let data;

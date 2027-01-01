@@ -747,14 +747,19 @@ function fwSchlafTage(data,now=new Date()){
  });
 }
 async function fwGeraeteLesen(uid,valid,read,metric='',parallel=false){
+ // Die Gerätebrücke kann bereits umgeschaltet sein, während die Ansicht noch das alte Konto zeigt.
+ const ids=()=>[globalThis.SVBC?.user?.id,globalThis.SVBC?.profile?.id,globalThis.__SVBC_USER?.id];
+ const initial=ids();
+ const current=()=>valid()&&!!uid&&!globalThis.__svbcOut&&ids().every((id,i)=>
+  (!initial[i]||initial[i]===id)&&(!id||id===uid));
  const check=async()=>{
-  if(!valid())throw Error('Beendet');
+  if(!current())throw Error('Beendet');
   let result;
   // Eine unterbrochene Kontoprüfung muss auch bereits gelesene Teilwerte verwerfen.
   try{result=await fwSb()?.rpc('sv_geraetezugriff',{p_konto:uid,p_bereich:'fitness'})}
   catch{throw Object.assign(Error('Kontoprüfung unterbrochen'),{code:'HEALTH_ACCESS',verbindung:true})}
   if(result?.error && result.status===0)throw Object.assign(Error('Kontoprüfung unterbrochen'),{code:'HEALTH_ACCESS',verbindung:true});
-  if(!valid()||result?.error||result?.data!==true)throw Object.assign(Error('Keine Freigabe'),{code:'HEALTH_ACCESS'});
+  if(!current()||result?.error||result?.data!==true)throw Object.assign(Error('Keine Freigabe'),{code:'HEALTH_ACCESS'});
  };
  // Nur gleichzeitig gestartete Messungen derselben Ansicht teilen die Vorprüfung.
  // Nach jeder einzelnen Geräteantwort wird der Zugriff erneut geprüft.
@@ -768,7 +773,7 @@ async function fwGeraeteLesen(uid,valid,read,metric='',parallel=false){
   }
   await first.pending;
  }else await check();
- if(!valid())throw Error('Beendet');
+ if(!current())throw Error('Beendet');
  const start=new Date();
  // Auch bei Sensorfehlern hat ein Widerruf Vorrang vor der Gerätefehlermeldung.
  let data;
