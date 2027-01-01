@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1219', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1220', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -15326,6 +15326,8 @@ async function svZiel(h,quelle){
   }
   if(z.tab){ try{ if(z.tab==='kandidaten'&&typeof svMyCands==='function'&&svMyCands().length)kandFP='__me'; goTab(z.tab); }catch(e){} return true; }
   const k=z.ids.join(','),konto=SVU?.id;
+  if(document.querySelector?.('#overlay.open [data-svz-retry]')?.isConnected)
+    document.querySelector('#overlay.open #svClose')?.click?.();
   if(SVZ.offenKonto===konto&&SVZ.offen===k&&document.querySelector('#overlay.open .svz')){
     // A bleibt offen, wenn nach einem Tipp auf B noch vor dessen Antwort wieder A gewählt wird.
     SVZ.aktuell=null;
@@ -15479,19 +15481,42 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
   const aktuell=()=>sameUser()&&SVZ.aktuell===auftrag;
   // Auch bei blockiertem Netz den Tipp wieder freigeben. Späte Antworten dürfen
   // weder ein Menü öffnen noch die Nachricht als gelesen markieren.
-  let M=null,limit;
-  try{
-    const controller=typeof AbortController==='function'?new AbortController():null;
-    const query=SVB.sb.from('meldungen').select('*').in('id',ids);
-    const timeout=new Promise((_,reject)=>{
-      limit=setTimeout(()=>{reject(new Error('Zeitüberschreitung'));controller?.abort()},15000);
-    });
-    const {data,error}=await Promise.race([controller&&query.abortSignal?query.abortSignal(controller.signal):query,timeout]);
-    if(!error)M=data||[];
-  }catch{}finally{if(limit!=null)clearTimeout(limit)}
-  if(!aktuell()||!auswahlOffen())return;
+  let M=null;
+  const push=auftrag.key===ids.join(',')&&auftrag.konto===owner;
+  const frei=()=>!document.querySelector('#overlay.open,dialog[open],#fwHub');
+  for(let versuch=0;versuch<2;versuch++){
+    let limit,transient=false;
+    try{
+      const controller=typeof AbortController==='function'?new AbortController():null;
+      const query=SVB.sb.from('meldungen').select('*').in('id',ids);
+      const timeout=new Promise((_,reject)=>{
+        limit=setTimeout(()=>{reject(new Error('Zeitüberschreitung'));controller?.abort()},15000);
+      });
+      const {data,error,status}=await Promise.race([controller&&query.abortSignal?query.abortSignal(controller.signal):query,timeout]);
+      if(!error)M=data||[];
+      else transient=status===0||status>=500;
+    }catch(e){transient=e?.name==='TypeError'||e?.name==='NetworkError'}
+    finally{if(limit!=null)clearTimeout(limit)}
+    if(!aktuell()||!auswahlOffen())return;
+    if(!push||!transient||versuch||navigator.onLine===false||!frei())break;
+    await new Promise(resolve=>setTimeout(resolve,600));
+    if(!aktuell()||!auswahlOffen()||!frei())return;
+  }
   if(M)M=M.filter(m=>m.user_id===owner);
-  if(M===null){ if(typeof kToast==='function')kToast('Die Nachricht lässt sich gerade nicht laden. Bitte gleich nochmal.'); return; }
+  if(M===null){
+    if(push&&typeof svModal==='function'&&frei()){
+      SVZ.offen=null;SVZ.offenKonto=null;
+      const modal=svModal('<div class="svz svz-post"><h2>Nachricht nicht geladen</h2><button class="btn" type="button" data-svz-retry>Erneut laden</button></div>');
+      const retry=modal.querySelector('[data-svz-retry]');
+      retry.onclick=()=>{
+        if(retry.disabled||!retry.isConnected||!retry.closest('#overlay.open'))return;
+        retry.disabled=true;
+        modal.querySelector('#svClose').click();
+        if(aktuell()&&auswahlOffen())void svZiel('meldung='+auftrag.key,'wiederholen');
+      };
+    }else if(typeof kToast==='function')kToast('Die Nachricht lässt sich gerade nicht laden. Bitte gleich nochmal.');
+    return;
+  }
   if(!M.length){ if(typeof kToast==='function')kToast('Diese Nachricht gibt es nicht mehr.'); return; }
   // Erst nach sichtbarem Ziel quittieren. Verschiedene Runden bleiben einzeln lesbar.
   const challenge=M[0].data?.challenge;
@@ -21272,6 +21297,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1220',v:'0.99.1220',datum:'2027-01-01',titel:'Mitteilungen',kurz:'Erneut laden',punkte:[{t:'Bei einer unterbrochenen Verbindung kannst du die Nachricht direkt erneut laden.'}]},
   {id:'0.99.1219',v:'0.99.1219',datum:'2027-01-01',titel:'Feed',kurz:'Lesestand',punkte:[{t:'Beim Wechsel in eine andere App bleiben neue Beiträge im Run und Pump Club ungelesen.'}]},
   {id:'0.99.1218',v:'0.99.1218',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Social Pump',punkte:[{t:'Beim Zurückkehren aktualisiert sich der Treff. Offene Eingaben bleiben beim selben Konto erhalten.'}]},
   {id:'0.99.1217',v:'0.99.1217',datum:'2027-01-01',titel:'Health',kurz:'Kontowechsel',punkte:[{t:'Beim Kontowechsel schließt sich der offene Gesundheitsverlauf.'}]},
