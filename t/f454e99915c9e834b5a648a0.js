@@ -110,14 +110,23 @@
   window.addEventListener('hashchange',()=>{clubLinkPending=location.hash==='#project696';followClubLink();});
   // Mitteilung zur Spielrunde angetippt (523): direkt in den Run Club statt erst in das Blatt „Deine Nachricht“.
   // Nur wenn alle angetippten Nachrichten solche sind, alles andere läuft unverändert weiter.
-  window.svzLaufDirekt=(data,owner)=>{
+  window.svzLaufDirekt=(data,owner,onVisible,stillSelected)=>{
     if(!owner||owner!==me())return false;
     const c=data[0].data.challenge,fall=f=>data.some(m=>m.data.fall===f);
     const pruefen=data[0].data.typ==='p696_pruefung';
     if(pruefen&&(!/^[a-f0-9-]{36}$/i.test(c)||typeof canManage!=='function'||!canManage()))return false;
+    const sheet=dlg?.open&&viewOwner===owner&&dlg.querySelector('.p696-sheet[open]');
+    if(sheet){
+      const generation=openGeneration,layer=dlg;
+      sheet.addEventListener('close',()=>{
+        if(layer===dlg&&layer.open&&generation===openGeneration&&owner===me()&&stillSelected?.())
+          window.svzLaufDirekt(data,owner,onVisible,stillSelected);
+      },{once:true});
+      return true;
+    }
     const ziel=pruefen?'admin':fall('gestrichen')?'puls':fall('duell')?'tabelle':'team';
     if(ziel==='puls')P696Spiel.meineZeigen?.(c);else if(ziel==='tabelle')P696Spiel.duellZeigen?.(c);
-    void open(c,ziel).catch(()=>{if(owner===me())msg('Run Club konnte nicht geöffnet werden.')});
+    void open(c,ziel,onVisible).catch(()=>{if(owner===me())msg('Run Club konnte nicht geöffnet werden.')});
     return true;
   };
   if(typeof HZ_SICHT!=='undefined'){

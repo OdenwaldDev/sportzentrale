@@ -1170,7 +1170,7 @@
     if(!start||!t||!start.layer.open||!runHistory||!history.state?.sv696||ev.defaultPrevented)return;
     if(t.clientX-start.x>=75&&Math.abs(t.clientY-start.y)<40)history.back();
   },{passive:true});
-  async function open(id,initialTab='team'){
+  async function open(id,initialTab='team',onVisible){
     window.svReportStep?.('run');
     if(initialTab==='team'&&retiredClub(id))id=null;
     if(!me())return;
@@ -1266,6 +1266,7 @@
       if(resume&&activeRun?.spiel)void T.weiter().catch(e=>{if(current())msg(e.message);});
       if(!navigator.onLine){if(!d)throw new Error('Öffne die Challenge einmal mit Internetverbindung.');return;}
       await refresh(id||null);if(!current()||!d)return;
+      if(!offline&&d.id===id&&tab===initialTab&&(tab!=='admin'||(d.admin&&admin)))onVisible?.();
       const imported=await syncWatch(d).catch(e=>{if(current())msg(e.message);return 0;});
       if(queue.some(r=>r.phase==='queued'||T.doppelt(r))||imported){await T.sync();if(current())await refresh(d.id);}
     }catch(error){
@@ -1278,7 +1279,7 @@
       if(laden){
         laden.classList.add('fehler');
         const nochmal=document.createElement('button');nochmal.type='button';nochmal.className='p696sp-gross-knopf';nochmal.textContent='Noch einmal versuchen';
-        nochmal.onclick=()=>void open(id,initialTab);laden.querySelector('.p696sp-ladeinhalt').append(nochmal);
+        nochmal.onclick=()=>void open(id,initialTab,onVisible);laden.querySelector('.p696sp-ladeinhalt').append(nochmal);
       }
     }
   }

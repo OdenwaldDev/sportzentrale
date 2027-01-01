@@ -577,6 +577,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1185',v:'0.99.1185',datum:'2027-01-01',titel:'Run Club',kurz:'Mitteilungen',punkte:[{t:'Ein angetippter Hinweis öffnet sich, sobald du das aktuelle Untermenü schließt.',r:'team'}]},
+  {id:'0.99.1184',v:'0.99.1184',datum:'2027-01-01',titel:'Run Club',kurz:'Sonderkarten',punkte:[{t:'An Neujahr und am 6. Januar erinnert dich der Run Club an die Sonderkarte, wenn sie dir noch fehlt.',r:'team'}]},
   {id:'0.99.1183',v:'0.99.1183',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Deine Messwerte',punkte:[{t:'Tippe bei Schlaf oder Ruhepuls auf einen Balken. Den Vergleich findest du direkt unter deinem Wert.',r:'team'}]},
   {id:'0.99.1182',v:'0.99.1182',datum:'2027-01-01',titel:'Health',kurz:'Deine Woche',punkte:[{t:'Tippe bei Schlaf oder Ruhepuls auf einen früheren Tag. Ab vier vorherigen Messwerten siehst du den Vergleich.',r:'team'}]},
   {id:'0.99.1181',v:'0.99.1181',datum:'2027-01-01',titel:'Run Club',kurz:'Sonderkarten',punkte:[{t:'Jugend · Bei Verbindungsproblemen kannst du die Karte direkt nach dem Lauf erneut prüfen.',r:'team'}]},

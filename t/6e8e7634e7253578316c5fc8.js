@@ -1673,15 +1673,14 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
   if(M)M=M.filter(m=>m.user_id===owner);
   if(M===null){ if(typeof kToast==='function')kToast('Die Nachricht lässt sich gerade nicht laden. Bitte gleich nochmal.'); return; }
   if(!M.length){ if(typeof kToast==='function')kToast('Diese Nachricht gibt es nicht mehr.'); return; }
-  if(M.length===ids.length&&M.every(m=>m.data?.typ==='p696_pruefung'&&m.data.challenge===M[0].data.challenge)
-      &&typeof window.svzLaufDirekt==='function'&&window.svzLaufDirekt(M,owner)){
-    void gelesen();return;
-  }
-  // Alle Direktziele nutzen denselben kontogeprüften, zeitbegrenzten Abruf.
-  if(M.length===ids.length&&M.every(m=>m.data?.typ==='project696'&&m.data.art==='spiel')&&
-     typeof window.svzLaufDirekt==='function'&&window.svzLaufDirekt(M,owner)){
-    void gelesen();return;
-  }
+  // Erst nach sichtbarem Ziel quittieren. Verschiedene Runden bleiben einzeln lesbar.
+  const challenge=M[0].data?.challenge;
+  const club=M.every(m=>m.data?.typ==='p696_pruefung')||
+    M.every(m=>m.data?.typ==='project696'&&m.data.art==='spiel');
+  if(club&&M.length===ids.length&&challenge&&M.every(m=>m.data.challenge===challenge)&&
+     typeof window.svzLaufDirekt==='function'&&window.svzLaufDirekt(M,owner,()=>{
+       if(aktuell())void gelesen();
+     },aktuell))return;
   if(M.every(m=>m.art==='update')&&typeof window.svzUpdateDirekt==='function'){
     window.svzUpdateDirekt(owner);void gelesen(true);return;
   }

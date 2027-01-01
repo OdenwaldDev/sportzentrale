@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1183', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1185', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -15368,15 +15368,14 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
   if(M)M=M.filter(m=>m.user_id===owner);
   if(M===null){ if(typeof kToast==='function')kToast('Die Nachricht lässt sich gerade nicht laden. Bitte gleich nochmal.'); return; }
   if(!M.length){ if(typeof kToast==='function')kToast('Diese Nachricht gibt es nicht mehr.'); return; }
-  if(M.length===ids.length&&M.every(m=>m.data?.typ==='p696_pruefung'&&m.data.challenge===M[0].data.challenge)
-      &&typeof window.svzLaufDirekt==='function'&&window.svzLaufDirekt(M,owner)){
-    void gelesen();return;
-  }
-  // Alle Direktziele nutzen denselben kontogeprüften, zeitbegrenzten Abruf.
-  if(M.length===ids.length&&M.every(m=>m.data?.typ==='project696'&&m.data.art==='spiel')&&
-     typeof window.svzLaufDirekt==='function'&&window.svzLaufDirekt(M,owner)){
-    void gelesen();return;
-  }
+  // Erst nach sichtbarem Ziel quittieren. Verschiedene Runden bleiben einzeln lesbar.
+  const challenge=M[0].data?.challenge;
+  const club=M.every(m=>m.data?.typ==='p696_pruefung')||
+    M.every(m=>m.data?.typ==='project696'&&m.data.art==='spiel');
+  if(club&&M.length===ids.length&&challenge&&M.every(m=>m.data.challenge===challenge)&&
+     typeof window.svzLaufDirekt==='function'&&window.svzLaufDirekt(M,owner,()=>{
+       if(aktuell())void gelesen();
+     },aktuell))return;
   if(M.every(m=>m.art==='update')&&typeof window.svzUpdateDirekt==='function'){
     window.svzUpdateDirekt(owner);void gelesen(true);return;
   }
@@ -21148,6 +21147,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1185',v:'0.99.1185',datum:'2027-01-01',titel:'Run Club',kurz:'Mitteilungen',punkte:[{t:'Ein angetippter Hinweis öffnet sich, sobald du das aktuelle Untermenü schließt.',r:'team'}]},
+  {id:'0.99.1184',v:'0.99.1184',datum:'2027-01-01',titel:'Run Club',kurz:'Sonderkarten',punkte:[{t:'An Neujahr und am 6. Januar erinnert dich der Run Club an die Sonderkarte, wenn sie dir noch fehlt.',r:'team'}]},
   {id:'0.99.1183',v:'0.99.1183',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Deine Messwerte',punkte:[{t:'Tippe bei Schlaf oder Ruhepuls auf einen Balken. Den Vergleich findest du direkt unter deinem Wert.',r:'team'}]},
   {id:'0.99.1182',v:'0.99.1182',datum:'2027-01-01',titel:'Health',kurz:'Deine Woche',punkte:[{t:'Tippe bei Schlaf oder Ruhepuls auf einen früheren Tag. Ab vier vorherigen Messwerten siehst du den Vergleich.',r:'team'}]},
   {id:'0.99.1181',v:'0.99.1181',datum:'2027-01-01',titel:'Run Club',kurz:'Sonderkarten',punkte:[{t:'Jugend · Bei Verbindungsproblemen kannst du die Karte direkt nach dem Lauf erneut prüfen.',r:'team'}]},
@@ -93401,7 +93402,7 @@ const P696 = (() => {
     if(!start||!t||!start.layer.open||!runHistory||!history.state?.sv696||ev.defaultPrevented)return;
     if(t.clientX-start.x>=75&&Math.abs(t.clientY-start.y)<40)history.back();
   },{passive:true});
-  async function open(id,initialTab='team'){
+  async function open(id,initialTab='team',onVisible){
     window.svReportStep?.('run');
     if(initialTab==='team'&&retiredClub(id))id=null;
     if(!me())return;
@@ -93497,6 +93498,7 @@ const P696 = (() => {
       if(resume&&activeRun?.spiel)void T.weiter().catch(e=>{if(current())msg(e.message);});
       if(!navigator.onLine){if(!d)throw new Error('Öffne die Challenge einmal mit Internetverbindung.');return;}
       await refresh(id||null);if(!current()||!d)return;
+      if(!offline&&d.id===id&&tab===initialTab&&(tab!=='admin'||(d.admin&&admin)))onVisible?.();
       const imported=await syncWatch(d).catch(e=>{if(current())msg(e.message);return 0;});
       if(queue.some(r=>r.phase==='queued'||T.doppelt(r))||imported){await T.sync();if(current())await refresh(d.id);}
     }catch(error){
@@ -93509,7 +93511,7 @@ const P696 = (() => {
       if(laden){
         laden.classList.add('fehler');
         const nochmal=document.createElement('button');nochmal.type='button';nochmal.className='p696sp-gross-knopf';nochmal.textContent='Noch einmal versuchen';
-        nochmal.onclick=()=>void open(id,initialTab);laden.querySelector('.p696sp-ladeinhalt').append(nochmal);
+        nochmal.onclick=()=>void open(id,initialTab,onVisible);laden.querySelector('.p696sp-ladeinhalt').append(nochmal);
       }
     }
   }
@@ -93843,14 +93845,23 @@ const P696 = (() => {
   window.addEventListener('hashchange',()=>{clubLinkPending=location.hash==='#project696';followClubLink();});
   // Mitteilung zur Spielrunde angetippt (523): direkt in den Run Club statt erst in das Blatt „Deine Nachricht“.
   // Nur wenn alle angetippten Nachrichten solche sind, alles andere läuft unverändert weiter.
-  window.svzLaufDirekt=(data,owner)=>{
+  window.svzLaufDirekt=(data,owner,onVisible,stillSelected)=>{
     if(!owner||owner!==me())return false;
     const c=data[0].data.challenge,fall=f=>data.some(m=>m.data.fall===f);
     const pruefen=data[0].data.typ==='p696_pruefung';
     if(pruefen&&(!/^[a-f0-9-]{36}$/i.test(c)||typeof canManage!=='function'||!canManage()))return false;
+    const sheet=dlg?.open&&viewOwner===owner&&dlg.querySelector('.p696-sheet[open]');
+    if(sheet){
+      const generation=openGeneration,layer=dlg;
+      sheet.addEventListener('close',()=>{
+        if(layer===dlg&&layer.open&&generation===openGeneration&&owner===me()&&stillSelected?.())
+          window.svzLaufDirekt(data,owner,onVisible,stillSelected);
+      },{once:true});
+      return true;
+    }
     const ziel=pruefen?'admin':fall('gestrichen')?'puls':fall('duell')?'tabelle':'team';
     if(ziel==='puls')P696Spiel.meineZeigen?.(c);else if(ziel==='tabelle')P696Spiel.duellZeigen?.(c);
-    void open(c,ziel).catch(()=>{if(owner===me())msg('Run Club konnte nicht geöffnet werden.')});
+    void open(c,ziel,onVisible).catch(()=>{if(owner===me())msg('Run Club konnte nicht geöffnet werden.')});
     return true;
   };
   if(typeof HZ_SICHT!=='undefined'){
