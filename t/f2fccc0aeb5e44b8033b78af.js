@@ -596,6 +596,8 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
   };
   function show(key,label,heading,info,action,next,later){
    el.querySelector('.sport-beta')?.remove();
+   el.querySelector('.sport-devices')?.remove();
+   go.hidden=false;delete el.dataset.watch;
    el.dataset.step=key;rev++;erneut=null;
    el.querySelector('small').textContent=label;title.textContent=heading;
    el.querySelector('p').textContent=info;status.textContent='';
@@ -705,20 +707,70 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
    skip.textContent=step?'Zurück':'Ohne Live-Puls weiter';
    if(!step)betaLink('696 fehlt auf meiner Uhr',()=>beta(()=>uhrHilfe()));
   }
-  function connect(){
-   show('health','01 · '+source,'Deine Uhr',
+  let selected='';
+  function watchHint(){
+   const cap=window.Capacitor,ticket=rev;
+   if(!cap?.PluginHeaders?.some(h=>h.name==='Project696Health'&&h.methods?.some(m=>m.name==='watchStatus')))return;
+   const plugin=cap.Plugins?.Project696Health;
+   if(typeof plugin?.watchStatus!=='function')return;
+   let attempt=0;
+   const check=async()=>{
+    if(!valid()||ticket!==rev||document.hidden||go.disabled)return;
+    try{
+     const state=await plugin.watchStatus({account:id});
+     if(!valid()||ticket!==rev||document.hidden||go.disabled)return;
+     if(state?.waiting&&++attempt<=2)setTimeout(check,800);
+     status.textContent=state?.waiting?'':state?.reachable===true?
+      (setup.os==='ios'?'Apple Watch erreichbar':'Wear OS erreichbar'):
+      state?.installed===true?'Watch-App installiert':state?.paired===true?'Apple Watch gekoppelt':'';
+    }catch{if(valid()&&rev===ticket)status.textContent=''}
+   };
+   erneut=check;void check();
+  }
+  function devices(){
+   const ios=setup.os==='ios',options=hzUhrAnleitung(ios);
+   show('health','696 · 01 / 03','Welche Uhr?','Wähle die App, mit der deine Uhr synchronisiert.','',()=>{},()=>connect());
+   el.dataset.watch='pick';go.hidden=true;skip.textContent='Zurück';
+   const list=document.createElement('div');list.className='sport-devices';
+   for(const [brand,info] of Object.entries(options)){
+    const b=document.createElement('button');b.type='button';
+    b.textContent=brand==='Fitbit / Google Health'?'Fitbit':brand==='Xiaomi / Mi Fitness'?'Xiaomi':brand;
+    b.onclick=()=>{
+     if(!valid())return;
+     selected=brand;
+     show('intro','696 · 02 / 03',b.textContent,info,'Weiter zu '+source,()=>connect(brand),devices);
+     el.dataset.watch='guide';skip.textContent='Zurück';
+    };
+    list.append(b);
+   }
+   go.before(list);
+  }
+  function connect(brand=''){
+   selected=brand;
+   show('health',brand?'696 · 03 / 03':'01 · '+source,brand?source:'Deine Uhr',
     'Sieh Schlaf, Puls und Aktivenergie auf einen Blick. Wähle in '+source+', welche Werte die App lesen darf.',
     'Freigaben auswählen',async()=>{
      const reply=await wait(setup.health);if(!reply)return;
      el.querySelector('.sport-beta')?.remove();
      health=true;
+     el.querySelector('.sport-devices')?.remove();
      status.textContent=setup.os==='ios'?'Apple zeigt nur erlaubte Werte.':reply.result?.granted?.length?'Auswahl übernommen.':'Keine Werte freigegeben.';
-     const watch=typeof fwWatchSource==='function'&&fwWatchSource();
+     const watch=(!selected||selected==='Apple Watch'||selected==='Samsung Health')&&typeof fwWatchSource==='function'&&fwWatchSource();
      go.textContent=watch?'Live-Puls einrichten':'Weiter';
      go.onclick=()=>{if(valid())watch?uhrHilfe():next()};skip.hidden=!watch;
      if(watch)skip.textContent='Ohne Live-Puls weiter';
     },next);
-   betaLink(setup.os==='ios'?'Apple Watch testen':'Galaxy Watch testen',()=>beta(connect));
+   if(typeof hzUhrAnleitung==='function'){
+    const choose=document.createElement('button');
+    choose.type='button';choose.className='sport-devices sport-change';
+    choose.textContent=brand?'Gerät wechseln':'Uhr auswählen';
+    choose.onclick=()=>{if(valid()&&!go.disabled)devices()};
+    go.before(choose);el.dataset.watch='connect';
+   }
+   if(!brand||brand==='Apple Watch'||brand==='Samsung Health'){
+    betaLink(setup.os==='ios'?'Apple Watch testen':'Galaxy Watch testen',()=>beta(()=>connect(brand)));
+    watchHint();
+   }
   }
   if(manual&&direkt)connect();
   else {
@@ -734,5 +786,6 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
   document.body.append(el);
   try{el.showModal()}catch{el.remove();return false}
   if(resume!==undefined)void beta(connect);
+  else if(manual&&direkt&&erneut)void erneut();
   pushDialogKonto(el,id);
   pushDialog={el,id,check:()=>{

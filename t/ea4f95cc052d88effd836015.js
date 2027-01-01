@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1207',v:'0.99.1207',datum:'2027-01-01',titel:'Health',kurz:'Uhr einrichten',punkte:[{t:'Wähle deine Uhr und folge den Schritten für deine Hersteller-App.'}]},
   {id:'0.99.1206',v:'0.99.1206',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Kontowechsel',punkte:[{t:'Beim Kontowechsel verwirft Fit-Inn verspätete Antworten deiner Uhr.'}]},
   {id:'0.99.1204',v:'0.99.1204',datum:'2027-01-01',titel:'Run Club',kurz:'GPS-Aufzeichnung',punkte:[{t:'Free Run und Laufchallenge sichern deine aufgezeichneten Laufpunkte auf unterstützten Geräten zuverlässiger.'}]},
   {id:'0.99.1202',v:'0.99.1202',datum:'2027-01-01',titel:'Android-Test',kurz:'Teilnahme prüfen',punkte:[{t:'Auf der Startseite für die Installation kannst du jetzt auch mit installierter App deinen Teststatus bei Google prüfen.'}]},

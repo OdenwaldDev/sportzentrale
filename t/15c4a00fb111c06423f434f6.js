@@ -290,6 +290,18 @@ function hzRoutine(days){
  const label=recorded.length===1?'Ein Trainingstag erfasst':recorded.length+' Trainingstage erfasst';
  return {xp,label:label+(xp===30?' · Wochenziel erreicht':'')};
 }
+function hzUhrAnleitung(ios){
+ const name=ios?'Apple Health':'Health Connect';
+ return {
+  ...(ios?{'Apple Watch':'Öffne Health auf dem gekoppelten iPhone. Prüfe unter deinem Profil bei „Geräte“, ob die Watch erscheint.'}:{'Samsung Health':'Öffne Samsung Health, dann Einstellungen, Health Connect und App-Berechtigungen. Erlaube Samsung Health das Schreiben.'}),
+  'Fitbit / Google Health':ios?'Öffne in Google Health „Verbindungen“, dann „Apps und Dienste“. Wähle unter „Verbindungen hinzufügen“ Apple Health.':'Öffne in Google Health „Verbindungen“, dann „Partner-Apps“. Tippe auf „Gesundheits-Apps synchronisieren“ und „Einrichten“.',
+  WHOOP:ios?'Öffne in WHOOP Mehr, App-Einstellungen, Integrationen und Apple Health. Tippe auf Verbinden.':'Öffne in WHOOP Mehr, Konto und Einstellungen, Integrationen und Health Connect. Tippe auf Einrichten.',
+  Garmin:ios?'Synchronisiere Garmin Connect. Öffne in Health dein Profil, dann Apps und Dienste und Connect. Erlaube das Schreiben.':'Ab Android 14 öffnest du Health Connect und wählst unter App-Berechtigungen Garmin Connect aus. Erlaube das Schreiben.',
+  Polar:'Öffne Polar Flow, '+(ios?'Mehr, ':'')+'Allgemeine Einstellungen und '+name+'. Aktiviere die Verbindung.'+(ios?'':' Der Ruhepuls kann aus deinem Profil stammen.'),
+  'Xiaomi / Mi Fitness':'Öffne Mi Fitness, Profil und Drittanbieterdaten. Wähle '+name+', falls dein Modell diese Verbindung anbietet.',
+  'Anderes Gerät':'Öffne die App deiner Uhr. Suche unter Verbindungen oder Datenfreigabe nach '+name+'. Fehlt der Eintrag, frag Albert mit Modell und App-Namen. Messwerte brauchst du dafür nicht zu schicken.'
+ };
+}
 function hzTrackerHilfe(os,inline=false){
  const guide=document.createElement(inline?'div':'details');
  guide.className='hz-guide';
@@ -299,15 +311,7 @@ function hzTrackerHilfe(os,inline=false){
  const platform=os==='ios'||os==='android'?os:/android/i.test(navigator.userAgent)?'android':/iPhone|iPad/i.test(navigator.userAgent)?'ios':'';
  function fill(key){
   const ios=key==='ios',name=ios?'Apple Health':'Health Connect';
-  const options={
-   ...(ios?{'Apple Watch':'Öffne Health auf dem gekoppelten iPhone. Prüfe unter deinem Profil bei „Geräte“, ob die Watch erscheint.'}:{'Samsung Health':'Öffne Samsung Health, dann Einstellungen, Health Connect und App-Berechtigungen. Erlaube Samsung Health das Schreiben.'}),
-   'Fitbit / Google Health':ios?'Öffne in Google Health „Verbindungen“, dann „Apps und Dienste“. Wähle unter „Verbindungen hinzufügen“ Apple Health.':'Öffne in Google Health „Verbindungen“, dann „Partner-Apps“. Tippe auf „Gesundheits-Apps synchronisieren“ und „Einrichten“.',
-   WHOOP:ios?'Öffne in WHOOP Mehr, App-Einstellungen, Integrationen und Apple Health. Tippe auf Verbinden.':'Öffne in WHOOP Mehr, Konto und Einstellungen, Integrationen und Health Connect. Tippe auf Einrichten.',
-   Garmin:ios?'Synchronisiere Garmin Connect. Öffne in Health dein Profil, dann Apps und Dienste und Connect. Erlaube das Schreiben.':'Ab Android 14 öffnest du Health Connect und wählst unter App-Berechtigungen Garmin Connect aus. Erlaube das Schreiben.',
-   Polar:'Öffne Polar Flow, '+(ios?'Mehr, ':'')+'Allgemeine Einstellungen und '+name+'. Aktiviere die Verbindung.'+(ios?'':' Der Ruhepuls kann aus deinem Profil stammen.'),
-   'Xiaomi / Mi Fitness':'Öffne Mi Fitness, Profil und Drittanbieterdaten. Wähle '+name+', falls dein Modell diese Verbindung anbietet.',
-   'Anderes Gerät':'Öffne die App deiner Uhr. Suche unter Verbindungen oder Datenfreigabe nach '+name+'. Fehlt der Eintrag, frag Albert mit Modell und App-Namen. Messwerte brauchst du dafür nicht zu schicken.'
-  };
+  const options=hzUhrAnleitung(ios);
   select.replaceChildren(new Option('Gerät auswählen',''));
   for(const item of Object.keys(options))select.add(new Option(item,item));
   select.onchange=()=>{
