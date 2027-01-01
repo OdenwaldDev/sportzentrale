@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1149', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1150', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -9231,7 +9231,16 @@ function sc4MarktBar(){
   ['panel-scout','panel-db'].forEach(id=>{ const P=document.getElementById(id); if(!P||P.querySelector('.mk4'))return;
     const d=document.createElement('div'); d.className='mk4';
     d.innerHTML=`<div class="seg4 sm"><button type="button" data-mk="scout">Karten</button><button type="button" data-mk="db">Tabelle</button></div><span class="note small">Einsätze: ${sv4Esc(sv4SL(sv4S()))} und 25/26 · „?“ = nur Team-Spiele bekannt · ~ = Alter geschätzt</span>`;
-    P.prepend(d); d.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>goTab(b.dataset.mk)); });
+    P.prepend(d);
+    d.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{
+      const next=b.dataset.mk;
+      if(!b.isConnected||P.id!=='panel-'+svCurTab()||!svTabAllowed(next))return;
+      const focused=document.activeElement===b;
+      goTab(next);
+      // Beide Ansichten haben eigene Schalter. Den Fokus beim Wechsel mitnehmen.
+      if(focused&&svCurTab()===next)document.querySelector('main .panel.active .mk4 [data-mk].on')?.focus({preventScroll:true});
+    });
+  });
   document.querySelectorAll('.mk4 [data-mk]').forEach(b=>b.classList.toggle('on',b.dataset.mk===svCurTab()));
 }
 
@@ -20932,6 +20941,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1150',v:'0.99.1150',datum:'2027-01-01',titel:'Training und Planung',kurz:'Offene Werte beim Kontowechsel ausblenden.',punkte:[{t:'Die Trainingsansicht entfernt Messwerte beim Kontowechsel. Auch die Planung prüft die aktuelle Anmeldung.',r:'team'}]},
   {id:'0.99.1149',v:'0.99.1149',datum:'2027-01-01',titel:'Vereinsarbeit',kurz:'Klarere Werkzeuge und sicherer Kontowechsel.',punkte:[{t:'Im Studio findest du Eventplakat und Fotoserie direkt. Orga und Finanzblick prüfen beim Wechsel die aktuelle Anmeldung.',r:'team'}]},
   {id:'0.99.1148',v:'0.99.1148',datum:'2027-01-01',titel:'Health und Sport',kurz:'Sicherer Kontowechsel und kürzere Wege im Album.',punkte:[{t:'Beim Kontowechsel verwirft die App verspätete Pulswerte und Reaktionen. Von der Einzelkarte kommst du direkt ins Album zurück.',r:'team'}]},
   {id:'0.99.1147',v:'0.99.1147',datum:'2027-01-01',titel:'Spielerfreigabe',kurz:'Kader und Mannschaft',punkte:[{t:'Die Freigabe zeigt die Mannschaft aus dem Kader. Bei einem möglichen Doppelkonto sind die Kontaktdaten direkt sichtbar.',r:'admin'}]},
@@ -24874,6 +24884,8 @@ const PL_WT=['sonntag','montag','dienstag','mittwoch','donnerstag','freitag','sa
 /* ---------- Laden ---------- */
 function plKontext(){
   if(typeof SVU==='undefined'||!SVU?.id||window.__svbcOut)return '';
+  // Die Anmeldung kann vor dem sichtbaren Profil wechseln.
+  if([window.SVBC?.user?.id,window.SVBC?.profile?.id,window.__SVBC_USER?.id].some(id=>id&&id!==SVU.id))return '';
   return JSON.stringify([SVU.id,svRole(),PL_ORD.filter(k=>typeof svDarf==='function'&&svDarf('planung:'+k)===true)]);
 }
 function plAbgleich(){
@@ -74185,11 +74197,17 @@ function fwDaten(h){
     <div role="status"></div>`;
   const status=panel.querySelector('[role=status]'), buttons=[...panel.querySelectorAll('button')];
   let seq=0;
-  let cancel;
-  function reset(){seq++;cancel?.();status.replaceChildren();buttons.forEach(b=>b.setAttribute('aria-pressed','false'))}
+  let cancel,guard;
+  function reset(){
+    seq++;clearInterval(guard);guard=null;cancel?.();cancel=null;
+    status.replaceChildren();buttons.forEach(b=>b.setAttribute('aria-pressed','false'));
+  }
   function validRead(id){
-    if(id!==seq||!panel.isConnected)return false;
-    if(!allowed()||!panel.open||document.hidden){reset();return false}
+    if(id!==seq)return false;
+    if(!panel.isConnected||!allowed()||!panel.open||document.hidden){reset();return false}
+    // Ein Kontowechsel kann auch nach der letzten Antwort eintreffen.
+    // Nur die geöffnete Messansicht überwachen, ohne weitere Geräteabrufe.
+    guard??=setInterval(()=>validRead(id),500);
     return true;
   }
   const methods=cap.PluginHeaders?.find?.(h=>h.name==='SVSteps')?.methods;

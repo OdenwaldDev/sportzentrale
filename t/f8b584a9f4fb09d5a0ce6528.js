@@ -1051,11 +1051,17 @@ function fwDaten(h){
     <div role="status"></div>`;
   const status=panel.querySelector('[role=status]'), buttons=[...panel.querySelectorAll('button')];
   let seq=0;
-  let cancel;
-  function reset(){seq++;cancel?.();status.replaceChildren();buttons.forEach(b=>b.setAttribute('aria-pressed','false'))}
+  let cancel,guard;
+  function reset(){
+    seq++;clearInterval(guard);guard=null;cancel?.();cancel=null;
+    status.replaceChildren();buttons.forEach(b=>b.setAttribute('aria-pressed','false'));
+  }
   function validRead(id){
-    if(id!==seq||!panel.isConnected)return false;
-    if(!allowed()||!panel.open||document.hidden){reset();return false}
+    if(id!==seq)return false;
+    if(!panel.isConnected||!allowed()||!panel.open||document.hidden){reset();return false}
+    // Ein Kontowechsel kann auch nach der letzten Antwort eintreffen.
+    // Nur die geöffnete Messansicht überwachen, ohne weitere Geräteabrufe.
+    guard??=setInterval(()=>validRead(id),500);
     return true;
   }
   const methods=cap.PluginHeaders?.find?.(h=>h.name==='SVSteps')?.methods;

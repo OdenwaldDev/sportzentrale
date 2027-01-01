@@ -183,6 +183,8 @@ const PL_WT=['sonntag','montag','dienstag','mittwoch','donnerstag','freitag','sa
 /* ---------- Laden ---------- */
 function plKontext(){
   if(typeof SVU==='undefined'||!SVU?.id||window.__svbcOut)return '';
+  // Die Anmeldung kann vor dem sichtbaren Profil wechseln.
+  if([window.SVBC?.user?.id,window.SVBC?.profile?.id,window.__SVBC_USER?.id].some(id=>id&&id!==SVU.id))return '';
   return JSON.stringify([SVU.id,svRole(),PL_ORD.filter(k=>typeof svDarf==='function'&&svDarf('planung:'+k)===true)]);
 }
 function plAbgleich(){

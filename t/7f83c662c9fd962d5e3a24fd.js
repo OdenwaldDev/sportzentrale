@@ -385,7 +385,16 @@ function sc4MarktBar(){
   ['panel-scout','panel-db'].forEach(id=>{ const P=document.getElementById(id); if(!P||P.querySelector('.mk4'))return;
     const d=document.createElement('div'); d.className='mk4';
     d.innerHTML=`<div class="seg4 sm"><button type="button" data-mk="scout">Karten</button><button type="button" data-mk="db">Tabelle</button></div><span class="note small">Einsätze: ${sv4Esc(sv4SL(sv4S()))} und 25/26 · „?“ = nur Team-Spiele bekannt · ~ = Alter geschätzt</span>`;
-    P.prepend(d); d.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>goTab(b.dataset.mk)); });
+    P.prepend(d);
+    d.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{
+      const next=b.dataset.mk;
+      if(!b.isConnected||P.id!=='panel-'+svCurTab()||!svTabAllowed(next))return;
+      const focused=document.activeElement===b;
+      goTab(next);
+      // Beide Ansichten haben eigene Schalter. Den Fokus beim Wechsel mitnehmen.
+      if(focused&&svCurTab()===next)document.querySelector('main .panel.active .mk4 [data-mk].on')?.focus({preventScroll:true});
+    });
+  });
   document.querySelectorAll('.mk4 [data-mk]').forEach(b=>b.classList.toggle('on',b.dataset.mk===svCurTab()));
 }
 
