@@ -865,7 +865,7 @@ function fwMesswerteAusblenden(){
 }
 window.addEventListener('sv-native-pause',fwMesswerteAusblenden);
 window.addEventListener('sv-app-active',e=>{if(e.detail===false)fwMesswerteAusblenden()});
-function fwVergleich(days,key,now=new Date(),index=6){
+function fwVergleich(days,key,now=new Date(),index=6,compact=false){
  const sleep=key==='sleep',prior=days.slice(0,index).filter(n=>Number.isFinite(n)&&n>0).sort((a,b)=>a-b);
  const value=days[index],today=index===6;
  if(prior.length<4||!Number.isFinite(value)||value<=0)return !today?'':'<p>Noch kein Vergleich. Heute und mindestens vier frühere Tage mit Daten werden benötigt.</p>';
@@ -873,12 +873,14 @@ function fwVergleich(days,key,now=new Date(),index=6){
  const fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:1});
  if(!sleep){
   const delta=value-median;
+  if(compact)return '<b>'+(Math.abs(delta)<0.05?'Ähnlich':fmt(Math.abs(delta))+' bpm '+(delta>0?'darüber':'darunter'))+'</b> · Median '+fmt(median)+' bpm';
   return '<p>Ruhepuls · Median aus '+prior.length+' früheren Tagen: '+fmt(median)+' bpm. '+(today?'Heute bisher ':'An diesem Tag ')+(Math.abs(delta)<0.05?'ähnlich':fmt(Math.abs(delta))+' bpm '+(delta>0?'darüber':'darunter'))+'.</p><p>Ein einzelner Wert erklärt die Ursache nicht.</p>';
  }
  const minutes=Math.round(median*60),delta=Math.round(value*60)-minutes;
  const duration=n=>[n>=60?Math.floor(n/60)+' Std.':'',n%60?n%60+' Min.':''].filter(Boolean).join(' ')||'unter einer Minute';
  const baseline='Median aus '+prior.length+' früheren Schlafzeiträumen: '+duration(minutes).replace(/[.]$/,'')+'.';
  if(today&&now.getHours()<12)return '<p>'+baseline+' Der aktuelle Zeitraum läuft noch bis 12 Uhr. Für den Vergleich danach neu laden.</p>';
+ if(compact)return '<b>'+(delta===0?'Gleich lang':duration(Math.abs(delta))+(delta>0?' länger':' kürzer'))+'</b> · Median '+duration(minutes);
  return '<p>'+baseline+(today?' Zuletzt ':' An diesem Tag ')+(delta===0?'gleich lang':duration(Math.abs(delta))+(delta>0?' länger':' kürzer'))+'.</p><p>Erfasst ist auch Schlaf am Tag. Fehlende Aufzeichnungen können den Vergleich verändern.</p>';
 }
 function fwGewichtsvergleich(days,index,start,consistentOrigin){
@@ -1185,6 +1187,10 @@ function fwDaten(h){
         return n.toLocaleString('de-DE',{maximumFractionDigits:digits});
       };
       const lastIndex=days.lastIndexOf(valid.at(-1));
+      const interactive=k==='sleep'||k==='rest',readings=[];
+      const mixed=k==='sleep'?data.consistentOrigin!==true:data.consistentOrigin===false;
+      const comparison=i=>mixed?'<p>Die Datenquelle ist unklar oder hat gewechselt. Deshalb zeigen wir nur Tageswerte.</p>':
+        Number.isFinite(days[i])?fwVergleich(days,k,new Date(),i,true):'';
       let summary='';
       const list=days.map((n,i)=>{
         const date=new Date(data.start);date.setDate(date.getDate()+i);
@@ -1192,6 +1198,7 @@ function fwDaten(h){
         const mins=Math.round(n*60);
         const duration=[mins>=60?Math.floor(mins/60)+' h':'',mins%60?mins%60+' min':''].filter(Boolean).join(' ')||'< 1 min';
         const number=n===null?'Kein Wert':k==='sleep'?duration:k==='distance'&&n>0&&n<1?fmt(n):n>0&&n<0.05?'&lt;0,1 '+unit:n.toLocaleString('de-DE',{maximumFractionDigits:k==='distance'?3:1})+' '+unit;
+        readings.push({day,number});
         if(i===lastIndex){
           const today=i===6,sleep=k==='sleep';
           const when=today?(sleep?(new Date().getHours()<12?'Seit gestern Mittag':'Bis heute Mittag'):'Heute bisher'):
@@ -1201,17 +1208,38 @@ function fwDaten(h){
         }
         return '<li><span>'+day+'</span><b>'+number+'</b></li>';
       }).reverse().join('');
+      const note=interactive&&!mixed?'<p>Vergleich mit mindestens vier früheren Messwerten im angezeigten Zeitraum. '+(k==='sleep'?'Auch Schlaf am Tag zählt.':'Ein einzelner Wert erklärt die Ursache nicht.')+'</p>':'';
       const caption=k==='sleep'?(os==='ios'?'Schlafphasen':'Schlafsitzungen')+' · Mittag bis Mittag (h:mm)':
         k==='steps'?'Schritte pro Tag':k==='distance'?'Strecke pro Tag · km und m':name+' · '+(avg?'Tagesmittel':'Tagessumme')+' in '+unit;
-      status.innerHTML=`${summary}<p>${caption}</p><div class="fw-bars" aria-hidden="true">${days.map((n,i)=>{
+      status.innerHTML=`${summary}${interactive?'<div class="fw-day-comparison">'+comparison(lastIndex)+'</div>':''}${interactive?'':'<p>'+caption+'</p>'}<div class="fw-bars" aria-hidden="true">${days.map((n,i)=>{
         const date=new Date(data.start);date.setDate(date.getDate()+i);
         const ok=Number.isFinite(n)&&n>=0;
         return '<span><b>'+(ok?fmt(n):'–')+'</b><i style="height:'+(ok&&n>0?Math.max(3,Math.round(n/max*70)):0)+'px"></i>'+date.toLocaleDateString('de-DE',{day:'numeric',month:'numeric'})+'</span>';
       }).join('')}</div><p>${valid.length} von 7 Tagen mit Werten. ${lastIndex!==6?'':k==='sleep'?(new Date().getHours()<12?'Heute bis jetzt erfasst.':'Der letzte Zeitraum endete heute um 12 Uhr.'):'Heute ist noch nicht abgeschlossen.'}</p>
-      <details class="fw-tagesliste"><summary>Tageswerte ansehen</summary><ul>${list}</ul></details>
-      ${(k==='sleep'?data.consistentOrigin!==true:k==='rest'&&data.consistentOrigin===false)?'<p>Die Datenquelle ist unklar oder hat gewechselt. Deshalb zeigen wir nur Tageswerte.</p>':lastIndex===6&&['sleep','rest'].includes(k)?fwVergleich(days,k):''}
+      <details class="fw-tagesliste"><summary>Tageswerte ansehen</summary>${interactive?'<p>'+caption+'</p>'+note:''}<ul>${list}</ul></details>
       ${k==='weight'?'<p>'+fwGewichtsvergleich(days,lastIndex,data.start,data.consistentOrigin)+'</p><p>Deine Tagesmittel bleiben privat. Einträge kannst du in deiner Gesundheits-App ergänzen.</p>':''}
       ${k==='energy'?'<p>Geschätzte Aktivkalorien des Tages, inklusive anderer Aktivitäten.</p>':''}`;
+      if(interactive){
+        const chart=status.querySelector('.fw-bars'),head=status.querySelector('.fw-messstand');
+        const detail=status.querySelector('.fw-day-comparison');
+        chart.removeAttribute('aria-hidden');
+        chart.setAttribute('role','group');chart.setAttribute('aria-label',name+' · Tag auswählen');
+        const controls=Array.from(chart.children,(column,i)=>{
+          const button=document.createElement('button'),{day,number}=readings[i];
+          button.type='button';button.className='fw-day-pick';
+          button.setAttribute('aria-pressed',String(i===lastIndex));
+          button.setAttribute('aria-label',day+' · '+number.replace('&lt;','<'));
+          button.onclick=()=>{
+            if(!current()||!chart.isConnected)return;
+            controls.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+            const when=i===6?(k==='sleep'?(new Date().getHours()<12?'Seit gestern Mittag':'Bis heute Mittag'):'Heute bisher'):
+              k==='sleep'?'Bis '+day+' · 12 Uhr':day;
+            head.innerHTML='<small>'+when+'</small><strong>'+number+'</strong>';
+            detail.innerHTML=comparison(i);
+          };
+          column.append(button);return button;
+        });
+      }
       cancel=fwMessfenster(status,k,reset,current);
     }catch(err){clearTimeout(wait);if(current())status.textContent=fwZugriffHinweis(os,err,name)}
   });

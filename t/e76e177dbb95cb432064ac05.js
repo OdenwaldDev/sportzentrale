@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1183',v:'0.99.1183',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Deine Messwerte',punkte:[{t:'Tippe bei Schlaf oder Ruhepuls auf einen Balken. Den Vergleich findest du direkt unter deinem Wert.',r:'team'}]},
   {id:'0.99.1182',v:'0.99.1182',datum:'2027-01-01',titel:'Health',kurz:'Deine Woche',punkte:[{t:'Tippe bei Schlaf oder Ruhepuls auf einen früheren Tag. Ab vier vorherigen Messwerten siehst du den Vergleich.',r:'team'}]},
   {id:'0.99.1181',v:'0.99.1181',datum:'2027-01-01',titel:'Run Club',kurz:'Sonderkarten',punkte:[{t:'Jugend · Bei Verbindungsproblemen kannst du die Karte direkt nach dem Lauf erneut prüfen.',r:'team'}]},
   {id:'0.99.1180',v:'0.99.1180',datum:'2027-01-01',titel:'Run Club',kurz:'Drei Könige',punkte:[{t:'Drei Könige am 6. Januar · ab 1.869 m bis 8:30 min/km, ab 5 km bis 11:00 min/km.',r:'team'},{t:'Starte deinen Lauf ohne Wertung direkt unter dem Mannschaftsziel.',r:'team'}]},
