@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1198', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1199', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21254,6 +21254,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1199',v:'0.99.1199',datum:'2027-01-01',titel:'Vereinskontakte',kurz:'Eigene Karte',punkte:[{t:'Die App lädt die Mobilnummer erst beim Öffnen der eigenen Visitenkarte.'}]},
   {id:'0.99.1198',v:'0.99.1198',datum:'2027-01-01',titel:'Vereinskontakte',kurz:'Kontakt speichern',punkte:[{t:'Die digitalen Visitenkarten der Abteilungsleitung enthalten jetzt auch die Mobilnummer.'}]},
   {id:'0.99.1197',v:'0.99.1197',datum:'2027-01-01',titel:'Vorbereitung',kurz:'Zurück auf den Platz',punkte:[{t:'Die Erste startet im Januar mit einer neuen Trainingsbilanz. Zur nächsten Partie findest du Anpfiff, Treffpunkt und das letzte verfügbare Ergebnis.'}]},
   {id:'0.99.1196',v:'0.99.1196',datum:'2027-01-01',titel:'Run Club',kurz:'Jugendrunde',punkte:[{t:'Unter Mehr kannst du Erinnerungen für Sonderkarten ein- und ausschalten.'}]},
@@ -68331,17 +68332,30 @@ var qrcode = function() {
   const key=u=>u?.role==='admin'&&!u.jugend_spieler&&u.active!==false&&!u.anfrage
     ?String(u.name||'').trim().normalize('NFC').toLowerCase():'';
   const person={
-    'albert klee':['Albert','Klee','Abteilungsleiter Fußball','albert','albert.klee@sv-moerlenbach.de','+49 176 63111991'],
-    'tobias jäger':['Tobias','Jäger','Stellv. Abteilungsleiter Fußball','tobias','tobias.jaeger@sv-moerlenbach.de','+49 178 8279547']
+    'albert klee':['Albert','Klee','Abteilungsleiter Fußball','albert','albert.klee@sv-moerlenbach.de'],
+    'tobias jäger':['Tobias','Jäger','Stellv. Abteilungsleiter Fußball','tobias','tobias.jaeger@sv-moerlenbach.de']
   }[key(user)];
   if(!Array.isArray(person))return;
-  const [vorname,nachname,funktion,bild,email,telefon]=person,uid=user.id,owner=key(user);
+  const [vorname,nachname,funktion,bild,email]=person,uid=user.id,owner=key(user);
   const valid=()=>modal.isConnected&&SVU?.id===uid&&!window.__svbcOut&&key(SVU)===owner;
   const open=document.createElement('button');
   open.type='button';open.dataset.vk='';open.className='btn';open.textContent='Meine Visitenkarte';
   modal.querySelector('.konto-kopf')?.after(open);
-  open.onclick=()=>{
+  open.onclick=async()=>{
     if(!valid()||document.querySelector('.sv-vk'))return;
+    let telefon,timer;
+    open.disabled=true;
+    open.textContent='Kontakt wird geladen …';
+    try{
+      const {data,error}=await Promise.race([SVB.sb.rpc('meine_vereinskarte'),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error()),8000)})]);
+      if(!valid()||!open.isConnected)return;
+      if(error||data?.konto!==uid||data.motiv!==bild||!/^\+49 [0-9]{3,4} [0-9]{6,9}$/.test(data.mobil))throw Error();
+      telefon=data.mobil;
+      open.textContent='Meine Visitenkarte';
+    }catch{
+      if(valid())open.textContent='Visitenkarte erneut laden';
+      return;
+    }finally{clearTimeout(timer);open.disabled=false}
     const card=SVKontakt.vcf({vorname,nachname,email,funktion,mobil:true,telefon:telefon?.replace(/ /g,''),url:'https://sv-moerlenbach.de/'}).replace('VERSION:3.0\r\n','VERSION:3.0\r\nORG:SV/BSC Mörlenbach\r\n');
     const dlg=document.createElement('dialog');
     dlg.className='sv-vk';dlg.setAttribute('aria-label','Meine Visitenkarte');

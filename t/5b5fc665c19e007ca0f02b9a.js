@@ -2342,17 +2342,30 @@
   const key=u=>u?.role==='admin'&&!u.jugend_spieler&&u.active!==false&&!u.anfrage
     ?String(u.name||'').trim().normalize('NFC').toLowerCase():'';
   const person={
-    'albert klee':['Albert','Klee','Abteilungsleiter Fußball','albert','albert.klee@sv-moerlenbach.de','+49 176 63111991'],
-    'tobias jäger':['Tobias','Jäger','Stellv. Abteilungsleiter Fußball','tobias','tobias.jaeger@sv-moerlenbach.de','+49 178 8279547']
+    'albert klee':['Albert','Klee','Abteilungsleiter Fußball','albert','albert.klee@sv-moerlenbach.de'],
+    'tobias jäger':['Tobias','Jäger','Stellv. Abteilungsleiter Fußball','tobias','tobias.jaeger@sv-moerlenbach.de']
   }[key(user)];
   if(!Array.isArray(person))return;
-  const [vorname,nachname,funktion,bild,email,telefon]=person,uid=user.id,owner=key(user);
+  const [vorname,nachname,funktion,bild,email]=person,uid=user.id,owner=key(user);
   const valid=()=>modal.isConnected&&SVU?.id===uid&&!window.__svbcOut&&key(SVU)===owner;
   const open=document.createElement('button');
   open.type='button';open.dataset.vk='';open.className='btn';open.textContent='Meine Visitenkarte';
   modal.querySelector('.konto-kopf')?.after(open);
-  open.onclick=()=>{
+  open.onclick=async()=>{
     if(!valid()||document.querySelector('.sv-vk'))return;
+    let telefon,timer;
+    open.disabled=true;
+    open.textContent='Kontakt wird geladen …';
+    try{
+      const {data,error}=await Promise.race([SVB.sb.rpc('meine_vereinskarte'),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error()),8000)})]);
+      if(!valid()||!open.isConnected)return;
+      if(error||data?.konto!==uid||data.motiv!==bild||!/^\+49 [0-9]{3,4} [0-9]{6,9}$/.test(data.mobil))throw Error();
+      telefon=data.mobil;
+      open.textContent='Meine Visitenkarte';
+    }catch{
+      if(valid())open.textContent='Visitenkarte erneut laden';
+      return;
+    }finally{clearTimeout(timer);open.disabled=false}
     const card=SVKontakt.vcf({vorname,nachname,email,funktion,mobil:true,telefon:telefon?.replace(/ /g,''),url:'https://sv-moerlenbach.de/'}).replace('VERSION:3.0\r\n','VERSION:3.0\r\nORG:SV/BSC Mörlenbach\r\n');
     const dlg=document.createElement('dialog');
     dlg.className='sv-vk';dlg.setAttribute('aria-label','Meine Visitenkarte');
