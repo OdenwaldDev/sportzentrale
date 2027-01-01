@@ -1895,6 +1895,7 @@ const ZH = { L:[], am:0, laedt:null, kanal:null, konto:null, verbunden:false, ab
 const zhE = s => (typeof svEsc === 'function' ? svEsc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])));
 function zhKonto(){
   return !window.__svbcOut&&typeof SVU!=='undefined'&&SVU?.id&&typeof canManage==='function'&&canManage()&&
+    (!window.SVBC?.user?.id||window.SVBC.user.id===SVU.id)&&
     (!window.__SVBC_USER?.id||window.__SVBC_USER.id===SVU.id)&&(!window.SVBC?.profile?.id||window.SVBC.profile.id===SVU.id)?SVU.id:null;
 }
 function zhSitzung(){

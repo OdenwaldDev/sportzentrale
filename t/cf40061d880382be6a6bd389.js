@@ -252,7 +252,10 @@ const SS_ZIEL = 'spielerstart.html#leitung';
 const ssE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function ssDarf(){ return typeof canManage === 'function' && canManage() && typeof SVB !== 'undefined' && !!SVB.sb; }
 function ssKonto(){
- return !window.__svbcOut&&typeof SVU!=='undefined'&&SVU?.id&&ssDarf()?SVU.id:null;
+ return !window.__svbcOut&&typeof SVU!=='undefined'&&SVU?.id&&ssDarf()&&
+  (!window.SVBC?.user?.id||window.SVBC.user.id===SVU.id)&&
+  (!window.SVBC?.profile?.id||window.SVBC.profile.id===SVU.id)&&
+  (!window.__SVBC_USER?.id||window.__SVBC_USER.id===SVU.id)?SVU.id:null;
 }
 async function ssLaden(neu){
  const uid=ssKonto();
@@ -282,6 +285,11 @@ function ssHomeZeigen(){
   let k = document.getElementById('ssHome');
   if(!SS.L.length || !ssKonto() || SS.uid!==ssKonto()){ if(k) k.remove(); return; }
   if(!k){ k = document.createElement('section'); k.id = 'ssHome'; k.className = 'card zh-karte ss-karte'; k.setAttribute('aria-label', 'Spieleranfragen'); home.appendChild(k); }
+  const owner=SS.uid;
+  k.onclick=e=>{
+    if(owner===ssKonto()&&owner===SS.uid&&k.isConnected)return;
+    e.preventDefault();e.stopPropagation();ssHomeZeigen();ssZahlZeigen();
+  };
   const n = SS.L.length;
   const html = `<div class="sechead" style="margin:0 0 6px">${n === 1 ? 'Spieleranfrage wartet' : n + ' Spieleranfragen warten'}</div>
     <div class="zh-liste">${SS.L.slice(0, 5).map(a => `<a class="zh-z ss-z" href="${ssAnfrageZiel(a.id)}" data-ss="${ssE(a.id)}"><span class="zh-av" aria-hidden="true">${ssE((String(a.name || '?').trim()[0] || '?').toUpperCase())}</span>

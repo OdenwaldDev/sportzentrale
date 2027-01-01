@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1228',v:'0.99.1228',datum:'2027-01-01',titel:'Spieleranfragen',kurz:'Startseite',punkte:[{t:'Lange Namen bleiben vollständig lesbar. Beim Kontowechsel werden alte Anfragen gesperrt.'}]},
   {id:'0.99.1227',v:'0.99.1227',datum:'2027-01-01',titel:'Vereinsleitung',kurz:'Neuigkeiten',punkte:[{t:'Die Uhrzeit steht neben dem Titel. So bleibt mehr Platz für Anfragen und Termine.'}]},
   {id:'0.99.1226',v:'0.99.1226',datum:'2027-01-01',titel:'Spielerfreigaben',kurz:'Kontowechsel',punkte:[{t:'Beim Wechsel der Anmeldung schließen sich offene Freigaben. Verspätete Antworten bleiben im alten Konto.'}]},
   {id:'0.99.1225',v:'0.99.1225',datum:'2027-01-01',titel:'Run Club',kurz:'GPS-Verlauf',punkte:[{t:'Die Karte lässt Punkte mit ungültiger GPS-Genauigkeit auch nach dem Wiederöffnen aus.'}]},
