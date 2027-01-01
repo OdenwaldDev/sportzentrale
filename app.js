@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1235', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1236', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21297,6 +21297,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1236',v:'0.99.1236',datum:'2027-01-01',titel:'Deine Reaktion',kurz:'Run Club',punkte:[{t:'Tippe erneut, um deine Reaktion zurückzunehmen. Halte gedrückt, um ein Emoji zu wählen. Unter Fotos siehst du nur Bildbeiträge.'}]},
   {id:'0.99.1235',v:'0.99.1235',datum:'2027-01-01',titel:'Nach dem Funkloch',kurz:'Run Club',punkte:[{t:'Die Laufkarte versucht es bei Netzrückkehr erneut. Nach der Health-Auswahl prüft die App nochmals, ob deine Uhr erreichbar ist.'}]},
   {id:'0.99.1234',v:'0.99.1234',datum:'2027-01-01',titel:'Deine nächste Sitzung',kurz:'Leitung',punkte:[{t:'Auf kleinen Bildschirmen stehen Zeit, Ort und Themenzahl getrennt. Die Tasten passen sich der verfügbaren Breite an.'}]},
   {id:'0.99.1233',v:'0.99.1233',datum:'2027-01-01',titel:'Spieleranfragen',kurz:'Kontowechsel',punkte:[{t:'Beim Wechsel der Anmeldung verschwinden offene Anfragen und persönliche Zugangslinks aus der bisherigen Ansicht.'}]},
@@ -88720,7 +88721,7 @@ const P696Spiel = (() => {
       (s.teilnahme||leitungKommentiert(s)?'<div class="p696sp-kommentarzeile"><input name="fk'+esc(x.id)+'" maxlength="280" autocomplete="off" enterkeyhint="send" aria-label="Kommentar zum Foto von '+esc(x.name)+'" placeholder="Kommentar"><button type="button" class="p696sp-knopf" data-spiel="fotokommentar" data-ref="'+esc(x.foto)+'" aria-label="Senden"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div>':'')+'</div>';
   }
   // 04 Verlauf mit Daumen. Jedes Ereignis genau einmal. Nie eine Route, nie wer gemeldet hat.
-  // „Alle“ ist der Standard und zeigt alles zusammen, neueste zuerst, geteilte Beiträge mitten in der Liste. „Fotos“ zeigt nur Bilder und Beiträge (Lukas, 29.12.2026).
+  // „Alle“ ist der Standard und zeigt alles zusammen, neueste zuerst, geteilte Beiträge mitten in der Liste. „Fotos“ zeigt ausschließlich Beiträge mit Foto.
   function spielVerlaufHtml(d,s){
     const vor=!!s.spiel?.vor_start,f=vor?'alle':s.filter||'alle',liste=gemeinsameFotos(s.spielverlauf?.eintraege||[]);
     const alle=vor?liste.filter(x=>rundenFoto(x)&&x.quelle==='aufgabe'):f==='fotos'?liste.filter(rundenFoto):
@@ -88757,7 +88758,7 @@ const P696Spiel = (() => {
         const weitere=(x.mitlaeufer||[]).map(row=>eintragRendern({...row,gruppenpacks:x.gruppenpacks},true)).join('');
         const bonus=(x.gruppenpacks||[]).filter(p=>p.mitlauf_id===x.mitlauf_id).map(p=>'<div class="rc-zeitbonus"><div><strong>'+esc(p.text||'Gemeinsam gelaufen')+'</strong><span style="--garn:'+GARN[p.stufe]+'">'+esc(STUFE[p.stufe])+'-Pack</span>'+verfallen(p)+'</div>'+evDaumen(s,p)+'</div>').join('');
         return (kompakt?'<details class="rc-partner-run"><summary><b>'+esc(x.name)+'</b><span>'+km(x.meter)+' km · '+dauer(x.sekunden)+'</span></summary>':'<li class="p696sp-k p696sp-ev einheit'+(x.status==='gestrichen'?' weg':'')+'">')+'<div class="p696sp-evhaupt">'+(kompakt?'':kopfz(mitlaufKopf(s,x),x)+'<div class="p696sp-evwert rc-effort '+(x.art==='sport'?'rc-gym':x.laufband?'rc-indoor':'rc-run')+'">'+was+'</div>')+kartenInfo+
-          '<div class="p696sp-marken">'+(x.pack?'<span class="p696sp-pmarke" style="--garn:'+GARN[x.pack.stufe]+'">'+esc(STUFE[x.pack.stufe].toUpperCase())+'-PACK</span>':'')+verfallen(x.pack)+marke(x)+(x.bild?'<button type="button" class="p696sp-beleg" data-spiel="nachweis" data-id="'+esc(x.einheit)+'">Nachweis</button>':'')+'</div>'+
+          '<div class="p696sp-marken">'+(x.pack?'<span class="p696sp-pmarke" style="--garn:'+GARN[x.pack.stufe]+'">'+esc(STUFE[x.pack.stufe].toUpperCase())+'-PACK</span>':'')+verfallen(x.pack)+(x.status==='geprueft'?'<span role="img" aria-label="Nachweis geprüft" style="color:var(--good,#a3e6ab)">✓</span>':marke(x))+(x.bild&&x.einheit?'<button type="button" class="p696sp-beleg" aria-label="Nachweis ansehen" data-spiel="nachweis" data-id="'+esc(x.einheit)+'"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg></button>':'')+'</div>'+
           (x.status==='gestrichen'&&x.grund?'<p class="p696sp-grund">Grund: '+esc(x.grund)+'</p>':'')+
           '<div class="p696sp-zeile zwischen unten"><span class="p696sp-leise klein">'+(x.art==='lauf'&&x.meter&&x.sekunden?'Schnitt '+schnitt(x.meter,x.sekunden)+' pro km':'')+'</span><span class="p696sp-zeile">'+melde(x)+daumen(x)+'</span></div>'+zeitziele(x)+bonus+'</div>'+
           team(x)+weitere+(kompakt?'</details>':'</li>');
@@ -88823,9 +88824,9 @@ const P696Spiel = (() => {
   // Nur im aktuellen Rundenstand. Keine Fotos im Geräte- oder Sitzungsspeicher.
   const feedLesen=new WeakMap();
   function feedAbruf(s,d,uid,rpc){
-    const alt=feedLesen.get(s);
-    if(alt&&alt.uid===uid&&alt.runde===d.id&&performance.now()<alt.bis)return alt.anfrage;
-    const slot={uid,runde:d.id,bis:performance.now()+15000};
+    const alt=feedLesen.get(s),fotos=s.filter==='fotos';
+    if(alt&&alt.fotos===fotos&&alt.uid===uid&&alt.runde===d.id&&performance.now()<alt.bis)return alt.anfrage;
+    const slot={uid,fotos,runde:d.id,bis:performance.now()+15000};
     feedLesen.set(s,slot);
     slot.anfrage=Promise.resolve().then(()=>{
       if(uid!==P696Tracker.owner()||states.get(d)!==s)throw Error();
@@ -88927,7 +88928,7 @@ const P696Spiel = (() => {
     if(!uid||(!s?.teilnahme&&!spielerBlick(d,s)))return;
     if(!box){
       if(s?.feedLaedt&&dlg.querySelector('[data-feed-laden]')&&navigator.onLine!==false)
-        void feedAbruf(s,d,uid,aktion=>P696Tracker.rpc('fitness_feed',{p_konto:uid,p_raum:null,p_lauf:d.id,p_aktion:aktion,p_daten:{}},uid)).catch(()=>{});
+        void feedAbruf(s,d,uid,aktion=>P696Tracker.rpc('fitness_feed',{p_konto:uid,p_raum:null,p_lauf:d.id,p_aktion:aktion,p_daten:s.filter==='fotos'?{nur_fotos:true}:{}},uid)).catch(()=>{});
       return;
     }
     // Unter „Alle“ stehen die Beiträge nach Uhrzeit zwischen den Einträgen, unter „Fotos“ gesammelt darüber
@@ -88936,7 +88937,7 @@ const P696Spiel = (() => {
     const rpc=async(aktion,daten={})=>{
       const schreiben=aktion!=='lesen'&&aktion!=='diskussion';
       if(schreiben)feedLesen.delete(s);
-      try{return await P696Tracker.rpc('fitness_feed',{p_konto:uid,p_raum:null,p_lauf:d.id,p_aktion:aktion,p_daten:daten},uid)}
+      try{return await P696Tracker.rpc('fitness_feed',{p_konto:uid,p_raum:null,p_lauf:d.id,p_aktion:aktion,p_daten:s.filter==='fotos'?{...daten,nur_fotos:true}:daten},uid)}
       finally{if(schreiben)feedLesen.delete(s)}
     };
     const namen=new Map();
@@ -88948,6 +88949,7 @@ const P696Spiel = (() => {
       const tag=misch?'li':'article';
       const teile=r.posts.map((x,i)=>{
         const bild=typeof x.bild==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(x.bild);
+        if(s.filter==='fotos'&&!bild)return '';
         const name=x.meins?'Du':esc(x.name);
         const initials=String(x.meins?'Du':x.name||'').trim().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]).join('').toUpperCase();
         const author='<div class="rc-author"><span aria-hidden="true">'+esc(initials)+'</span><b>'+name+'</b><time>'+esc(vorTxt(x.am))+'</time></div>';
@@ -88959,7 +88961,7 @@ const P696Spiel = (() => {
           (namen.has(String(x.id))?'<button type="button" data-jubelliste aria-label="Reaktionen anzeigen, '+Number(x.jubel)+'">'+Number(x.jubel)+'</button>':x.jubel?'<span>'+Number(x.jubel)+'</span>':'')+'</div>'+
           '<button type="button" data-discuss aria-label="Kommentare anzeigen, '+Number(x.antworten||0)+'"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M21 11.4a9 9 0 0 1-12.6 8.25L3 21l1.35-5.4A9 9 0 1 1 21 11.4Z"/></svg><span>'+(Number(x.antworten)||'')+'</span></button>'+
           (x.meins&&bild?'<button type="button" data-edit-caption>Bildtext</button>':'')+'</div></'+tag+'>';
-      });
+      }).filter(Boolean);
       if(misch)mischen(misch,teile,r.posts);
       box.innerHTML=(misch?'':teile.join(''))||(!teile.length&&!feed?.querySelector(misch?'.p696sp-ev':'.bonus')?'<p>Noch keine Beiträge. Teile das erste Foto mit deiner Runde.</p>':'');
       feedZaehler(dlg,d,s,r.posts);
@@ -89020,8 +89022,9 @@ const P696Spiel = (() => {
       if(!aktuell()||!b||b.disabled)return;
       b.disabled=true;
       try{
-        const emoji=P696Gemeinsam.takeReaction(b)||'👍';
-        const result=await rpc('jubel',{id:b.dataset.jubel,emoji});
+        const choice=P696Gemeinsam.takeReaction(b),emoji=choice||'👍';
+        const remove=!choice&&b.getAttribute('aria-pressed')==='true';
+        const result=await rpc('jubel',{id:b.dataset.jubel,...(remove?{an:false}:{emoji})});
         zeigen(result);
         if(aktuell()&&result.posts?.some(x=>String(x.id)===id&&x.applaudiert))
           reaktionsMoment([...feed.querySelectorAll('[data-post]')].find(x=>x.dataset.post===id),emoji);

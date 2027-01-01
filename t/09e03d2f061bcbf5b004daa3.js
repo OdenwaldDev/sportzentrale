@@ -1,4 +1,4 @@
-      });
+      }).filter(Boolean);
       if(misch)mischen(misch,teile,r.posts);
       box.innerHTML=(misch?'':teile.join(''))||(!teile.length&&!feed?.querySelector(misch?'.p696sp-ev':'.bonus')?'<p>Noch keine Beiträge. Teile das erste Foto mit deiner Runde.</p>':'');
       feedZaehler(dlg,d,s,r.posts);
@@ -59,8 +59,9 @@
       if(!aktuell()||!b||b.disabled)return;
       b.disabled=true;
       try{
-        const emoji=P696Gemeinsam.takeReaction(b)||'👍';
-        const result=await rpc('jubel',{id:b.dataset.jubel,emoji});
+        const choice=P696Gemeinsam.takeReaction(b),emoji=choice||'👍';
+        const remove=!choice&&b.getAttribute('aria-pressed')==='true';
+        const result=await rpc('jubel',{id:b.dataset.jubel,...(remove?{an:false}:{emoji})});
         zeigen(result);
         if(aktuell()&&result.posts?.some(x=>String(x.id)===id&&x.applaudiert))
           reaktionsMoment([...feed.querySelectorAll('[data-post]')].find(x=>x.dataset.post===id),emoji);

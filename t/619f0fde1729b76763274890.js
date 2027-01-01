@@ -1028,7 +1028,7 @@
       (s.teilnahme||leitungKommentiert(s)?'<div class="p696sp-kommentarzeile"><input name="fk'+esc(x.id)+'" maxlength="280" autocomplete="off" enterkeyhint="send" aria-label="Kommentar zum Foto von '+esc(x.name)+'" placeholder="Kommentar"><button type="button" class="p696sp-knopf" data-spiel="fotokommentar" data-ref="'+esc(x.foto)+'" aria-label="Senden"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div>':'')+'</div>';
   }
   // 04 Verlauf mit Daumen. Jedes Ereignis genau einmal. Nie eine Route, nie wer gemeldet hat.
-  // „Alle“ ist der Standard und zeigt alles zusammen, neueste zuerst, geteilte Beiträge mitten in der Liste. „Fotos“ zeigt nur Bilder und Beiträge (Lukas, 29.12.2026).
+  // „Alle“ ist der Standard und zeigt alles zusammen, neueste zuerst, geteilte Beiträge mitten in der Liste. „Fotos“ zeigt ausschließlich Beiträge mit Foto.
   function spielVerlaufHtml(d,s){
     const vor=!!s.spiel?.vor_start,f=vor?'alle':s.filter||'alle',liste=gemeinsameFotos(s.spielverlauf?.eintraege||[]);
     const alle=vor?liste.filter(x=>rundenFoto(x)&&x.quelle==='aufgabe'):f==='fotos'?liste.filter(rundenFoto):
@@ -1065,7 +1065,7 @@
         const weitere=(x.mitlaeufer||[]).map(row=>eintragRendern({...row,gruppenpacks:x.gruppenpacks},true)).join('');
         const bonus=(x.gruppenpacks||[]).filter(p=>p.mitlauf_id===x.mitlauf_id).map(p=>'<div class="rc-zeitbonus"><div><strong>'+esc(p.text||'Gemeinsam gelaufen')+'</strong><span style="--garn:'+GARN[p.stufe]+'">'+esc(STUFE[p.stufe])+'-Pack</span>'+verfallen(p)+'</div>'+evDaumen(s,p)+'</div>').join('');
         return (kompakt?'<details class="rc-partner-run"><summary><b>'+esc(x.name)+'</b><span>'+km(x.meter)+' km · '+dauer(x.sekunden)+'</span></summary>':'<li class="p696sp-k p696sp-ev einheit'+(x.status==='gestrichen'?' weg':'')+'">')+'<div class="p696sp-evhaupt">'+(kompakt?'':kopfz(mitlaufKopf(s,x),x)+'<div class="p696sp-evwert rc-effort '+(x.art==='sport'?'rc-gym':x.laufband?'rc-indoor':'rc-run')+'">'+was+'</div>')+kartenInfo+
-          '<div class="p696sp-marken">'+(x.pack?'<span class="p696sp-pmarke" style="--garn:'+GARN[x.pack.stufe]+'">'+esc(STUFE[x.pack.stufe].toUpperCase())+'-PACK</span>':'')+verfallen(x.pack)+marke(x)+(x.bild?'<button type="button" class="p696sp-beleg" data-spiel="nachweis" data-id="'+esc(x.einheit)+'">Nachweis</button>':'')+'</div>'+
+          '<div class="p696sp-marken">'+(x.pack?'<span class="p696sp-pmarke" style="--garn:'+GARN[x.pack.stufe]+'">'+esc(STUFE[x.pack.stufe].toUpperCase())+'-PACK</span>':'')+verfallen(x.pack)+(x.status==='geprueft'?'<span role="img" aria-label="Nachweis geprüft" style="color:var(--good,#a3e6ab)">✓</span>':marke(x))+(x.bild&&x.einheit?'<button type="button" class="p696sp-beleg" aria-label="Nachweis ansehen" data-spiel="nachweis" data-id="'+esc(x.einheit)+'"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg></button>':'')+'</div>'+
           (x.status==='gestrichen'&&x.grund?'<p class="p696sp-grund">Grund: '+esc(x.grund)+'</p>':'')+
           '<div class="p696sp-zeile zwischen unten"><span class="p696sp-leise klein">'+(x.art==='lauf'&&x.meter&&x.sekunden?'Schnitt '+schnitt(x.meter,x.sekunden)+' pro km':'')+'</span><span class="p696sp-zeile">'+melde(x)+daumen(x)+'</span></div>'+zeitziele(x)+bonus+'</div>'+
           team(x)+weitere+(kompakt?'</details>':'</li>');
@@ -1131,9 +1131,9 @@
   // Nur im aktuellen Rundenstand. Keine Fotos im Geräte- oder Sitzungsspeicher.
   const feedLesen=new WeakMap();
   function feedAbruf(s,d,uid,rpc){
-    const alt=feedLesen.get(s);
-    if(alt&&alt.uid===uid&&alt.runde===d.id&&performance.now()<alt.bis)return alt.anfrage;
-    const slot={uid,runde:d.id,bis:performance.now()+15000};
+    const alt=feedLesen.get(s),fotos=s.filter==='fotos';
+    if(alt&&alt.fotos===fotos&&alt.uid===uid&&alt.runde===d.id&&performance.now()<alt.bis)return alt.anfrage;
+    const slot={uid,fotos,runde:d.id,bis:performance.now()+15000};
     feedLesen.set(s,slot);
     slot.anfrage=Promise.resolve().then(()=>{
       if(uid!==P696Tracker.owner()||states.get(d)!==s)throw Error();
@@ -1235,7 +1235,7 @@
     if(!uid||(!s?.teilnahme&&!spielerBlick(d,s)))return;
     if(!box){
       if(s?.feedLaedt&&dlg.querySelector('[data-feed-laden]')&&navigator.onLine!==false)
-        void feedAbruf(s,d,uid,aktion=>P696Tracker.rpc('fitness_feed',{p_konto:uid,p_raum:null,p_lauf:d.id,p_aktion:aktion,p_daten:{}},uid)).catch(()=>{});
+        void feedAbruf(s,d,uid,aktion=>P696Tracker.rpc('fitness_feed',{p_konto:uid,p_raum:null,p_lauf:d.id,p_aktion:aktion,p_daten:s.filter==='fotos'?{nur_fotos:true}:{}},uid)).catch(()=>{});
       return;
     }
     // Unter „Alle“ stehen die Beiträge nach Uhrzeit zwischen den Einträgen, unter „Fotos“ gesammelt darüber
@@ -1244,7 +1244,7 @@
     const rpc=async(aktion,daten={})=>{
       const schreiben=aktion!=='lesen'&&aktion!=='diskussion';
       if(schreiben)feedLesen.delete(s);
-      try{return await P696Tracker.rpc('fitness_feed',{p_konto:uid,p_raum:null,p_lauf:d.id,p_aktion:aktion,p_daten:daten},uid)}
+      try{return await P696Tracker.rpc('fitness_feed',{p_konto:uid,p_raum:null,p_lauf:d.id,p_aktion:aktion,p_daten:s.filter==='fotos'?{...daten,nur_fotos:true}:daten},uid)}
       finally{if(schreiben)feedLesen.delete(s)}
     };
     const namen=new Map();
@@ -1256,6 +1256,7 @@
       const tag=misch?'li':'article';
       const teile=r.posts.map((x,i)=>{
         const bild=typeof x.bild==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(x.bild);
+        if(s.filter==='fotos'&&!bild)return '';
         const name=x.meins?'Du':esc(x.name);
         const initials=String(x.meins?'Du':x.name||'').trim().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]).join('').toUpperCase();
         const author='<div class="rc-author"><span aria-hidden="true">'+esc(initials)+'</span><b>'+name+'</b><time>'+esc(vorTxt(x.am))+'</time></div>';
