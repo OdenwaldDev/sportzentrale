@@ -502,7 +502,8 @@ if(typeof sc4MarktBar==='function'){
 /* Spieltag und Mannschaft teilen die Analyse, der Rückweg bleibt beim gewählten Spiel. */
 const s119Spiel={von:null,fokus:null};
 function s119DarfAnalyse(){
-  return !!SVU?.id&&!window.__svbcOut&&svTabAllowed('gegner')&&canScout();
+  return !!SVU?.id&&!window.__svbcOut&&[window.SVBC?.user?.id,window.SVBC?.profile?.id,window.__SVBC_USER?.id]
+    .every(id=>!id||id===SVU.id)&&svTabAllowed('gegner')&&canScout();
 }
 function s119SpieleRecht(){
   return svTabAllowed('training')&&svrSubOk('training:games')&&svrSubOk('training:gnext');
@@ -544,7 +545,7 @@ function s119Spieltag(){
     b.type='button';b.dataset.sp119=spiel.id;b.textContent='Gegneranalyse';
     b.setAttribute('aria-label','Gegneranalyse gegen '+g.gegner+' öffnen');
     b.onclick=()=>{
-      if(C.ich.id!==SVU?.id||!svTabAllowed('sptag'))return;
+      if(!b.isConnected||SPT.C!==C||C.ich.id!==SVU?.id||!svTabAllowed('sptag'))return;
       s119Oeffnen('sptag',team,s119Partie(team,daten));
     };
     if(!b.isConnected)el.append(b);
@@ -572,10 +573,21 @@ if(typeof sv40ZurAnalyse==='function'){
     if(spiel)s119Oeffnen('training',team,spiel);
     else sv40AnalyseModal(g);
   };
+  function bindeSpiel(el,g){
+    const uid=SVU?.id,team=sv40Sub();
+    el.onclick=()=>{
+      if(!el.isConnected||!uid||uid!==SVU?.id||team!==sv40Sub()||svCurTab()!=='training'||!s119DarfAnalyse()||!s119SpieleRecht())return;
+      const aktuell=sv40Kommend(trToday()).find(f=>f.d===g.d&&f.zeit===g.zeit&&f.heim===g.heim&&f.gegner===g.gegner);
+      if(aktuell)sv40ZurAnalyse(aktuell);
+    };
+  }
   const analyse119=sv40Analyse;
   sv40Analyse=function(box,g){
     if(!s119DarfAnalyse()||!s119SpieleRecht())return;
-    return analyse119.apply(this,arguments);
+    const result=analyse119.apply(this,arguments);
+    const button=box.querySelector('[data-sv40ganz]');
+    if(button)bindeSpiel(button,g);
+    return result;
   };
   const gegner119=sv40Gegner;
   sv40Gegner=function(d,name){
@@ -591,8 +603,9 @@ if(typeof sv40ZurAnalyse==='function'){
     const r=next119.apply(this,arguments),games=sv40Kommend(trToday()),team=sv40Sub();
     const darf=s119DarfAnalyse()&&s119SpieleRecht();
     B.querySelectorAll('[data-sv40g]').forEach(row=>{
-      if(!darf){row.onclick=null;row.removeAttribute('title');row.removeAttribute('data-sv40g');return;}
-      const g=games[row.dataset.sv40g];if(!g)return;
+      const g=games[row.dataset.sv40g];
+      if(!darf||!g){row.onclick=null;row.removeAttribute('title');row.removeAttribute('data-sv40g');return;}
+      bindeSpiel(row,g);
       row.tabIndex=0;
       row.onkeydown=e=>{if(e.target===row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();row.click();}};
       const spiel=s119Partie(team,g);if(spiel)s119Fokus(row,spiel.id);

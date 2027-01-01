@@ -245,13 +245,30 @@ async function sv40Analyse(box,g){
     const n=card.querySelector('p.note.small'); if(n&&rows.length)n.append(' Ein Spiel antippen öffnet die Gegneranalyse.');
   }catch(e){ console.warn('Gegneranalyse',e); }
   return r; }; }
-// gleiche Reihenfolge wie svmViewKommend
+// Tabelle und Analyse müssen dieselben Spiele in derselben Reihenfolge verwenden.
 function sv40Kommend(t){
-  const key0=(window.VEREIN&&VEREIN.texte&&VEREIN.texte.fde_schluessel)||'', key=key0&&mnCtx()==='2'?key0+'ii':key0, G=new Map();
-  svm31Plan().filter(g=>svmPlanD(g)>=t).forEach(g=>{ const d=svmPlanD(g); G.set(d+'|A',{d,zeit:String(g.anstoss).slice(11,16),heim:g.heim,gegner:g.gegner}); });
-  try{ if(typeof SP!=='undefined'&&SP.loaded&&key)(SP.fx||[]).filter(f=>f.datum>=t&&(f.heim_key===key||f.gast_key===key)).forEach(f=>{ const k=f.datum+'|'+(f.sub||'A');
-      if(G.has(k))return; G.set(k,{d:f.datum,zeit:(f.zeit||'').slice(0,5),heim:f.heim_key===key,gegner:f.heim_key===key?f.gast:f.heim}); }); }catch(e){}
-  return [...G.values()].sort((a,b)=>a.d.localeCompare(b.d)||(a.zeit||'').localeCompare(b.zeit||'')).slice(0,40);
+  const base=window.VEREIN?.texte?.fde_schluessel;
+  const key=base&&mnCtx()==='2'?base+'ii':base;
+  const games=new Map();
+  function add(g){
+    // Auch ein Rückspiel gegen denselben Gegner kann am selben Tag stattfinden.
+    const id=JSON.stringify([g.d,g.zeit,g.team,g.heim,sv40Key(g.gegner)]);
+    const old=games.get(id);
+    if(!old){games.set(id,g);return;}
+    if(old.q==='FuPa'&&g.q==='fussball.de')old.q+=' + fussball.de';
+  }
+  for(const g of svm31Plan()){
+    const d=svmPlanD(g);
+    if(d>=t)add({d,zeit:String(g.anstoss).slice(11,16),team:'A',heim:g.heim,gegner:g.gegner,wb:g.wettbewerb||'',st:g.spieltag,q:'FuPa',url:g.quelle});
+  }
+  if(key&&typeof SP!=='undefined'&&SP.loaded&&Array.isArray(SP.fx)){
+    for(const f of SP.fx){
+      if(!f?.datum||f.datum<t||(f.heim_key!==key&&f.gast_key!==key))continue;
+      const heim=f.heim_key===key;
+      add({d:f.datum,zeit:String(f.zeit||'').slice(0,5),team:f.sub||'A',heim,gegner:heim?f.gast:f.heim,wb:f.wettbewerb||'',q:'fussball.de'});
+    }
+  }
+  return [...games.values()].sort((a,b)=>a.d.localeCompare(b.d)||a.zeit.localeCompare(b.zeit)).slice(0,40);
 }
 function sv40HistBind(hist,key,name,team){
   const s=hist.querySelector('[data-sv40ns]'); if(s)s.onclick=async()=>{ const t=hist.querySelector('[data-sv40nt]'), v=(t.value||'').trim(); if(!v)return; s.disabled=true;

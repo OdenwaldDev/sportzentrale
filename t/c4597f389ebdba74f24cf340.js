@@ -196,11 +196,7 @@ function svmViewKommend(B){
   if(need)svmPlanLoad(()=>{ if(svCurTab()==='training'&&TR.view==='gnext')trRender(); });
   if(typeof SP!=='undefined'&&!SP.loaded&&typeof spLoad==='function'&&typeof canScout==='function'&&canScout())mnLoadOnce('sp22',()=>spLoad(),mnRerender('gnext'));
   if(typeof SV91!=='undefined'&&!SV91.loaded&&typeof sv91Load==='function'&&canTraining())mnLoadOnce('u22',()=>sv91Load(),mnRerender('gnext'));
-  const t=trToday(), key0=(window.VEREIN&&VEREIN.texte&&VEREIN.texte.fde_schluessel)||'', key=key0&&mnCtx()==='2'?key0+'ii':key0, G=new Map();
-  svm31Plan().filter(g=>svmPlanD(g)>=t).forEach(g=>{ const d=svmPlanD(g); G.set(d+'|A',{d,zeit:String(g.anstoss).slice(11,16),team:'A',heim:g.heim,gegner:g.gegner,wb:g.wettbewerb||'',st:g.spieltag,q:'FuPa',url:g.quelle}); });
-  try{ if(typeof SP!=='undefined'&&SP.loaded&&key)(SP.fx||[]).filter(f=>f.datum>=t&&(f.heim_key===key||f.gast_key===key)).forEach(f=>{ const k=f.datum+'|'+(f.sub||'A');
-      if(G.has(k)){ G.get(k).q+=' + fussball.de'; return; } G.set(k,{d:f.datum,zeit:(f.zeit||'').slice(0,5),team:f.sub||'A',heim:f.heim_key===key,gegner:f.heim_key===key?f.gast:f.heim,wb:f.wettbewerb||'',q:'fussball.de'}); }); }catch(e){}
-  const L=[...G.values()].sort((a,b)=>a.d.localeCompare(b.d)||(a.zeit||'').localeCompare(b.zeit||'')).slice(0,40);
+  const L=sv40Kommend(trToday());
   const sq=trSquad(), fehlt=d=>{ let n=0; const names=[]; sq.forEach(p=>{ const ab=typeof SV91!=='undefined'&&SV91.loaded&&SV91.abw.some(a=>a.player_id===p.id&&a.von<=d&&d<=a.bis);
       const inj=(TR.st.injuries||[]).some(i=>i.p===p.id&&i.b<=d&&(!i.z||i.z>d)&&(!i.pr||i.pr>d)); if(ab||inj){ n++; names.push(p.name.split(' ')[0]+(inj?' 🩹':'')); } }); return {n,names}; };
   const lade=(need||SVM.planBusy)&&!SVM.plan;
