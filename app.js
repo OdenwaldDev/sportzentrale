@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1217', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1218', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21272,6 +21272,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1218',v:'0.99.1218',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Social Pump',punkte:[{t:'Beim Zurückkehren aktualisiert sich der Treff. Offene Eingaben bleiben beim selben Konto erhalten.'}]},
   {id:'0.99.1217',v:'0.99.1217',datum:'2027-01-01',titel:'Health',kurz:'Kontowechsel',punkte:[{t:'Beim Kontowechsel schließt sich der offene Gesundheitsverlauf.'}]},
   {id:'0.99.1216',v:'0.99.1216',datum:'2027-01-01',titel:'Vereinsfinanzen',kurz:'App-Wechsel',punkte:[{t:'Die Finanzansicht blendet Beträge beim Wechsel in den Hintergrund aus.'}]},
   {id:'0.99.1215',v:'0.99.1215',datum:'2027-01-01',titel:'Verein',kurz:'Studio und Aufgaben',punkte:[{t:'Das Kamerabild führt zu den Veranstaltungsfotos. Aufgaben und Partner zeigen bei Ladefehlern dieselbe Aktion.'}]},
@@ -81213,22 +81214,33 @@ async function fwTreffpunkt(ziel,meldung,planen=false){
  const guard=setInterval(()=>{if(!valid())box.close()},500);
  let snapshot='',resume=false,epoch=0,poll=null;
  const offlineDrafts=new Map();
- let retryRead=false;
+ let retryRead=false,paused=false,away=false,inactive=false;
+ const suspended=()=>paused||away||inactive||document.hidden;
+ const lifecycle=['pagehide','pageshow','sv-native-pause','sv-native-resume','sv-app-active'];
  function refreshVisible(){
-  if(!pending&&!poll&&valid()&&!document.hidden&&(snapshot||retryRead))void load('lesen',{},true);
+  if(!pending&&!poll&&valid()&&!suspended()&&(snapshot||retryRead))void load('lesen',{},true);
  }
  function online(){if(retryRead)refreshVisible()}
  window.addEventListener('online',online);
  const pulse=setInterval(refreshVisible,30000);
- function visibility(){
-  if(!valid())return;
-  if(document.hidden){
+ function visibility(e){
+  if(!valid()){box.close();return}
+  if(e.type==='pagehide')away=true;
+  if(e.type==='pageshow')away=false;
+  if(e.type==='sv-native-pause')paused=true;
+  if(e.type==='sv-native-resume')paused=false;
+  if(e.type==='sv-app-active')inactive=e.detail===false;
+  if(suspended()){
+   presence.inert=true;presence.style.setProperty('display','none','important');
+   body.style.setProperty('display','none','important');
    epoch++;poll?.abort();poll=null;resume=true;body.style.visibility='hidden';body.inert=true;
    note.textContent='';
   }else if(resume&&!pending)void load();
  }
+ for(const type of lifecycle)window.addEventListener(type,visibility);
  document.addEventListener('visibilitychange',visibility);
  box.onclose=()=>{
+  for(const type of lifecycle)window.removeEventListener(type,visibility);
   window.removeEventListener('online',online);offlineDrafts.clear();
   document.removeEventListener('visibilitychange',visibility);clearInterval(guard);clearInterval(pulse);poll?.abort();box.remove();
  };
@@ -81534,7 +81546,7 @@ async function fwTreffpunkt(ziel,meldung,planen=false){
  }
  let pending=false;
  async function load(p_aktion='lesen',p_daten={},quiet=false){
-  if(pending||!valid())return;
+  if(pending||!valid()||suspended())return;
   const current=epoch,refresh=(resume||quiet||retryRead)&&p_aktion==='lesen';
   resume=false;
   const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),10000);
@@ -81596,12 +81608,16 @@ async function fwTreffpunkt(ziel,meldung,planen=false){
    if(quiet){if(poll===ac)poll=null}
    else{
     pending=false;
-    if(valid()&&resume){if(!document.hidden)void load()}
-    else{body.inert=false;body.style.visibility=''}
+    if(!valid())box.close();
+    else if(resume){if(!suspended())void load()}
+    else if(!suspended()){
+     presence.inert=false;presence.style.removeProperty('display');
+     body.style.removeProperty('display');body.inert=false;body.style.visibility='';
+    }
    }
   }
  }
- await load();
+ if(document.hidden)visibility({type:'open'});else await load();
 }
 
 function fwFotoImpuls(parent,uid,training={}){

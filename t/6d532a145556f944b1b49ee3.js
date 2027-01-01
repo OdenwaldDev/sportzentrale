@@ -207,22 +207,33 @@ async function fwTreffpunkt(ziel,meldung,planen=false){
  const guard=setInterval(()=>{if(!valid())box.close()},500);
  let snapshot='',resume=false,epoch=0,poll=null;
  const offlineDrafts=new Map();
- let retryRead=false;
+ let retryRead=false,paused=false,away=false,inactive=false;
+ const suspended=()=>paused||away||inactive||document.hidden;
+ const lifecycle=['pagehide','pageshow','sv-native-pause','sv-native-resume','sv-app-active'];
  function refreshVisible(){
-  if(!pending&&!poll&&valid()&&!document.hidden&&(snapshot||retryRead))void load('lesen',{},true);
+  if(!pending&&!poll&&valid()&&!suspended()&&(snapshot||retryRead))void load('lesen',{},true);
  }
  function online(){if(retryRead)refreshVisible()}
  window.addEventListener('online',online);
  const pulse=setInterval(refreshVisible,30000);
- function visibility(){
-  if(!valid())return;
-  if(document.hidden){
+ function visibility(e){
+  if(!valid()){box.close();return}
+  if(e.type==='pagehide')away=true;
+  if(e.type==='pageshow')away=false;
+  if(e.type==='sv-native-pause')paused=true;
+  if(e.type==='sv-native-resume')paused=false;
+  if(e.type==='sv-app-active')inactive=e.detail===false;
+  if(suspended()){
+   presence.inert=true;presence.style.setProperty('display','none','important');
+   body.style.setProperty('display','none','important');
    epoch++;poll?.abort();poll=null;resume=true;body.style.visibility='hidden';body.inert=true;
    note.textContent='';
   }else if(resume&&!pending)void load();
  }
+ for(const type of lifecycle)window.addEventListener(type,visibility);
  document.addEventListener('visibilitychange',visibility);
  box.onclose=()=>{
+  for(const type of lifecycle)window.removeEventListener(type,visibility);
   window.removeEventListener('online',online);offlineDrafts.clear();
   document.removeEventListener('visibilitychange',visibility);clearInterval(guard);clearInterval(pulse);poll?.abort();box.remove();
  };
@@ -528,7 +539,7 @@ async function fwTreffpunkt(ziel,meldung,planen=false){
  }
  let pending=false;
  async function load(p_aktion='lesen',p_daten={},quiet=false){
-  if(pending||!valid())return;
+  if(pending||!valid()||suspended())return;
   const current=epoch,refresh=(resume||quiet||retryRead)&&p_aktion==='lesen';
   resume=false;
   const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),10000);
@@ -590,12 +601,16 @@ async function fwTreffpunkt(ziel,meldung,planen=false){
    if(quiet){if(poll===ac)poll=null}
    else{
     pending=false;
-    if(valid()&&resume){if(!document.hidden)void load()}
-    else{body.inert=false;body.style.visibility=''}
+    if(!valid())box.close();
+    else if(resume){if(!suspended())void load()}
+    else if(!suspended()){
+     presence.inert=false;presence.style.removeProperty('display');
+     body.style.removeProperty('display');body.inert=false;body.style.visibility='';
+    }
    }
   }
  }
- await load();
+ if(document.hidden)visibility({type:'open'});else await load();
 }
 
 function fwFotoImpuls(parent,uid,training={}){
@@ -1499,7 +1514,3 @@ function dgaAusAdresse(h){ const m = /^#?ausgabe=([a-z0-9-]{1,60})$/.exec(String
     else if(Date.now() - t0 < 90000) setTimeout(los, 400); };
   los(); return true; }
 if(typeof svZiel === 'function'){ const _zz162 = svZiel; svZiel = function(h){ if(dgaAusAdresse(h)) return Promise.resolve(true); return _zz162.apply(this, arguments); }; }
-window.addEventListener('hashchange', e => { const h = String(e.newURL || '').replace(/^[^#]*/, ''); if(dgaAusAdresse(h)){ try{ history.replaceState(history.state, '', location.pathname + location.search); }catch(x){} } });
-if(/^#ausgabe=/.test(location.hash)) dgaAusAdresse(location.hash);
-
-(function(){var s=document.createElement('style');s.textContent="/* Ausgabe der Drop-Ware, Anthrazit */\nhtml.dga-offen{overflow:hidden}\n#dgaVoll{position:fixed;inset:0;z-index:55;background:#1d2422;color:#f1f5ef;display:flex;flex-direction:column;font-family:inherit}\n#dgaVoll header{display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 14px 8px}\n#dgaVoll h2{margin:0;font-size:20px}\n#dgaVoll header p{margin:0;color:#bed0c4;font-size:13px}\nhtml body:not(#_) #dgaVoll .dga-zu{min-height:44px;min-width:44px;background:transparent!important;color:#f1f5ef!important;border:1px solid rgba(193,225,209,.14)!important;border-radius:12px;padding:0 12px;font:inherit;cursor:pointer}\n#dgaVoll .dga-kopf{padding:0 14px 10px;display:grid;gap:8px;border-bottom:1px solid rgba(193,225,209,.14)}\n#dgaVoll .dga-zahl{margin:0;font-size:15px}\n#dgaVoll .dga-zahl b{font-size:22px;color:#bbd9b4}\n#dgaVoll .dga-rot{color:#ffb27a}\n#dgaVoll .dga-balken{height:6px;border-radius:3px;background:#2e3a36;overflow:hidden}\n#dgaVoll .dga-balken i{display:block;height:100%;background:#bbd9b4;transition:width .3s}\nhtml body:not(#_) #dgaVoll .dga-such{min-height:46px;border-radius:12px;background:#26312e!important;color:#f1f5ef!important;border:1px solid rgba(193,225,209,.2)!important;padding:0 14px;font:inherit;font-size:16px}\n#dgaVoll .dga-chips{display:flex;gap:6px;flex-wrap:wrap}\nhtml body:not(#_) #dgaVoll .dga-chips button{min-height:40px;border-radius:20px;padding:0 14px;background:transparent!important;color:#bed0c4!important;border:1px solid rgba(193,225,209,.2)!important;font:inherit;font-size:14px;cursor:pointer}\nhtml body:not(#_) #dgaVoll .dga-chips button.on{background:#34453e!important;color:#f1f5ef!important;border-color:#bbd9b4!important}\n#dgaVoll .dga-liste{list-style:none;margin:0;padding:6px 10px calc(30px + env(safe-area-inset-bottom));overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch}\n#dgaVoll .dga-b{padding:12px 6px 4px;color:#7f948a;font-weight:700;font-size:13px}\n#dgaVoll .dga-z{display:flex;align-items:center;gap:12px;padding:8px 6px;border-bottom:1px solid rgba(193,225,209,.08)}\n#dgaVoll .dga-z.da .dga-t b{color:#9fb3a8;text-decoration:line-through;text-decoration-color:rgba(187,217,180,.5)}\nhtml body:not(#_) #dgaVoll .dga-haken{flex:0 0 52px;width:52px;height:52px;border-radius:14px;background:transparent!important;border:2px solid rgba(193,225,209,.35)!important;color:#1d2422!important;font-size:26px;font-weight:800;cursor:pointer;padding:0}\nhtml body:not(#_) #dgaVoll .dga-z.da .dga-haken{background:#bbd9b4!important;border-color:#bbd9b4!important}\n#dgaVoll .dga-t{flex:1;min-width:0;display:grid;gap:3px}\n#dgaVoll .dga-t b{font-size:16px;overflow-wrap:anywhere}\n#dgaVoll .dga-gr{display:flex;gap:4px;flex-wrap:wrap}\n#dgaVoll .dga-gr i{font-style:normal;font-size:13px;font-weight:700;padding:2px 8px;border-radius:8px;background:#2e3a36;color:#f1f5ef}\n#dgaVoll .dga-t small{color:#8fa298;font-size:12px}\n#dgaVoll .dga-ok{color:#bbd9b4;font-size:13px;flex:0 0 auto}\nhtml body:not(#_) #dgaVoll .dga-offen{flex:0 0 auto;min-height:44px;max-width:130px;border-radius:12px;background:rgba(255,135,49,.12)!important;color:#ffb27a!important;border:1px solid rgba(255,135,49,.5)!important;font:inherit;font-size:13px;font-weight:700;padding:4px 10px;cursor:pointer;display:grid;text-align:center}\n#dgaVoll .dga-offen small{font-weight:400;font-size:11px}\n#dgaVoll .dga-leer{padding:30px 10px;text-align:center;color:#bed0c4}\n.dga-start{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0}\n.dga-start span{color:var(--muted,#bed0c4);font-size:13px}\n\n/* je Person: Anzahl vor den Größen */\n#dgaVoll .dga-gr em{font-style:normal;font-weight:600;margin-right:6px;opacity:.85}\n";document.head.appendChild(s);})();

@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1218',v:'0.99.1218',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Social Pump',punkte:[{t:'Beim Zurückkehren aktualisiert sich der Treff. Offene Eingaben bleiben beim selben Konto erhalten.'}]},
   {id:'0.99.1217',v:'0.99.1217',datum:'2027-01-01',titel:'Health',kurz:'Kontowechsel',punkte:[{t:'Beim Kontowechsel schließt sich der offene Gesundheitsverlauf.'}]},
   {id:'0.99.1216',v:'0.99.1216',datum:'2027-01-01',titel:'Vereinsfinanzen',kurz:'App-Wechsel',punkte:[{t:'Die Finanzansicht blendet Beträge beim Wechsel in den Hintergrund aus.'}]},
   {id:'0.99.1215',v:'0.99.1215',datum:'2027-01-01',titel:'Verein',kurz:'Studio und Aufgaben',punkte:[{t:'Das Kamerabild führt zu den Veranstaltungsfotos. Aufgaben und Partner zeigen bei Ladefehlern dieselbe Aktion.'}]},
