@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1181', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1182', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21148,6 +21148,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1182',v:'0.99.1182',datum:'2027-01-01',titel:'Health',kurz:'Deine Woche',punkte:[{t:'Tippe bei Schlaf oder Ruhepuls auf einen früheren Tag. Ab vier vorherigen Messwerten siehst du den Vergleich.',r:'team'}]},
   {id:'0.99.1181',v:'0.99.1181',datum:'2027-01-01',titel:'Run Club',kurz:'Sonderkarten',punkte:[{t:'Jugend · Bei Verbindungsproblemen kannst du die Karte direkt nach dem Lauf erneut prüfen.',r:'team'}]},
   {id:'0.99.1180',v:'0.99.1180',datum:'2027-01-01',titel:'Run Club',kurz:'Drei Könige',punkte:[{t:'Drei Könige am 6. Januar · ab 1.869 m bis 8:30 min/km, ab 5 km bis 11:00 min/km.',r:'team'},{t:'Starte deinen Lauf ohne Wertung direkt unter dem Mannschaftsziel.',r:'team'}]},
   {id:'0.99.1179',v:'0.99.1179',datum:'2027-01-01',titel:'Mörlini',kurz:'Dein Sammelheft',punkte:[{t:'Alle Sammelseiten bleiben im Heft. Booster findest du auf dem Tisch oder der Bank.',r:'team'},{t:'Starte deinen Lauf direkt im Club und wähle Solo oder Gruppe.',r:'team'}]},
@@ -47202,8 +47203,11 @@ function hzLeereWocheBestaetigt(missing){
     else if(key==='energy'&&data.consistentOrigin===false)insight.textContent=hzQuellenHinweis(key);
     else if(measures[key][2])insight.textContent=measures[key][2];
     else if(sleep?data.consistentOrigin!==true:key==='rest'&&data.consistentOrigin===false)insight.textContent=hzQuellenHinweis(key);
-    else if(i===6)insight.innerHTML=(pending?'<p>Vorläufiger Stand. Der Zeitraum endet heute um 12 Uhr.</p>':'')+fwVergleich(days,key,now);
-    else insight.textContent=!sleep?'Tageswert aus '+(os==='ios'?'Apple Health':'Health Connect')+'. Kein Live-Puls.':'Aufgezeichneter Schlaf einschließlich möglicher Ruhephasen am Tag.';
+    else {
+     const comparison=fwVergleich(days,key,now,i);
+     if(comparison)insight.innerHTML=(pending?'<p>Vorläufiger Stand. Der Zeitraum endet heute um 12 Uhr.</p>':'')+comparison;
+     else insight.textContent=sleep?'Aufgezeichneter Schlaf einschließlich möglicher Ruhephasen am Tag.':'Tageswert aus '+(os==='ios'?'Apple Health':'Health Connect')+'. Kein Live-Puls.';
+    }
     [...chart.children].forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)));
    }
    days.forEach((n,i)=>{

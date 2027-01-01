@@ -526,8 +526,11 @@ function hzLeereWocheBestaetigt(missing){
     else if(key==='energy'&&data.consistentOrigin===false)insight.textContent=hzQuellenHinweis(key);
     else if(measures[key][2])insight.textContent=measures[key][2];
     else if(sleep?data.consistentOrigin!==true:key==='rest'&&data.consistentOrigin===false)insight.textContent=hzQuellenHinweis(key);
-    else if(i===6)insight.innerHTML=(pending?'<p>Vorläufiger Stand. Der Zeitraum endet heute um 12 Uhr.</p>':'')+fwVergleich(days,key,now);
-    else insight.textContent=!sleep?'Tageswert aus '+(os==='ios'?'Apple Health':'Health Connect')+'. Kein Live-Puls.':'Aufgezeichneter Schlaf einschließlich möglicher Ruhephasen am Tag.';
+    else {
+     const comparison=fwVergleich(days,key,now,i);
+     if(comparison)insight.innerHTML=(pending?'<p>Vorläufiger Stand. Der Zeitraum endet heute um 12 Uhr.</p>':'')+comparison;
+     else insight.textContent=sleep?'Aufgezeichneter Schlaf einschließlich möglicher Ruhephasen am Tag.':'Tageswert aus '+(os==='ios'?'Apple Health':'Health Connect')+'. Kein Live-Puls.';
+    }
     [...chart.children].forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)));
    }
    days.forEach((n,i)=>{
