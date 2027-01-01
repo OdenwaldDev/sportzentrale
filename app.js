@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1220', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1221', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21297,6 +21297,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1221',v:'0.99.1221',datum:'2027-01-01',titel:'Organisation',kurz:'Neuigkeiten',punkte:[{t:'Die Leitungsansicht prüft beim Zurückkehren sofort, welche Hinweise älter als sieben Tage sind.'}]},
   {id:'0.99.1220',v:'0.99.1220',datum:'2027-01-01',titel:'Mitteilungen',kurz:'Erneut laden',punkte:[{t:'Bei einer unterbrochenen Verbindung kannst du die Nachricht direkt erneut laden.'}]},
   {id:'0.99.1219',v:'0.99.1219',datum:'2027-01-01',titel:'Feed',kurz:'Lesestand',punkte:[{t:'Beim Wechsel in eine andere App bleiben neue Beiträge im Run und Pump Club ungelesen.'}]},
   {id:'0.99.1218',v:'0.99.1218',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Social Pump',punkte:[{t:'Beim Zurückkehren aktualisiert sich der Treff. Offene Eingaben bleiben beim selben Konto erhalten.'}]},
@@ -50164,6 +50165,8 @@ function hzNeuigkeiten(home,hello){
   }
   refresh();
  },{signal:abort.signal});
+ // Der Seiten-Cache kann die Vorschau ohne focus oder visibilitychange wiederherstellen.
+ window.addEventListener('pageshow',e=>{if(e.persisted)resume()},{signal:abort.signal});
  for(const name of ['focus','sv-native-resume'])window.addEventListener(name,resume,{signal:abort.signal});
  window.addEventListener('sv-app-active',e=>{if(e.detail===true)resume()},{signal:abort.signal});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)resume()},{signal:abort.signal});

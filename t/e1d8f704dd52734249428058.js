@@ -565,6 +565,8 @@ function hzNeuigkeiten(home,hello){
   }
   refresh();
  },{signal:abort.signal});
+ // Der Seiten-Cache kann die Vorschau ohne focus oder visibilitychange wiederherstellen.
+ window.addEventListener('pageshow',e=>{if(e.persisted)resume()},{signal:abort.signal});
  for(const name of ['focus','sv-native-resume'])window.addEventListener(name,resume,{signal:abort.signal});
  window.addEventListener('sv-app-active',e=>{if(e.detail===true)resume()},{signal:abort.signal});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)resume()},{signal:abort.signal});

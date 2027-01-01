@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1221',v:'0.99.1221',datum:'2027-01-01',titel:'Organisation',kurz:'Neuigkeiten',punkte:[{t:'Die Leitungsansicht prüft beim Zurückkehren sofort, welche Hinweise älter als sieben Tage sind.'}]},
   {id:'0.99.1220',v:'0.99.1220',datum:'2027-01-01',titel:'Mitteilungen',kurz:'Erneut laden',punkte:[{t:'Bei einer unterbrochenen Verbindung kannst du die Nachricht direkt erneut laden.'}]},
   {id:'0.99.1219',v:'0.99.1219',datum:'2027-01-01',titel:'Feed',kurz:'Lesestand',punkte:[{t:'Beim Wechsel in eine andere App bleiben neue Beiträge im Run und Pump Club ungelesen.'}]},
   {id:'0.99.1218',v:'0.99.1218',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Social Pump',punkte:[{t:'Beim Zurückkehren aktualisiert sich der Treff. Offene Eingaben bleiben beim selben Konto erhalten.'}]},
