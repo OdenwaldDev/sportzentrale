@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1237', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1238', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21297,6 +21297,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1238',v:'0.99.1238',datum:'2027-01-02',titel:'Uhr einrichten',kurz:'Health',punkte:[{t:'Ist die Watch-App installiert, geht es direkt zur Trainingsauswahl. Auch wenn die Uhr gerade schläft.'}]},
   {id:'0.99.1237',v:'0.99.1237',datum:'2027-01-01',titel:'Fotos im Feed',kurz:'Run Club',punkte:[{t:'Beim Reagieren bleibt dein Foto stehen. Neue Bilder erscheinen mit einem kurzen Übergang.'}]},
   {id:'0.99.1236',v:'0.99.1236',datum:'2027-01-01',titel:'Deine Reaktion',kurz:'Run Club',punkte:[{t:'Tippe erneut, um deine Reaktion zurückzunehmen. Halte gedrückt, um ein Emoji zu wählen. Unter Fotos siehst du nur Bildbeiträge.'}]},
   {id:'0.99.1235',v:'0.99.1235',datum:'2027-01-01',titel:'Nach dem Funkloch',kurz:'Run Club',punkte:[{t:'Die Laufkarte versucht es bei Netzrückkehr erneut. Nach der Health-Auswahl prüft die App nochmals, ob deine Uhr erreichbar ist.'}]},
@@ -27806,7 +27807,7 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
    }
    page(betaStand()??0);
   }
-  function uhrHilfe(step=0){
+  function uhrHilfe(step=watchInstalled?1:0){
    if(!valid())return;
    const watch=typeof fwWatchSource==='function'&&fwWatchSource();
    if(!watch)return next();
@@ -27818,12 +27819,12 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
     ['Live-Puls',apple?'Bestätige „Puls ans iPhone?“ auf der Uhr mit dem Haken. Sobald am iPhone ein Wert in bpm erscheint, kommt dein Puls an.':'Tippe auf der Uhr oben aufs Herz und dann auf „Teilen“. Wähle am Handy unter Live-Puls die Galaxy Watch. Ein Wert in bpm bestätigt die Verbindung.','Weiter']
    ];
    const [heading,info,action]=slides[step];
-   const offset=watchReady?1:0;
+   const offset=watchInstalled?1:0;
    show(['intro','gps','health'][step],watch.name+' · '+(step+1-offset)+' / '+(3-offset),heading,info,action,()=>step===2?next():uhrHilfe(step+1),step>offset?()=>uhrHilfe(step-1):next);
    skip.textContent=step>offset?'Zurück':'Ohne Live-Puls weiter';
    if(!step)betaLink('696 fehlt auf meiner Uhr',()=>beta(()=>uhrHilfe()));
   }
-  let selected='',watchReady=false;
+  let selected='',watchInstalled=false;
   function watchHint(keepMessage=false){
    const cap=window.Capacitor,ticket=rev;
    if(!cap?.PluginHeaders?.some(h=>h.name==='Project696Health'&&h.methods?.some(m=>m.name==='watchStatus')))return;
@@ -27836,13 +27837,14 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
     let state;
     try{state=await plugin.watchStatus({account:id})}catch{}
     if(current!==request||!valid()||ticket!==rev||document.hidden||go.disabled)return;
-    watchReady=!state?.waiting&&state?.reachable===true;
+    const reachable=!state?.waiting&&state?.reachable===true;
+    watchInstalled=reachable||(!state?.waiting&&state?.installed===true);
     if(state?.waiting&&++attempt<=2)setTimeout(check,800);
-    if(!keepMessage)status.toggleAttribute('data-reachable',watchReady);
+    if(!keepMessage)status.toggleAttribute('data-reachable',reachable);
     const change=el.querySelector('.sport-change');
-    if(change)change.textContent=watchReady?'Andere Uhr':selected?'Gerät wechseln':'Uhr auswählen';
+    if(change)change.textContent=watchInstalled?'Andere Uhr':selected?'Gerät wechseln':'Uhr auswählen';
     const install=el.querySelector('.sport-beta');
-    if(install)install.hidden=watchReady;
+    if(install)install.hidden=watchInstalled;
     if(keepMessage)return;
     status.textContent=state?.waiting?'':state?.reachable===true?
      (setup.os==='ios'?'Apple Watch erreichbar':'Wear OS erreichbar'):
@@ -27863,7 +27865,7 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
    go.before(list);
   }
   function connect(brand=''){
-   selected=brand;watchReady=false;
+   selected=brand;watchInstalled=false;
    show('health',brand?'696 · 03 / 03':'01 · '+source,brand?source:'Deine Uhr',
     'Wähle in '+source+', ob du Schlaf, Puls und Aktivenergie mit SVBSC teilst.',
     'Freigaben auswählen',async()=>{
@@ -27878,7 +27880,7 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
      status.textContent=setup.os==='ios'?'Apple zeigt nur erlaubte Werte.':reply.result?.granted?.length?'Auswahl übernommen.':'Keine Werte freigegeben.';
      const watch=nativeWatch&&typeof fwWatchSource==='function'&&fwWatchSource();
      go.textContent=watch?'Live-Puls einrichten':'Weiter';
-     go.onclick=()=>{if(valid())watch?uhrHilfe(watchReady?1:0):next()};skip.hidden=!watch;
+     go.onclick=()=>{if(valid())watch?uhrHilfe(watchInstalled?1:0):next()};skip.hidden=!watch;
      if(watch)skip.textContent='Ohne Live-Puls weiter';
     },next);
    if(typeof hzUhrAnleitung==='function'){
