@@ -601,7 +601,7 @@ async function pzRender(B){
   const konto=spoKonto(),aktuell=()=>spoAktuell(konto)&&spoDarf('sponsoring')&&SPO.view==='zentrale'&&B.isConnected;
   if(!aktuell())return;
   if(!SPO.loaded){ B.innerHTML='<div class="pz pz-lade"><div class="pz-hero"><h2 class="pz-h1">Partnerzentrale</h2><p class="pz-satz">Lade …</p></div></div>'; await spoLoad(); if(!aktuell())return; }
-  if(!SPO.loaded){ B.innerHTML=`<div class="card" role="status"><p>Partner gerade nicht verfügbar</p><button class="btn" type="button" data-menu-retry>Erneut versuchen</button></div>`;
+  if(!SPO.loaded){ B.innerHTML=`<div class="card" role="status"><p>Partner gerade nicht verfügbar</p><button class="sv-retry" type="button" data-menu-retry>Erneut versuchen</button></div>`;
     const retry=B.querySelector('[data-menu-retry]');
     retry.onclick=()=>{if(retry.isConnected&&aktuell()&&svCurTab()==='sponsoring')pzRender(B)};
     return; }

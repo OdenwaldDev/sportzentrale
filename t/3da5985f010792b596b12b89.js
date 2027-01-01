@@ -94,7 +94,7 @@ async function ogRender(){
     if(!aktuell())return;
     if(!Array.isArray(data?.listen))throw Error('Bitte erneut versuchen.');
     OG.ue=data;
-  }catch(e){ if(!aktuell())return; if(!OG.ue){ P.innerHTML=`<div class="card" role="status"><p>Aufgaben gerade nicht verfügbar</p><button class="btn" type="button" data-menu-retry>Erneut versuchen</button></div>`;
+  }catch(e){ if(!aktuell())return; if(!OG.ue){ P.innerHTML=`<div class="card" role="status"><p>Aufgaben gerade nicht verfügbar</p><button class="sv-retry" type="button" data-menu-retry>Erneut versuchen</button></div>`;
     const retry=P.querySelector('[data-menu-retry]');
     retry.onclick=()=>{if(retry.isConnected&&aktuell()&&svCurTab()==='orga')ogRender()};
     return; } }
