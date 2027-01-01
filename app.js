@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1215', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1216', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21272,6 +21272,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1216',v:'0.99.1216',datum:'2027-01-01',titel:'Vereinsfinanzen',kurz:'App-Wechsel',punkte:[{t:'Die Finanzansicht blendet Beträge beim Wechsel in den Hintergrund aus.'}]},
   {id:'0.99.1215',v:'0.99.1215',datum:'2027-01-01',titel:'Verein',kurz:'Studio und Aufgaben',punkte:[{t:'Das Kamerabild führt zu den Veranstaltungsfotos. Aufgaben und Partner zeigen bei Ladefehlern dieselbe Aktion.'}]},
   {id:'0.99.1214',v:'0.99.1214',datum:'2027-01-01',titel:'Health',kurz:'Gerätehilfe',punkte:[{t:'Die Anleitung deiner Uhr zeigt ein durchgehendes Bild auf Handy und Desktop.'}]},
   {id:'0.99.1213',v:'0.99.1213',datum:'2027-01-01',titel:'Mitteilungen',kurz:'Offene Anfrage',punkte:[{t:'Ein unvollständiger Link verdrängt beim Neustart keine gespeicherte Anfrage mehr.'}]},
@@ -43757,16 +43758,38 @@ function fbOeffnen(check=false){
  const active=new Set(['Offen','Vertrag','Plan']);
  const close=()=>dlg.close();
  const guardAction=e=>{
-  if(valid())return;
+  if(valid()){
+   if(!main.inert||!main.contains(e.target))return;
+   e.preventDefault();e.stopImmediatePropagation();return;
+  }
   e.preventDefault();e.stopImmediatePropagation();close();
  };
  for(const type of ['click','submit','change'])dlg.addEventListener(type,guardAction,true);
  dlg.querySelector('header button').onclick=close;
- const clock=setInterval(()=>{if(!valid())close();else if(!document.hidden&&!edit&&!busy)load()},60000);
- const wake=()=>{if(!valid())close();else if(!document.hidden&&!edit&&!busy)load()};
+ let paused=false,away=false;
+ const refresh=()=>{if(!valid())close();else if(!main.inert&&!document.hidden&&!edit&&!busy)load()};
+ const clock=setInterval(refresh,60000);
+ const wake=e=>{
+  if(e.type==='sv-native-pause')paused=true;
+  if(e.type==='sv-native-resume')paused=false;
+  if(e.type==='pagehide')away=true;
+  if(e.type==='pageshow')away=false;
+  const allowed=valid(),masked=!allowed||paused||away||document.hidden;
+  main.inert=masked;
+  if(masked)main.style.setProperty('display','none','important');
+  else main.style.removeProperty('display');
+  if(!allowed)close();
+  else if(!masked)refresh();
+ };
+ const events=['sv-native-pause','sv-native-resume','pagehide','pageshow'];
+ for(const type of events)window.addEventListener(type,wake);
  document.addEventListener('visibilitychange',wake);
  const guard=setInterval(()=>{if(!valid())close()},1000);
- dlg.onclose=()=>{clearInterval(clock);clearInterval(guard);document.removeEventListener('visibilitychange',wake);dlg.remove()};
+ dlg.onclose=()=>{
+  clearInterval(clock);clearInterval(guard);
+  for(const type of events)window.removeEventListener(type,wake);
+  document.removeEventListener('visibilitychange',wake);dlg.remove();
+ };
  let reading=null;
  async function load(){
   if(!valid()){close();return}
@@ -43980,7 +44003,7 @@ function fbOeffnen(check=false){
    };
   };
  }
- load();
+ wake({type:"open"});
 }
 
 /* =====================================================================
