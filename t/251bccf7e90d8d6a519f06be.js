@@ -642,7 +642,7 @@ function fwVerlaufEinrichten(h,d,current){
     const sets=data[0].saetze,kg=sets.map(s=>s.kg),weighted=u.kg&&kg.every(v=>Number.isFinite(v)&&v>=0&&v<=400);
     const add=(name,t)=>{const el=document.createElement(name);el.textContent=t;hero.append(el);return el};
     status.textContent='';
-    if(/^[a-z0-9_]+$/.test(u.k)){const im=add('img','');im.alt='';im.onerror=()=>im.remove();im.src='fitness/'+u.k+'.webp'}
+    const im=add('img','');im.alt='';im.onerror=()=>im.remove();im.src='partner/pump-rack.webp';
     add('small',weighted?'LETZTES MAXIMUM':'WIEDERHOLUNGEN');
     const score=add('strong',weighted?Math.max(...kg).toLocaleString('de-DE'):sets.reduce((n,x)=>n+x.wdh,0));
     if(weighted){const unit=document.createElement('span');unit.textContent=' kg';score.append(unit)}
