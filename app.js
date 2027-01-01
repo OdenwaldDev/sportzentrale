@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1174', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1175', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -15345,6 +15345,8 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
   // Die Auth-Sitzung kann vor dem Vereinsprofil wechseln.
   const sameUser=()=>owner&&typeof SVU!=='undefined'&&SVU?.id===owner&&!window.__svbcOut&&
     (!window.__SVBC_USER?.id||window.__SVBC_USER.id===owner)&&
+    (!window.SVBC?.user?.id||window.SVBC.user.id===owner)&&
+    (!window.SVBC?.profile?.id||window.SVBC.profile.id===owner)&&
     (typeof SVR==='undefined'||!SVR?.inaktiv);
   if(!sameUser())return;
   // Mehrere schnelle Tipps: nur das zuletzt gewählte Ziel darf sich noch öffnen.
@@ -21146,6 +21148,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1175',v:'0.99.1175',datum:'2027-01-01',titel:'Mitteilungen',kurz:'Kontowechsel',punkte:[{t:'Die App prüft beim Öffnen einer Anfrage erneut dein Konto.',r:'team'}]},
   {id:'0.99.1174',v:'0.99.1174',datum:'2027-01-01',titel:'Run Club',kurz:'Geräte',punkte:[{t:'Die Uhrensuche prüft nach einem Kontowechsel erneut dein Profil.',r:'team'}]},
   {id:'0.99.1173',v:'0.99.1173',datum:'2027-01-01',titel:'Jugendtraining',kurz:'Kontowechsel',punkte:[{t:'Die Trainingsbank prüft auch nach dem Öffnen, ob Konto und Mannschaft noch passen.',r:'team'}]},
   {id:'0.99.1172',v:'0.99.1172',datum:'2027-01-01',titel:'Run Club',kurz:'Abgleich',punkte:[{t:'Nach einem Speicherfehler erkennt die App in derselben Sitzung bereits bestätigte Läufe.',r:'team'}]},

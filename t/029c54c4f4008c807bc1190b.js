@@ -1650,6 +1650,8 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
   // Die Auth-Sitzung kann vor dem Vereinsprofil wechseln.
   const sameUser=()=>owner&&typeof SVU!=='undefined'&&SVU?.id===owner&&!window.__svbcOut&&
     (!window.__SVBC_USER?.id||window.__SVBC_USER.id===owner)&&
+    (!window.SVBC?.user?.id||window.SVBC.user.id===owner)&&
+    (!window.SVBC?.profile?.id||window.SVBC.profile.id===owner)&&
     (typeof SVR==='undefined'||!SVR?.inaktiv);
   if(!sameUser())return;
   // Mehrere schnelle Tipps: nur das zuletzt gewählte Ziel darf sich noch öffnen.
