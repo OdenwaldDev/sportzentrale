@@ -581,7 +581,10 @@ function stListe(){
     if(teile)meta.push(teile[3]+'.'+teile[2]+'.'+teile[1]);
     return `<button type="button" class="st-pk" data-stp="${stE(p.id)}"><span class="st-pk-bild" data-stt="${stE(p.id)}"${!ST.ersteFolie?.has(p.id)?' hidden':''}></span><span class="st-pk-t"><b>${stE(p.titel)}</b><small>${stE(meta.join(' · '))}</small></span></button>`;
   };
-  P.innerHTML=`<div class="st-liste">
+  // Eingabefeld und Werkzeugmenü beim Filtern behalten, auch mit mobiler Tastatur.
+  const field=arguments[0],bar=P.querySelector('.st-liste > .st-lk');
+  const weiter=bar&&field===bar.querySelector('#stSuch')&&!!field&&!!bar.querySelector('.st-werkzeuge')===!!stKann();
+  if(!weiter)P.innerHTML=`<div class="st-liste">
     <header class="orgTitel" data-werk="studio"><small>Kommunikation</small><h2>Präsentationen</h2></header>
     ${ST.rechte&&ST.rechte.fehlt?`<div class="note st-warn">${SVI('info')} Das Studio braucht noch die Datenbank-Erweiterung 082. Bis dahin sieht nur der Admin diesen Bereich.</div>`:''}
     <div class="st-lk"><div class="st-such"><input type="search" id="stSuch" aria-label="Projekt suchen" placeholder="Projekt suchen" value="${stE(ST.filter)}"></div>
@@ -593,13 +596,20 @@ function stListe(){
           <button type="button" class="btn ghost" data-stneu="docq">A4 quer</button>
           <span class="st-imp"><button type="button" class="btn ghost" id="stDatei">Datei importieren</button><input type="file" id="stImp" accept=".html,.htm,image/*" multiple hidden></span>
           <button type="button" class="btn ghost" id="stPers">Personen</button>
-        </div></details></div>`:''}</div>
+        </div></details></div>`:''}</div>  </div>`;
+  const controls=P.querySelector('.st-liste > .st-lk');
+  while(controls.nextElementSibling)controls.nextElementSibling.remove();
+  controls.insertAdjacentHTML('afterend',`
     ${ST.fehler?`<div class="note">Laden nicht möglich: ${stE(ST.fehler)}</div>`:''}
     ${aktiv? `<div class="st-treffer"><span role="status">${ST.fehler?'':L.length?L.length+(L.length===1?' Projekt':' Projekte'):'Keine passenden Projekte.'}</span><button type="button" class="btn ghost" id="stAlle">Filter zurücksetzen</button></div>`:''}
     ${haupt.length?`<div class="st-pks">${haupt.map(karte).join('')}</div>`:!aktiv&&!ST.fehler&&!archiv.length?'<div class="empty">Noch keine Projekte.</div>':''}
     ${archiv.length?`<details class="pf4-sec st-arch"${(aktiv||ST.archivOffen)?' open':''}><summary><span>Archiv und ältere Stände</span><em>${archiv.length}</em></summary><div class="pf4-b"><div class="st-pks">${archiv.map(karte).join('')}</div></div></details>`:''}
-  </div>`;
-  const s=P.querySelector('#stSuch'); if(s)s.oninput=event=>{ if(event.isComposing)return; ST.filter=s.value; const pos=s.selectionStart; stListe(); const n=document.getElementById('stSuch'); n.focus(); try{ n.setSelectionRange(pos,pos); }catch(e){} };
+  `);
+  const s=P.querySelector('#stSuch');
+  if(s)s.oninput=event=>{
+    if(event.isComposing)return;
+    ST.filter=s.value;stListe(s);
+  };
   P.querySelectorAll('[data-stp]').forEach(b=>b.onclick=()=>stOeffnen(b.dataset.stp));
   P.querySelectorAll('[data-stneu]').forEach(b=>b.onclick=()=>stNeuesProjekt(b.dataset.stneu));
   // Treffer sofort zeigen, private Bildabrufe erst nach einer kurzen Schreibpause starten.
