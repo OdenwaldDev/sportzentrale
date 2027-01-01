@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1168', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1169', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21146,6 +21146,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1169',v:'0.99.1169',datum:'2027-01-01',titel:'Heute',kurz:'Neuigkeiten',punkte:[{t:'Die Leitung sieht beim Öffnen die Hinweise der letzten sieben Tage mit aktualisiertem Zähler.',r:'team'}]},
   {id:'0.99.1168',v:'0.99.1168',datum:'2027-01-01',titel:'Run Club',kurz:'Heute',punkte:[{t:'Du kannst den Run Club auch während des Nachladens öffnen.',r:'team'}]},
   {id:'0.99.1167',v:'0.99.1167',datum:'2027-01-01',titel:'Spieltag',kurz:'Ansagen',punkte:[{t:'Die Aufnahme stoppt, wenn du die App in den Hintergrund schickst.',r:'team'}]},
   {id:'0.99.1166',v:'0.99.1166',datum:'2027-01-01',titel:'Run Club',kurz:'Lauf direkt aufzeichnen',punkte:[{t:'In der Jugendchallenge kannst du die Aufzeichnung direkt unter dem Mannschaftsziel öffnen und danach die Übernahme prüfen.',r:'team'}]},
@@ -49731,7 +49732,10 @@ function hzNeuigkeiten(home,hello){
    // Einträge der Folgeseite bekannt. Kein zusätzlicher Zählabruf nötig.
    if(cursor&&offen.length<=size&&data.length<1000)anzeigenAnzahl(rows.length);
    more.hidden=offen.length<=size&&data.length<1000;more.textContent='Mehr anzeigen';
+   // Auch während des Abrufs können Hinweise hinter dem Seitenpuffer ablaufen.
+   const unbekannt=leitung&&Number(badge.textContent)>rows.length+(folgender?1:0);
    if(!abgelaufen())planeAblauf();
+   else if(unbekannt)again=true;
    const fokusEntfernt=!unchanged&&!!focusId&&!cursor;
    leer(!rows.length&&badge.hidden,fokusEntfernt);
    if(fokusEntfernt&&!box.hasAttribute('data-leer'))([...list.children].find(b=>b.dataset.newsId===focusId)||box.querySelector('summary')).focus({preventScroll:true});
@@ -49761,6 +49765,8 @@ function hzNeuigkeiten(home,hello){
  function resume(){
   if(!valid()){state.stop();return}
   if(!active()){dirty=true;return}
+  // Nach Gerätepause kann der Ablauf-Timer noch ruhen. Nur Netzabfragen bündeln.
+  abgelaufen();
   const now=performance.now();
   if(now-resumed<500)return;
   resumed=now;

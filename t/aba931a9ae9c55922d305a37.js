@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1169',v:'0.99.1169',datum:'2027-01-01',titel:'Heute',kurz:'Neuigkeiten',punkte:[{t:'Die Leitung sieht beim Öffnen die Hinweise der letzten sieben Tage mit aktualisiertem Zähler.',r:'team'}]},
   {id:'0.99.1168',v:'0.99.1168',datum:'2027-01-01',titel:'Run Club',kurz:'Heute',punkte:[{t:'Du kannst den Run Club auch während des Nachladens öffnen.',r:'team'}]},
   {id:'0.99.1167',v:'0.99.1167',datum:'2027-01-01',titel:'Spieltag',kurz:'Ansagen',punkte:[{t:'Die Aufnahme stoppt, wenn du die App in den Hintergrund schickst.',r:'team'}]},
   {id:'0.99.1166',v:'0.99.1166',datum:'2027-01-01',titel:'Run Club',kurz:'Lauf direkt aufzeichnen',punkte:[{t:'In der Jugendchallenge kannst du die Aufzeichnung direkt unter dem Mannschaftsziel öffnen und danach die Übernahme prüfen.',r:'team'}]},

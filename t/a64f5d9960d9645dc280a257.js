@@ -504,7 +504,10 @@ function hzNeuigkeiten(home,hello){
    // Einträge der Folgeseite bekannt. Kein zusätzlicher Zählabruf nötig.
    if(cursor&&offen.length<=size&&data.length<1000)anzeigenAnzahl(rows.length);
    more.hidden=offen.length<=size&&data.length<1000;more.textContent='Mehr anzeigen';
+   // Auch während des Abrufs können Hinweise hinter dem Seitenpuffer ablaufen.
+   const unbekannt=leitung&&Number(badge.textContent)>rows.length+(folgender?1:0);
    if(!abgelaufen())planeAblauf();
+   else if(unbekannt)again=true;
    const fokusEntfernt=!unchanged&&!!focusId&&!cursor;
    leer(!rows.length&&badge.hidden,fokusEntfernt);
    if(fokusEntfernt&&!box.hasAttribute('data-leer'))([...list.children].find(b=>b.dataset.newsId===focusId)||box.querySelector('summary')).focus({preventScroll:true});
@@ -534,6 +537,8 @@ function hzNeuigkeiten(home,hello){
  function resume(){
   if(!valid()){state.stop();return}
   if(!active()){dirty=true;return}
+  // Nach Gerätepause kann der Ablauf-Timer noch ruhen. Nur Netzabfragen bündeln.
+  abgelaufen();
   const now=performance.now();
   if(now-resumed<500)return;
   resumed=now;
