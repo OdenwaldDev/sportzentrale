@@ -17,7 +17,7 @@ function trMatchdayHtml(){
   let F=null; try{ F=FORMATIONS[LINEUP.formation]; }catch(e){}
   if(!F)return '';
   const today=trToday(), items=[];
-  F.forEach((slot,i)=>{ const p=trP(LINEUP.slots[i]); if(!p)return; const s=TRC.playerStats(TR.st,p.id,today);
+  F.forEach((slot,i)=>{ const p=trP(LINEUP.slots[i]); if(!p)return; const s=TRC.playerStats(trAuswertung(),p.id,today);
     const recent=s.rows.filter(r=>TRC.diffDays(today,r.d)<=10);
     if(s.injury)items.push({p,slot:slot[0],lvl:'hoch',t:`verletzt · ${s.injury.dg}${s.injury.pr?', Prognose '+TRC.fmt(s.injury.pr):''}`,q:'fit',inj:s.injury.id});
     else if(recent.length>=2&&recent.filter(r=>r.st==='weg').length>=2)items.push({p,slot:slot[0],lvl:'mittel',t:`fehlte ${recent.filter(r=>r.st==='weg').length}× in den letzten 10 Tagen (${[...new Set(recent.filter(r=>r.st==='weg').map(r=>TRC.REASONS[r.g]||r.g))].join(', ')})`});
@@ -49,7 +49,7 @@ function trViewSessions(B){
 }
 let trSort='rate';
 function trViewPlayers(B){
-  const today=trToday(), rows=trSquad().map(p=>({p,s:TRC.playerStats(TR.st,p.id,today)}));
+  const today=trToday(), rows=trSquad().map(p=>({p,s:TRC.playerStats(trAuswertung(),p.id,today)}));
   const key={rate:x=>x.s.rate28==null?2:x.s.rate28,season:x=>x.s.rateSeason==null?2:x.s.rateSeason,ohne:x=>-x.s.ohne28,name:x=>x.p.name,mot:x=>x.s.mot[0]?x.s.mot[0].v:9};
   rows.sort((a,b)=>{ const ka=key[trSort](a), kb=key[trSort](b); return ka<kb?-1:ka>kb?1:0; });
   const th=(k,t)=>`<th><button data-sort="${k}" class="${trSort===k?'on':''}">${t}</button></th>`;
@@ -184,13 +184,13 @@ function trInjuryEditor(id,pid){
 function trProfile(pid){
   if(!canTraining()||!TR.loaded)return;
   const M=document.getElementById('modal'), p=trP(pid); if(!M||!p||M.querySelector('.trprof'))return;
-  const s=TRC.playerStats(TR.st,pid,trToday()); if(!p.own&&!s.rows.length&&!s.injuries.length)return;
+  const s=TRC.playerStats(trAuswertung(),pid,trToday()); if(!p.own&&!s.rows.length&&!s.injuries.length)return;
   const anchor=M.querySelector('.sbwrap')||M.querySelector('.svpos-box')||M.querySelector('.mhead'); if(!anchor)return;
   const abs=s.rows.filter(r=>r.st==='weg').slice(0,6);
   const el=document.createElement('div'); el.className='card trprof';
   el.innerHTML=`<div class="trprof-h"><h3 class="trh">${SVI('activity')} Training &amp; Fitness</h3><div class="btnrow"><button class="btn ghost sm" data-pr-rate>Bewerten</button><button class="btn ghost sm" data-pr-inj>${SVI('plus')} Verletzung</button></div></div>
     ${s.injury?`<div class="trinj over" style="margin-bottom:10px"><div class="trinj-b"><b>🩹 ${svEsc(s.injury.dg)}</b><span>seit ${TRC.fmt(s.injury.b)}${s.injury.pr?' · Prognose '+TRC.fmt(s.injury.pr):''}</span></div><div class="trinj-a"><button class="btn sm" data-inj-fit="${s.injury.id}">Wieder fit</button></div></div>`:''}
-    <div class="trkpi"><div><b class="${trRateCls(s.rate28)}">${trPct(s.rate28)}</b><span>Beteiligung 4 W. (${s.n28})</span></div><div><b>${trPct(s.rateSeason)}</b><span>12 Monate</span></div>
+    <div class="trkpi"><div><b class="${trRateCls(s.rate28)}">${trPct(s.rate28)}</b><span>Beteiligung 4 W. (${s.n28})</span></div><div><b>${trPct(s.rateSeason)}</b><span>${trWinterStart()?'Seit 01.01.27':'12 Monate'}</span></div>
       <div><b class="${s.ohne28?'bad':''}">${s.ohne28}</b><span>ohne Grund (4 W.)</span></div><div><b>${s.lastSeen?TRC.fmt(s.lastSeen):'–'}</b><span>zuletzt da</span></div></div>
     ${s.mot.length||s.fit.length?`<div class="trmf">${s.mot.length?`<div><span>Motivation</span>${trDots(s.mot.map(m=>m.v))}</div>`:''}${s.fit.length?`<div><span>Fitness</span>${trDots(s.fit.map(m=>m.v))}</div>`:''}</div>`:''}
     ${abs.length?`<div class="trabs"><span>Zuletzt gefehlt:</span> ${abs.map(r=>`<i class="${r.g==='ohne'?'bad':''}">${TRC.fmt(r.d)} ${svEsc(TRC.REASONS[r.g]||r.g)}</i>`).join('')}</div>`:''}
@@ -233,7 +233,7 @@ function trHomeCard(){
   const host=document.getElementById('svRemind')||document.getElementById('svHello'); if(!host||!canTraining())return;
   let el=document.getElementById('trHome'); if(!el){ el=document.createElement('div'); el.id='trHome'; host.after(el); }
   if(!TR.loaded){ el.innerHTML=''; return; }
-  const al=trAlerts().filter(a=>a.lvl!=='info').slice(0,3), T=TRC.teamStats(TR.st,trToday(),trSquad().map(p=>p.id));
+  const al=trAlerts().filter(a=>a.lvl!=='info').slice(0,3), T=TRC.teamStats(trAuswertung(),trToday(),trSquad().map(p=>p.id));
   el.innerHTML=`<div class="card trhome"><div class="rm-h"><div class="rm-ic co">${SVI('chat')}</div><div class="rm-t"><h3>Co-Trainer</h3><p>${TR.st.sessions.length?`Trainingsbeteiligung 3 Wochen: <b>${trPct(T.r21.rate)}</b>`+(al.length?` · ${al.length} Hinweis${al.length>1?'e':''}`:' · alles im grünen Bereich'):'Noch keine Einheiten: einfach nach dem Training reinsprechen.'}</p></div>
     <button class="btn sm" data-home-chat>${SVI('chat')} Fragen / eintragen</button></div>${al.map(a=>trAlertHtml(a,true)).join('')}
     <div class="rm-f"><button class="btn ghost" data-home-tr>Training öffnen →</button></div></div>`;

@@ -661,26 +661,31 @@ function s83BetLaden(){
 }
 function s83BetDaten(){
   const t = s83Team(), seit = s83Saison(), heute = trToday(), K = s83Kader(t);
-  const SS = (TR.st.sessions || []).filter(s => s.d >= seit && s.d <= heute), TRN = SS.filter(s => s.t !== 'spiel' && s.t !== 'test'), SP = SS.filter(s => s.t === 'spiel' || s.t === 'test');
+  const trSeit=typeof trWinterStart==='function'&&trWinterStart(heute,t)||seit;
+  const SS = (TR.st.sessions || []).filter(s => s.d >= seit && s.d <= heute), TRN = SS.filter(s => s.d>=trSeit && s.t !== 'spiel' && s.t !== 'test'), SP = SS.filter(s => s.t === 'spiel' || s.t === 'test');
   const B = S83.bet && S83.bet.team === t ? S83.bet : { polls:[], votes:[] };
   const rows = K.map(p => {
     const st = s => { const a = (s.a || []).find(x => x[0] === p.id); return a ? a[1] : null; };
     const tr = TRN.filter(s => ['da', 'spaet'].includes(st(s))).length, sp = SP.filter(s => ['da', 'spaet'].includes(st(s))).length, kd = SP.filter(s => ['da', 'spaet', 'bank'].includes(st(s))).length;
     const ein = B.polls.filter(q => (q.teilnehmer || []).some(x => x.id === p.id)), zu = ein.filter(q => B.votes.some(v => v.poll_id === q.id && v.player_id === p.id && v.antwort === 'zu')).length;
-    return { p, tr, trN:TRN.length, sp, kd, spN:SP.length, ev:zu, evN:ein.length };
+    const trN = TRN.filter(s=>{
+      const a=(s.a||[]).find(x=>x[0]===p.id);
+      return a && (['da','spaet'].includes(a[1]) || (a[1]==='weg'&&!TRC.EXCUSE_NEUTRAL[a[2]]));
+    }).length;
+    return { p, tr, trN, sp, kd, spN:SP.length, ev:zu, evN:ein.length };
   });
-  return { t, seit, rows, trN:TRN.length, spN:SP.length, evN:B.polls.length };
+  return { t, seit, trSeit, rows, trN:TRN.length, spN:SP.length, evN:B.polls.length };
 }
 const s83Q = (a, n) => n ? Math.round(a / n * 100) + ' %' : '';
 MN_VIEWS.betl = function(B){
   if((!S83.bet || S83.bet.team !== s83Team()) && !S83.betP){ s83BetLaden().then(() => { if(svCurTab() === 'training' && TR.view === 'betl') trRender(); }); }
   const D = s83BetDaten(), laed = !S83.bet || S83.bet.team !== s83Team(), err = !laed && S83.bet.err;
-  B.innerHTML = `<div class="card"><div class="adm-head"><div><h3 style="margin:0">Beteiligung der ${s83E(s83TeamT())}</h3><p class="note" style="margin:6px 0 0">Seit ${s83E(TRC.fmt(D.seit))}: ${D.trN} Trainingseinheiten, ${D.spN} Spiele, ${D.evN} Veranstaltungen mit Zu- und Absagen. Nur Spieler aus dem Kader der Mannschaft.</p></div>
+  B.innerHTML = `<div class="card"><div class="adm-head"><div><h3 style="margin:0">Beteiligung der ${s83E(s83TeamT())}</h3><p class="note" style="margin:6px 0 0">${D.trN} Trainingseinheiten ab ${TRC.fmt(D.trSeit)}${D.trSeit.slice(2,4)} · Seit Saisonstart ${D.spN} Spiele und ${D.evN} Veranstaltungen</p></div>
       <div class="btnrow"><button type="button" class="btn" id="s83Pdf">${SVI('download')} Als PDF</button><button type="button" class="btn ghost" data-f1go="training:uebersicht">Zur Übersicht</button></div></div>
     <div class="s83-tw"><table class="s83-t"><thead><tr><th>Spieler</th><th>Training</th><th>Spiele: Einsätze</th><th>Spiele: im Kader</th><th>Veranstaltungen</th></tr></thead><tbody>
     ${D.rows.map(r => `<tr><td>${s83E(r.p.name)}</td><td>${r.tr} / ${r.trN} <small>${s83Q(r.tr, r.trN)}</small></td><td>${r.sp} / ${r.spN}</td><td>${r.kd} / ${r.spN}</td><td>${r.evN ? `${r.ev} / ${r.evN}` : 'keine'}</td></tr>`).join('') || '<tr><td colspan="5">Keine Spieler im Kader.</td></tr>'}</tbody></table></div>
     ${laed ? '<p class="note">Veranstaltungen werden noch geladen …</p>' : err ? '<p class="note s83-warn">Die Zu- und Absagen der Veranstaltungen konnten nicht geladen werden. Prüf die Verbindung und öffne die Seite noch mal.</p>' : ''}
-    <p class="note">Training: da oder zu spät. Spiele: Einsatz von Anfang an oder eingewechselt; im Kader zählt auch die Bank. Veranstaltungen: Zusagen von allen Einladungen.</p></div>`;
+    <p class="note">Training zählt nur bei erfasster Anwesenheit oder Absage. Krankheit, Verletzung und Einsatz in der Zweiten bleiben neutral. Spiele: Einsatz von Anfang an oder eingewechselt; im Kader zählt auch die Bank. Veranstaltungen: Zusagen von allen Einladungen.</p></div>`;
   f1Bind(B);
   B.querySelector('#s83Pdf').onclick = () => s83BetExport();
 };
@@ -688,7 +693,7 @@ async function s83BetExport(){
   if(!S83.bet || S83.bet.team !== s83Team() || S83.bet.err) await s83BetLaden();
   if(S83.bet && S83.bet.err) return kToast('Die Veranstaltungen konnten nicht geladen werden. Prüf die Verbindung und versuch es noch mal.');
   const D = s83BetDaten(), titel = 'Beteiligung ' + s83TeamT();
-  const R = { titel, sub:'Saison seit ' + TRC.fmt(D.seit) + ' · Stand ' + TRC.fmt(trToday()), sections:[{ t:'Training, Spiele und Veranstaltungen', cols:['Spieler', 'Training', 'Quote', 'Spiele: Einsätze', 'Spiele: im Kader', 'Veranstaltungen'],
+  const R = { titel, sub:'Training ab '+TRC.fmt(D.trSeit)+D.trSeit.slice(2,4)+' · Saison seit ' + TRC.fmt(D.seit) + ' · Stand ' + TRC.fmt(trToday()), sections:[{ t:'Training, Spiele und Veranstaltungen', cols:['Spieler', 'Training', 'Quote', 'Spiele: Einsätze', 'Spiele: im Kader', 'Veranstaltungen'],
     rows:D.rows.map(r => [r.p.name, `${r.tr} / ${r.trN}`, s83Q(r.tr, r.trN), `${r.sp} / ${r.spN}`, `${r.kd} / ${r.spN}`, r.evN ? `${r.ev} / ${r.evN}` : '']),
     note:'Nur Spieler aus dem Kader. Training: da oder zu spät. Veranstaltungen: Zusagen von allen Einladungen.' }] };
   if(typeof exDialog === 'function') exDialog({ titel, sub:'Training, Spiele und Veranstaltungen je Spieler', bericht:async () => R, formate:['pdf', 'xlsx'], vorwahl:['pdf'] });

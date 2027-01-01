@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1196', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1197', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -2758,6 +2758,7 @@ function svAccount(){
       <div class="btnrow"><button class="btn ghost" id="svOut" style="color:#fca5a5">${SVI('logout')} Abmelden</button></div>
       <p class="note">Version ${svEsc((window.SVBC_CFG||{}).build||'')} · Datenstand ${svEsc(window.__SVBC_DSVER||'')}${SVB.offline?' · offline':''}</p></div>`);
   svKontoPushTest(M);
+  window.svKontaktkarte?.(M,SVU);
   if(!SVU.jugend_spieler&&SVU.id&&typeof snKontoFreigaben==='function')snKontoFreigaben(M.querySelector('.konto-foto'));
   if(!SVU.jugend_spieler&&SVU.role!=='gast'&&SVU.id&&typeof hzFoto==='function'){
     const slot=M.querySelector('.konto-foto');
@@ -4609,6 +4610,16 @@ Object.assign(SV_ROLE_INFO.planer,{yes:['Kandidaten & Kontakte pflegen','Kaderpl
 const TR={st:{sessions:[],injuries:[]},loaded:false,loading:null,view:'home',ai:null,chat:[],chatBusy:false,greeted:false};
 const TR_POS=['TW','IV','AV','ZM','OM','Flügel','ST'];
 function trToday(){ return todayISO(); }
+// Die Wintervorbereitung betrifft nur die ausgewerteten Einheiten der Ersten.
+// Datensätze, Spielstatistik, Verletzungsverlauf und Einheiten-Archiv bleiben komplett.
+function trWinterStart(today=trToday(),team=typeof mnCtx==='function'?mnCtx():'1'){
+  return team==='1'&&today>='2027-01-01'&&today<'2027-07-01'?'2027-01-01':null;
+}
+function trAuswertung(today=trToday()){
+  const start=trWinterStart(today);
+  if(!start)return TR.st;
+  return {...TR.st,sessions:TR.st.sessions.filter(s=>s.t!=='training'||(s.d>=start&&s.d<=today))};
+}
 function trSquad(){
   const inAtt=new Set(); TR.st.sessions.forEach(s=>(s.a||[]).forEach(a=>inAtt.add(a[0])));
   return players.filter(p=>p.own&&!p.isJugend&&!p.verzicht&&(p.kader===1||inAtt.has(p.id)))
@@ -4667,7 +4678,7 @@ function trNachRechtewechsel(){
   if(TR.loaded)trAfter();
 }
 function trAfter(){ try{ if(document.querySelector('#panel-training.active'))trRender(); }catch(e){} try{trHomeCard();}catch(e){} try{ if(document.querySelector('#panel-elf.active'))renderLineup(); }catch(e){} trBadge(); }
-function trAlerts(){ return TR.loaded?TRC.alerts(TR.st,trSquad().map(p=>({id:p.id,name:p.name})),trToday()):[]; }
+function trAlerts(){ return TR.loaded?TRC.alerts(trAuswertung(),trSquad().map(p=>({id:p.id,name:p.name})),trToday()):[]; }
 function trBadge(){ const n=trAlerts().filter(a=>a.lvl!=='info').length; document.querySelectorAll('[data-cnt="training"]').forEach(el=>{ el.textContent=n; el.style.display=n?'':'none'; }); }
 function trInjury(pid){ return TR.loaded?TRC.activeInjury(TR.st,pid,trToday()):null; }
 function trSessionOn(d,typ){ return TR.st.sessions.find(s=>s.d===d&&s.t===(typ||'training')); }
@@ -4738,20 +4749,41 @@ function trRender(){
   const B=document.getElementById('trBody');
   ({home:trViewHome,sessions:trViewSessions,players:trViewPlayers,games:(b)=>trViewGames(b),injuries:trViewInjuries})[V](B);
 }
+async function trRueckmeldungen(host,today){
+  if(!host||typeof KB==='undefined'||typeof kbAbstRecht!=='function'||!kbAbstRecht())return;
+  const team=mnCtx(),owner=kbKonto();
+  const valid=()=>host.isConnected&&owner&&kbKonto()===owner&&mnCtx()===team&&canTraining()&&kbAbstRecht();
+  try{
+    if(!KB.loaded||KB.loading)await kbLoad();
+    if(!valid()||KB.owner!==owner)return;
+    if(KB.pollFehler)throw Error();
+    const poll=KB.polls.filter(p=>p.art==='training'&&!p.geschlossen&&(p.team||'1')===team&&p.datum>=today)
+      .sort((a,b)=>(a.datum+(a.zeit||'')).localeCompare(b.datum+(b.zeit||'')))[0];
+    if(!poll)return;
+    const r=kbStat(poll);
+    const groups=[['zu','Dabei','#c5ecb0'],['ab','Absagen','#ffb67c'],['vllt','Vielleicht','#b7d5ff'],['offen','Offen','#d5d9d7']];
+    host.innerHTML=`<button type="button" class="tr-next" style="display:block;width:100%;text-align:left;background:#1a2826;color:#f1f5ef;border:1px solid #ffffff20;border-radius:16px;padding:15px;margin-bottom:12px">
+      <span style="display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:700"><span>${svEsc(kbPollTitle(poll))}</span><span aria-hidden="true">↗</span></span>
+      <span style="display:flex;overflow:hidden;border-radius:3px;height:5px;margin:12px 0;background:#ffffff14" aria-hidden="true">${groups.map(([k,,color])=>`<span style="flex:${r[k].length};background:${color}"></span>`).join('')}</span>
+      <span style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${groups.map(([k,label,color])=>`<span style="font-size:clamp(10px,3vw,12px)"><strong style="display:block;font-size:22px;color:${color}">${r[k].length}</strong>${label}</span>`).join('')}</span></button>`;
+    host.firstElementChild.onclick=()=>{if(valid()&&KB.owner===owner&&KB.polls.includes(poll))kbPollDetail(poll.id)};
+  }catch{if(valid())host.textContent='Rückmeldungen nicht verfügbar.'}
+}
 function trViewHome(B){
-  const sq=trSquad(), today=trToday(), T=TRC.teamStats(TR.st,today,sq.map(p=>p.id)), al=trAlerts();
-  const inj=sq.map(p=>({p,i:trInjury(p.id)})).filter(x=>x.i);
+  const sq=trSquad(), today=trToday(), T=TRC.teamStats(trAuswertung(),today,sq.map(p=>p.id)), al=trAlerts();
+  const inj=trVerletzungenErlaubt()?sq.map(p=>({p,i:trInjury(p.id)})).filter(x=>x.i):null;
   const trend=T.r21.rate!=null&&T.prev.rate!=null?T.r21.rate-T.prev.rate:null;
-  const last=TR.st.sessions.find(s=>s.t==='training');
+  const last=trAuswertung(today).sessions.find(s=>s.t==='training');
   const todayS=trSessionOn(today);
   const empty=!TR.st.sessions.length;
   B.innerHTML=`
     ${empty?`<div class="card trhero"><div><h3>Los geht's mit dem Training</h3><p>Nach jeder Einheit kurz eintragen, wer da war, oder dem Co-Trainer einfach sagen: <em>„Max und Tim waren heute nicht da, Tom hat eine Zerrung.“</em> Ab 3–4 Einheiten erkennt die App Tendenzen und warnt früh.</p></div>
       <div class="btnrow"><button class="btn" data-tr-new2>${SVI('plus')} Heutiges Training erfassen</button><button class="btn ghost" data-tr-chat2>${SVI('chat')} Co-Trainer ausprobieren</button></div></div>`:''}
+    <div data-tr-rsvp></div>
     <div class="tiles trtiles">
       <div class="tile"><div class="v ${trRateCls(T.r21.rate)}">${trPct(T.r21.rate)}</div><div class="l">Beteiligung · 3 Wochen</div><div class="s">${trend==null?(T.r21.sessions+' Einheiten'):`<b class="${trend>=0?'ok':'bad'}">${trend>=0?'▲':'▼'} ${Math.abs(Math.round(trend*100))} Pkt.</b> ggü. davor`}</div></div>
-      <div class="tile"><div class="v">${T.season.sessions}</div><div class="l">Einheiten · 12 Monate</div><div class="s">Saison-Beteiligung ${trPct(T.season.rate)}</div></div>
-      <div class="tile"><div class="v ${inj.length?'bad':''}">${inj.length}</div><div class="l">Aktuell verletzt</div><div class="s">${inj.length?svEsc(inj.slice(0,2).map(x=>x.p.name.split(' ').pop()).join(', '))+(inj.length>2?' …':''):'alle an Bord'}</div></div>
+      <div class="tile"><div class="v">${T.season.sessions}</div><div class="l">${trWinterStart(today)?'Seit 01.01.27':'Einheiten · 12 Monate'}</div><div class="s">Beteiligung ${trPct(T.season.rate)}</div></div>
+      ${inj?`<div class="tile"><div class="v ${inj.length?'bad':''}">${inj.length}</div><div class="l">Aktuell verletzt</div><div class="s">${inj.length?svEsc(inj.slice(0,2).map(x=>x.p.name.split(' ').pop()).join(', '))+(inj.length>2?' …':''):'keine Einträge'}</div></div>`:''}
       <div class="tile"><div class="v ${al.some(a=>a.lvl==='hoch')?'bad':''}">${al.filter(a=>a.lvl!=='info').length}</div><div class="l">Hinweise</div><div class="s">${last?'letzte Einheit '+TRC.fmt(last.d):'noch keine Einheit'}</div></div>
     </div>
     <div class="trgrid">
@@ -4761,7 +4793,8 @@ function trViewHome(B){
         ${todayS?`<div class="trtoday">${SVI('check')} Heute erfasst: ${(todayS.a||[]).filter(a=>a[1]!=='weg').length} da · ${(todayS.a||[]).filter(a=>a[1]==='weg').length} fehlen <button class="btn ghost sm" data-edit-s="${todayS.id}">Bearbeiten</button></div>`:''}</div>
     </div>
     ${trMatchdayHtml()}
-    <div class="card"><h3 class="trh">${SVI('shield')} Lazarett</h3>${inj.length?`<div class="trinjl">${inj.map(({p,i})=>trInjRow(p,i)).join('')}</div>`:'<div class="note">Niemand verletzt eingetragen.</div>'}</div>`;
+    ${inj?`<div class="card"><h3 class="trh">${SVI('shield')} Lazarett</h3>${inj.length?`<div class="trinjl">${inj.map(({p,i})=>trInjRow(p,i)).join('')}</div>`:'<div class="note">Niemand verletzt eingetragen.</div>'}</div>`:''}`;
+  trRueckmeldungen(B.querySelector('[data-tr-rsvp]'),today);
   const q=s=>B.querySelector(s);
   if(q('[data-tr-new2]'))q('[data-tr-new2]').onclick=()=>trSessionEditor(today);
   if(q('[data-tr-chat2]'))q('[data-tr-chat2]').onclick=()=>trChatOpen();
@@ -4784,7 +4817,7 @@ function trMatchdayHtml(){
   let F=null; try{ F=FORMATIONS[LINEUP.formation]; }catch(e){}
   if(!F)return '';
   const today=trToday(), items=[];
-  F.forEach((slot,i)=>{ const p=trP(LINEUP.slots[i]); if(!p)return; const s=TRC.playerStats(TR.st,p.id,today);
+  F.forEach((slot,i)=>{ const p=trP(LINEUP.slots[i]); if(!p)return; const s=TRC.playerStats(trAuswertung(),p.id,today);
     const recent=s.rows.filter(r=>TRC.diffDays(today,r.d)<=10);
     if(s.injury)items.push({p,slot:slot[0],lvl:'hoch',t:`verletzt · ${s.injury.dg}${s.injury.pr?', Prognose '+TRC.fmt(s.injury.pr):''}`,q:'fit',inj:s.injury.id});
     else if(recent.length>=2&&recent.filter(r=>r.st==='weg').length>=2)items.push({p,slot:slot[0],lvl:'mittel',t:`fehlte ${recent.filter(r=>r.st==='weg').length}× in den letzten 10 Tagen (${[...new Set(recent.filter(r=>r.st==='weg').map(r=>TRC.REASONS[r.g]||r.g))].join(', ')})`});
@@ -4816,7 +4849,7 @@ function trViewSessions(B){
 }
 let trSort='rate';
 function trViewPlayers(B){
-  const today=trToday(), rows=trSquad().map(p=>({p,s:TRC.playerStats(TR.st,p.id,today)}));
+  const today=trToday(), rows=trSquad().map(p=>({p,s:TRC.playerStats(trAuswertung(),p.id,today)}));
   const key={rate:x=>x.s.rate28==null?2:x.s.rate28,season:x=>x.s.rateSeason==null?2:x.s.rateSeason,ohne:x=>-x.s.ohne28,name:x=>x.p.name,mot:x=>x.s.mot[0]?x.s.mot[0].v:9};
   rows.sort((a,b)=>{ const ka=key[trSort](a), kb=key[trSort](b); return ka<kb?-1:ka>kb?1:0; });
   const th=(k,t)=>`<th><button data-sort="${k}" class="${trSort===k?'on':''}">${t}</button></th>`;
@@ -4951,13 +4984,13 @@ function trInjuryEditor(id,pid){
 function trProfile(pid){
   if(!canTraining()||!TR.loaded)return;
   const M=document.getElementById('modal'), p=trP(pid); if(!M||!p||M.querySelector('.trprof'))return;
-  const s=TRC.playerStats(TR.st,pid,trToday()); if(!p.own&&!s.rows.length&&!s.injuries.length)return;
+  const s=TRC.playerStats(trAuswertung(),pid,trToday()); if(!p.own&&!s.rows.length&&!s.injuries.length)return;
   const anchor=M.querySelector('.sbwrap')||M.querySelector('.svpos-box')||M.querySelector('.mhead'); if(!anchor)return;
   const abs=s.rows.filter(r=>r.st==='weg').slice(0,6);
   const el=document.createElement('div'); el.className='card trprof';
   el.innerHTML=`<div class="trprof-h"><h3 class="trh">${SVI('activity')} Training &amp; Fitness</h3><div class="btnrow"><button class="btn ghost sm" data-pr-rate>Bewerten</button><button class="btn ghost sm" data-pr-inj>${SVI('plus')} Verletzung</button></div></div>
     ${s.injury?`<div class="trinj over" style="margin-bottom:10px"><div class="trinj-b"><b>🩹 ${svEsc(s.injury.dg)}</b><span>seit ${TRC.fmt(s.injury.b)}${s.injury.pr?' · Prognose '+TRC.fmt(s.injury.pr):''}</span></div><div class="trinj-a"><button class="btn sm" data-inj-fit="${s.injury.id}">Wieder fit</button></div></div>`:''}
-    <div class="trkpi"><div><b class="${trRateCls(s.rate28)}">${trPct(s.rate28)}</b><span>Beteiligung 4 W. (${s.n28})</span></div><div><b>${trPct(s.rateSeason)}</b><span>12 Monate</span></div>
+    <div class="trkpi"><div><b class="${trRateCls(s.rate28)}">${trPct(s.rate28)}</b><span>Beteiligung 4 W. (${s.n28})</span></div><div><b>${trPct(s.rateSeason)}</b><span>${trWinterStart()?'Seit 01.01.27':'12 Monate'}</span></div>
       <div><b class="${s.ohne28?'bad':''}">${s.ohne28}</b><span>ohne Grund (4 W.)</span></div><div><b>${s.lastSeen?TRC.fmt(s.lastSeen):'–'}</b><span>zuletzt da</span></div></div>
     ${s.mot.length||s.fit.length?`<div class="trmf">${s.mot.length?`<div><span>Motivation</span>${trDots(s.mot.map(m=>m.v))}</div>`:''}${s.fit.length?`<div><span>Fitness</span>${trDots(s.fit.map(m=>m.v))}</div>`:''}</div>`:''}
     ${abs.length?`<div class="trabs"><span>Zuletzt gefehlt:</span> ${abs.map(r=>`<i class="${r.g==='ohne'?'bad':''}">${TRC.fmt(r.d)} ${svEsc(TRC.REASONS[r.g]||r.g)}</i>`).join('')}</div>`:''}
@@ -5000,7 +5033,7 @@ function trHomeCard(){
   const host=document.getElementById('svRemind')||document.getElementById('svHello'); if(!host||!canTraining())return;
   let el=document.getElementById('trHome'); if(!el){ el=document.createElement('div'); el.id='trHome'; host.after(el); }
   if(!TR.loaded){ el.innerHTML=''; return; }
-  const al=trAlerts().filter(a=>a.lvl!=='info').slice(0,3), T=TRC.teamStats(TR.st,trToday(),trSquad().map(p=>p.id));
+  const al=trAlerts().filter(a=>a.lvl!=='info').slice(0,3), T=TRC.teamStats(trAuswertung(),trToday(),trSquad().map(p=>p.id));
   el.innerHTML=`<div class="card trhome"><div class="rm-h"><div class="rm-ic co">${SVI('chat')}</div><div class="rm-t"><h3>Co-Trainer</h3><p>${TR.st.sessions.length?`Trainingsbeteiligung 3 Wochen: <b>${trPct(T.r21.rate)}</b>`+(al.length?` · ${al.length} Hinweis${al.length>1?'e':''}`:' · alles im grünen Bereich'):'Noch keine Einheiten: einfach nach dem Training reinsprechen.'}</p></div>
     <button class="btn sm" data-home-chat>${SVI('chat')} Fragen / eintragen</button></div>${al.map(a=>trAlertHtml(a,true)).join('')}
     <div class="rm-f"><button class="btn ghost" data-home-tr>Training öffnen →</button></div></div>`;
@@ -10946,13 +10979,13 @@ function sv50InfoBox(P){
 const SV50={preset:'trainer',team:'alle',q:'',luecken:false,sort:null,dir:1};
 function sv50Start(){ return typeof VR_SEASON_START!=='undefined'?VR_SEASON_START:(trToday().slice(0,4)+'-07-01'); }
 function sv50Stat(p){
-  const start=sv50Start(), today=trToday(), R=TRC.rows(TR.st,p.id).filter(r=>r.d>=start), s=TRC.playerStats(TR.st,p.id,today);
+  const start=sv50Start(), today=trToday(), state=trAuswertung(today), R=TRC.rows(state,p.id).filter(r=>r.d>=start), s=TRC.playerStats(state,p.id,today);
   const cnt=R.filter(r=>!(r.st==='weg'&&TRC.EXCUSE_NEUTRAL[r.g])), bet=cnt.length?cnt.filter(r=>r.st!=='weg').length/cnt.length:null;
   const echt=R.filter(r=>r.no!=null&&r.ns!=='default'), noten=R.filter(r=>r.no!=null);
   const avgN=L=>L.length?L.reduce((a,r)=>a+r.no,0)/L.length:null;
   const G=TR.st.sessions.filter(x=>x.t==='spiel'&&x.d>=start); let ein=0,start11=0,min=0,tore=0,vor=0,minKnown=false;
   G.forEach(g=>{ const a=(g.a||[]).find(x=>x[0]===p.id); if(!a)return; if(a[1]==='da'||a[1]==='spaet'){ ein++; if(a[1]==='da')start11++; if(a[11]!=null){ min+=a[11]; minKnown=true; } } tore+=a[6]||0; vor+=a[7]||0; });
-  return {bet,n:cnt.length,rate28:s.rate28,last:s.lastSeen,inj:s.injury,note:avgN(echt),noteN:echt.length,noteAll:avgN(noten),ein,start11,min:minKnown?min:null,tore,vor,spiele:G.length};
+  return {bet,n:cnt.length,anwesend:cnt.filter(r=>r.st!=='weg').length,rate28:s.rate28,last:s.lastSeen,inj:s.injury,note:avgN(echt),noteN:echt.length,noteAll:avgN(noten),ein,start11,min:minKnown?min:null,tore,vor,spiele:G.length};
 }
 function sv50Luecken(p){
   const k=typeof kxOf==='function'?kxOf(p.id):{}, L=[];
@@ -11086,20 +11119,49 @@ function sv50Tell(datum){
     sv50Seg(B);
   }catch(e){ console.warn('Training 5.0',e); }
   return r; }; }
+function sv50Anwesenheit(rows){
+  const today=trToday(),last=trAuswertung(today).sessions.filter(x=>x.t==='training'&&x.d<=today&&x.d>=sv50Start()&&x.a?.length).sort((a,b)=>b.d.localeCompare(a.d))[0];
+  const status=new Map((last?.a||[]).map(a=>[a[0],a[1]]));
+  const order={da:1,spaet:2,weg:3};
+  const list=rows.slice().sort((a,b)=>(order[status.get(a.p.id)]||4)-(order[status.get(b.p.id)]||4)||a.p.name.localeCompare(b.p.name,'de'));
+  const count=rows.filter(({p})=>['da','spaet'].includes(status.get(p.id))).length;
+  return `<style>
+  .tr-roll{font-variant-numeric:tabular-nums;container-type:inline-size}
+  .tr-roll .tr-person{background:none;color:inherit;border:0;border-bottom:1px solid #879e952e;border-radius:0;padding:10px 0;width:100%;display:grid;align-items:center;text-align:left;gap:12px;grid-template-columns:minmax(0,1fr) minmax(92px,32%);font:inherit;min-height:54px}
+  .tr-roll .tr-person:hover,.tr-roll .tr-person:focus-visible{background:#a1e2b00c}
+  .tr-roll .tr-person span{display:block;min-width:0}
+  .tr-roll small{color:var(--muted,#bbc8c2);font-size:12px}
+  .tr-roll .tr-person b{font-size:15px;overflow-wrap:anywhere;line-height:1.16}
+  .tr-roll .tr-person small{display:block;padding-top:3px}
+  .tr-roll .tr-fraction{text-align:right;white-space:nowrap;font-size:13px;font-weight:650}
+  .tr-roll .tr-fraction i{display:block;height:4px;background:#819b9136;margin-top:6px;overflow:hidden;border-radius:4px}
+  .tr-roll .tr-fraction em{display:block;height:100%;background:#c5edaf}
+  .tr-roll .tr-roll-title{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
+  .tr-roll-title strong{font:800 22px/1.2 system-ui}
+  .tr-roll summary{padding:14px 0;cursor:pointer}
+  @container(min-width:520px){.tr-roll .tr-person span:first-child{display:grid;grid-template-columns:1fr 100px;align-items:center}.tr-roll .tr-person small{padding-top:0}}
+  </style><div class="tr-roll-title"><strong>${last?count+' dabei':'0 Einheiten'}</strong><small>${last?'Training · '+TRC.fmt(last.d):'Noch keine Anwesenheit erfasst'}</small></div>
+  <div class="tr-roll-title"><small>Spieler</small><small>Beteiligung ab ${TRC.fmt(trWinterStart()||sv50Start())}${(trWinterStart()||sv50Start()).slice(2,4)}</small></div>
+  ${list.map(({p,s})=>{
+    const st=status.get(p.id),pct=s.bet==null?null:Math.round(s.bet*100);
+    return `<button type="button" class="tr-person" data-tr-profile="${svEsc(p.id)}"><span><b>${svEsc(p.name)}</b><small>${st==='da'?'Dabei':st==='spaet'?'Später da':st==='weg'?'Gefehlt':'Nicht erfasst'}</small></span><span class="tr-fraction">${s.anwesend} / ${s.n}${pct==null?'':' · '+pct+' %'}<i aria-hidden="true"><em style="width:${pct||0}%"></em></i></span></button>`;
+  }).join('')||'<p class="note">Keine Spieler im Kader.</p>'}`;
+}
 { const _vh50=trViewHome; trViewHome=function(B){
   const r=_vh50.apply(this,arguments);
   try{
     const rt=B.querySelector('.rt4 [data-rt="tr"]'); if(rt)rt.onclick=()=>sv50Quick(trToday());
     B.querySelectorAll('[data-tr-new2]').forEach(b=>b.onclick=()=>sv50Quick(trToday()));
-    const rows=trSquad().map(p=>({p,s:sv50Stat(p),R:TRC.rows(TR.st,p.id).filter(x=>x.d>=sv50Start()&&x.no!=null&&x.ns!=='default').slice(0,5)}))
+    const rows=trSquad().map(p=>({p,s:sv50Stat(p),R:TRC.rows(trAuswertung(),p.id).filter(x=>x.d>=sv50Start()&&x.no!=null&&x.ns!=='default').slice(0,5)}))
       .sort((a,b)=>(a.s.note==null?9:a.s.note)-(b.s.note==null?9:b.s.note)||(b.s.bet||0)-(a.s.bet||0));
-    const c=document.createElement('div'); c.className='card';
-    c.innerHTML=`<h3 class="trh">${SVI('star')} Saison im Training <small>ab ${TRC.fmt(sv50Start())}${sv50Start().slice(2,4)}</small></h3>
+    const c=document.createElement('div'); c.className='card tr-roll';
+    c.innerHTML=`${sv50Anwesenheit(rows)}<details><summary>Eindrücke und Verlauf</summary><h3 class="trh">${SVI('star')} Training <small>ab ${TRC.fmt(trWinterStart()||sv50Start())}${(trWinterStart()||sv50Start()).slice(2,4)}</small></h3>
       <div class="trtw"><table class="trtab t50"><thead><tr><th class="nm50">Spieler</th><th>Beteiligung</th><th>4 Wochen</th><th>Ø Note</th><th>Letzte Noten</th><th>Ohne Grund</th></tr></thead><tbody>
-      ${rows.map(({p,s,R})=>{ const oh=TRC.rows(TR.st,p.id).filter(x=>x.d>=sv50Start()&&x.st==='weg'&&(x.g==='ohne'||x.g==='keine_antwort')).length;
+      ${rows.map(({p,s,R})=>{ const oh=TRC.rows(trAuswertung(),p.id).filter(x=>x.d>=sv50Start()&&x.st==='weg'&&(x.g==='ohne'||x.g==='keine_antwort')).length;
         return `<tr data-svp="${svEsc(p.id)}"><td class="nm50"><b>${svEsc(p.name)}</b></td><td>${SV50_COLS.bet.h(p,s)}</td><td>${SV50_COLS.r28.h(p,s)}</td><td>${SV50_COLS.note.h(p,s)}</td>
           <td>${R.length?R.slice().reverse().map(x=>`<i class="note50 n${x.no}" title="${TRC.fmt(x.d)}">${x.no}</i>`).join(' '):'–'}</td><td>${oh?`<b class="bad">${oh}</b>`:'0'}</td></tr>`; }).join('')}</tbody></table></div>
-      <div class="note">Nur echte Bewertungen zählen in die Durchschnittsnote. Automatisch vergebene 3er stehen als Annahme in den Einheiten, fließen aber nicht in den Schnitt ein. „Ohne Grund“ zählt auch fehlende Rückmeldungen.</div>`;
+      <div class="note">Nur echte Bewertungen zählen in die Durchschnittsnote. Automatisch vergebene 3er stehen als Annahme in den Einheiten, fließen aber nicht in den Schnitt ein. „Ohne Grund“ zählt auch fehlende Rückmeldungen.</div></details>`;
+    c.querySelectorAll('[data-tr-profile]').forEach(x=>x.onclick=()=>{if(canTraining()&&x.isConnected)openModal(x.dataset.trProfile)});
     const anchor=B.querySelector('.trtiles'); if(anchor)anchor.after(c); else B.appendChild(c);
     c.querySelectorAll('tr[data-svp]').forEach(x=>x.onclick=()=>openModal(x.dataset.svp));
     sv50Seg(B);
@@ -21192,6 +21254,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1197',v:'0.99.1197',datum:'2027-01-01',titel:'Vorbereitung',kurz:'Zurück auf den Platz',punkte:[{t:'Die Erste startet im Januar mit einer neuen Trainingsbilanz. Zur nächsten Partie findest du Anpfiff, Treffpunkt und das letzte verfügbare Ergebnis.'}]},
   {id:'0.99.1196',v:'0.99.1196',datum:'2027-01-01',titel:'Run Club',kurz:'Jugendrunde',punkte:[{t:'Unter Mehr kannst du Erinnerungen für Sonderkarten ein- und ausschalten.'}]},
   {id:'0.99.1195',v:'0.99.1195',datum:'2027-01-01',titel:'Run Club',kurz:'Auf der Strecke',punkte:[{t:'Nach dem Stopp erreichst du Weiterlaufen und Beenden direkt am unteren Rand. Beim Sortieren siehst du die Plätze wechseln.'}]},
   {id:'0.99.1194',v:'0.99.1194',datum:'2027-01-01',titel:'Run Club',kurz:'Tabelle',punkte:[{t:'Mit den Pfeiltasten wechselst du zwischen den Wertungen. Die Duellregeln findest du direkt unter den Paarungen.'}]},
@@ -38744,26 +38807,31 @@ function s83BetLaden(){
 }
 function s83BetDaten(){
   const t = s83Team(), seit = s83Saison(), heute = trToday(), K = s83Kader(t);
-  const SS = (TR.st.sessions || []).filter(s => s.d >= seit && s.d <= heute), TRN = SS.filter(s => s.t !== 'spiel' && s.t !== 'test'), SP = SS.filter(s => s.t === 'spiel' || s.t === 'test');
+  const trSeit=typeof trWinterStart==='function'&&trWinterStart(heute,t)||seit;
+  const SS = (TR.st.sessions || []).filter(s => s.d >= seit && s.d <= heute), TRN = SS.filter(s => s.d>=trSeit && s.t !== 'spiel' && s.t !== 'test'), SP = SS.filter(s => s.t === 'spiel' || s.t === 'test');
   const B = S83.bet && S83.bet.team === t ? S83.bet : { polls:[], votes:[] };
   const rows = K.map(p => {
     const st = s => { const a = (s.a || []).find(x => x[0] === p.id); return a ? a[1] : null; };
     const tr = TRN.filter(s => ['da', 'spaet'].includes(st(s))).length, sp = SP.filter(s => ['da', 'spaet'].includes(st(s))).length, kd = SP.filter(s => ['da', 'spaet', 'bank'].includes(st(s))).length;
     const ein = B.polls.filter(q => (q.teilnehmer || []).some(x => x.id === p.id)), zu = ein.filter(q => B.votes.some(v => v.poll_id === q.id && v.player_id === p.id && v.antwort === 'zu')).length;
-    return { p, tr, trN:TRN.length, sp, kd, spN:SP.length, ev:zu, evN:ein.length };
+    const trN = TRN.filter(s=>{
+      const a=(s.a||[]).find(x=>x[0]===p.id);
+      return a && (['da','spaet'].includes(a[1]) || (a[1]==='weg'&&!TRC.EXCUSE_NEUTRAL[a[2]]));
+    }).length;
+    return { p, tr, trN, sp, kd, spN:SP.length, ev:zu, evN:ein.length };
   });
-  return { t, seit, rows, trN:TRN.length, spN:SP.length, evN:B.polls.length };
+  return { t, seit, trSeit, rows, trN:TRN.length, spN:SP.length, evN:B.polls.length };
 }
 const s83Q = (a, n) => n ? Math.round(a / n * 100) + ' %' : '';
 MN_VIEWS.betl = function(B){
   if((!S83.bet || S83.bet.team !== s83Team()) && !S83.betP){ s83BetLaden().then(() => { if(svCurTab() === 'training' && TR.view === 'betl') trRender(); }); }
   const D = s83BetDaten(), laed = !S83.bet || S83.bet.team !== s83Team(), err = !laed && S83.bet.err;
-  B.innerHTML = `<div class="card"><div class="adm-head"><div><h3 style="margin:0">Beteiligung der ${s83E(s83TeamT())}</h3><p class="note" style="margin:6px 0 0">Seit ${s83E(TRC.fmt(D.seit))}: ${D.trN} Trainingseinheiten, ${D.spN} Spiele, ${D.evN} Veranstaltungen mit Zu- und Absagen. Nur Spieler aus dem Kader der Mannschaft.</p></div>
+  B.innerHTML = `<div class="card"><div class="adm-head"><div><h3 style="margin:0">Beteiligung der ${s83E(s83TeamT())}</h3><p class="note" style="margin:6px 0 0">${D.trN} Trainingseinheiten ab ${TRC.fmt(D.trSeit)}${D.trSeit.slice(2,4)} · Seit Saisonstart ${D.spN} Spiele und ${D.evN} Veranstaltungen</p></div>
       <div class="btnrow"><button type="button" class="btn" id="s83Pdf">${SVI('download')} Als PDF</button><button type="button" class="btn ghost" data-f1go="training:uebersicht">Zur Übersicht</button></div></div>
     <div class="s83-tw"><table class="s83-t"><thead><tr><th>Spieler</th><th>Training</th><th>Spiele: Einsätze</th><th>Spiele: im Kader</th><th>Veranstaltungen</th></tr></thead><tbody>
     ${D.rows.map(r => `<tr><td>${s83E(r.p.name)}</td><td>${r.tr} / ${r.trN} <small>${s83Q(r.tr, r.trN)}</small></td><td>${r.sp} / ${r.spN}</td><td>${r.kd} / ${r.spN}</td><td>${r.evN ? `${r.ev} / ${r.evN}` : 'keine'}</td></tr>`).join('') || '<tr><td colspan="5">Keine Spieler im Kader.</td></tr>'}</tbody></table></div>
     ${laed ? '<p class="note">Veranstaltungen werden noch geladen …</p>' : err ? '<p class="note s83-warn">Die Zu- und Absagen der Veranstaltungen konnten nicht geladen werden. Prüf die Verbindung und öffne die Seite noch mal.</p>' : ''}
-    <p class="note">Training: da oder zu spät. Spiele: Einsatz von Anfang an oder eingewechselt; im Kader zählt auch die Bank. Veranstaltungen: Zusagen von allen Einladungen.</p></div>`;
+    <p class="note">Training zählt nur bei erfasster Anwesenheit oder Absage. Krankheit, Verletzung und Einsatz in der Zweiten bleiben neutral. Spiele: Einsatz von Anfang an oder eingewechselt; im Kader zählt auch die Bank. Veranstaltungen: Zusagen von allen Einladungen.</p></div>`;
   f1Bind(B);
   B.querySelector('#s83Pdf').onclick = () => s83BetExport();
 };
@@ -38771,7 +38839,7 @@ async function s83BetExport(){
   if(!S83.bet || S83.bet.team !== s83Team() || S83.bet.err) await s83BetLaden();
   if(S83.bet && S83.bet.err) return kToast('Die Veranstaltungen konnten nicht geladen werden. Prüf die Verbindung und versuch es noch mal.');
   const D = s83BetDaten(), titel = 'Beteiligung ' + s83TeamT();
-  const R = { titel, sub:'Saison seit ' + TRC.fmt(D.seit) + ' · Stand ' + TRC.fmt(trToday()), sections:[{ t:'Training, Spiele und Veranstaltungen', cols:['Spieler', 'Training', 'Quote', 'Spiele: Einsätze', 'Spiele: im Kader', 'Veranstaltungen'],
+  const R = { titel, sub:'Training ab '+TRC.fmt(D.trSeit)+D.trSeit.slice(2,4)+' · Saison seit ' + TRC.fmt(D.seit) + ' · Stand ' + TRC.fmt(trToday()), sections:[{ t:'Training, Spiele und Veranstaltungen', cols:['Spieler', 'Training', 'Quote', 'Spiele: Einsätze', 'Spiele: im Kader', 'Veranstaltungen'],
     rows:D.rows.map(r => [r.p.name, `${r.tr} / ${r.trN}`, s83Q(r.tr, r.trN), `${r.sp} / ${r.spN}`, `${r.kd} / ${r.spN}`, r.evN ? `${r.ev} / ${r.evN}` : '']),
     note:'Nur Spieler aus dem Kader. Training: da oder zu spät. Veranstaltungen: Zusagen von allen Einladungen.' }] };
   if(typeof exDialog === 'function') exDialog({ titel, sub:'Training, Spiele und Veranstaltungen je Spieler', bericht:async () => R, formate:['pdf', 'xlsx'], vorwahl:['pdf'] });
@@ -41159,18 +41227,31 @@ function sk96Zaehl(root){
     if(!sk96Ruhig()) requestAnimationFrame(() => requestAnimationFrame(() => { c.style.strokeDashoffset = u * (1 - q / 100); })); });
 }
 
+function sk96Vorbereitung(d){
+  const v=d.training?.vorbereitung;
+  return d.ich?.team==='1'&&v?.ab==='2027-01-01'&&Number.isInteger(v.einheiten)&&Number.isInteger(v.da)&&
+    v.da>=0&&v.da<=v.einheiten&&(v.einheiten===0?v.quote===null:Number.isInteger(v.quote)&&v.quote>=0&&v.quote<=100)?v:null;
+}
 function sk96Held(d){
-  const pr = d.praemien || {}, of = d.offen || {}, tr = (d.training || {}).saison, hatPr = pr.regel != null || (pr.liste || []).length, saldo = sk96Saldo(d);
+  const pr = d.praemien || {}, of = d.offen || {}, winter=sk96Vorbereitung(d), tr = winter || (d.training || {}).saison, hatPr = pr.regel != null || (pr.liste || []).length, saldo = sk96Saldo(d);
   const kopf = hatPr
     ? `<div class="sk-saldo"><small>Dein Stand</small><b class="${saldo > 0 ? 'plus' : saldo < 0 ? 'minus' : ''}" data-zu="${saldo}" data-fmt="saldo">${(saldo > 0 ? '+' : '') + sk96Eur(saldo)}</b><span>Offene Siegprämien minus offene Strafen. Ausgezahlt und bezahlt wird wie gewohnt.</span></div>`
     : `<div class="sk-saldo"><small>Offen in der Mannschaftskasse</small><b data-zu="${+of.eur || 0}" data-fmt="eur">${sk96Eur(of.eur)}</b><span>${+of.eur ? 'Bezahlen kannst du wie gewohnt beim Kassenwart.' : 'Alles bezahlt. So soll es sein.'}</span></div>`;
   return `<section class="card sk-held" aria-label="Dein Stand">${kopf}
     <div class="sk-kacheln">${hatPr ? `<div class="sk-k"><small>Siegprämien offen</small><b data-zu="${+pr.offen || 0}" data-fmt="eur">${sk96Eur(pr.offen)}</b><i>${(pr.liste || []).length} ${(pr.liste || []).length === 1 ? 'Sieg' : 'Siege'} in dieser Saison</i></div>` : ''}
       <div class="sk-k"><small>Strafen offen</small><b data-zu="${+of.eur || 0}" data-fmt="eur">${sk96Eur(of.eur)}</b><i>${+of.kasten ? 'dazu ' + sk96Kst(of.kasten) : (+of.n ? of.n + (of.n === 1 ? ' Eintrag' : ' Einträge') : 'weiße Weste')}</i></div>
-      <div class="sk-k"><small>Training in dieser Saison</small><b ${tr ? `data-zu="${tr.quote}" data-fmt="pct"` : ''}>${tr ? tr.quote + ' %' : 'noch offen'}</b><i>${tr ? tr.da + ' von ' + tr.einheiten + ' Einheiten' : 'sobald Einheiten erfasst sind'}</i></div></div>
+      <div class="sk-k"><small>${winter?'Vorbereitung':'Training in dieser Saison'}</small><b ${tr?.quote!=null ? `data-zu="${tr.quote}" data-fmt="pct"` : ''}>${tr?.quote!=null ? tr.quote + ' %' : winter?'0 Einheiten':'noch offen'}</b><i>${winter&&!winter.einheiten?'Seit 01.01.27':tr ? tr.da + ' von ' + tr.einheiten + ' Einheiten' : 'sobald Einheiten erfasst sind'}</i></div></div>
     ${(d.titel || []).length ? `<div class="sk-titel">${d.titel.map(t => `<span class="sk-chip">👑 ${sk96E(t.titel)} <small>${sk96E(t.wert || '')}</small></span>`).join('')}</div>` : ''}</section>`;
 }
 function sk96Training(d){
+  const v=sk96Vorbereitung(d),saison=sk96Saison(d);
+  if(!v)return saison;
+  return `<section class="card" aria-label="Trainingsbeteiligung"><div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3>Vorbereitung</h3><small>Ab 01.01.27</small></div>
+    ${v.einheiten?`<div style="display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;font-variant-numeric:tabular-nums"><span>${v.da} von ${v.einheiten} dabei</span><strong style="font-size:26px" data-zu="${v.quote}" data-fmt="pct">${v.quote} %</strong></div>
+      <progress style="width:100%;height:10px;accent-color:var(--green,#c5edaf)" aria-label="Trainingsbeteiligung in der Vorbereitung" value="${v.da}" max="${v.einheiten}"></progress>`:'<p class="note">Noch keine gewertete Einheit.</p>'}
+    ${saison?`<details style="margin-top:12px"><summary style="cursor:pointer;padding:12px 0">Gesamte Saison</summary>${saison}</details>`:''}</section>`;
+}
+function sk96Saison(d){
   const T = d.training || {}, s = T.saison, w = T.wochen; if(!s) return '';
   const r = 46, u = Math.round(2 * Math.PI * r * 100) / 100;
   return `<section class="card" aria-label="Trainingsbeteiligung"><h3>Trainingsbeteiligung</h3><div class="sk-tr">
@@ -41309,11 +41390,11 @@ function sk96Karte(){
   if(!k){ k = document.createElement('button'); k.type = 'button'; k.id = 'sk96Karte'; k.className = 'card'; k.onclick = () => goTab('spielerkonto'); }
   const vor = ['e95Karte', 'frKarte', 'svHello'].map(i => document.getElementById(i)).find(x => x && x.parentNode === home), soll = vor ? vor.nextSibling : home.firstChild;
   if(soll !== k) home.insertBefore(k, soll);
-  const pr = (d.praemien || {}), of = d.offen || {}, tr = d.ich ? (d.training || {}).saison : null, hatPr = d.ich && (pr.regel != null || (pr.liste || []).length), saldo = d.ich ? sk96Saldo(d) : 0;
+  const pr = (d.praemien || {}), of = d.offen || {}, winter=sk96Vorbereitung(d), tr = d.ich ? winter || (d.training || {}).saison : null, hatPr = d.ich && (pr.regel != null || (pr.liste || []).length), saldo = d.ich ? sk96Saldo(d) : 0;
   k.setAttribute('aria-label', 'Spielerkonto öffnen');
   k.innerHTML = `<h3><span>${d.ich ? 'Dein Spielerkonto' : 'Spielerkonto'}</span><span aria-hidden="true">${typeof SVI === 'function' ? SVI('chev') : '›'}</span></h3>
     ${d.ich ? `<div class="kz">${hatPr ? `<div><small>Dein Stand</small><b style="color:${saldo > 0 ? 'var(--green,#1a8f55)' : saldo < 0 ? 'var(--red,#d14343)' : 'inherit'}">${(saldo > 0 ? '+' : '') + sk96E(sk96Eur(saldo))}</b></div>` : ''}
-      <div><small>Strafen offen</small><b>${sk96E(sk96Eur(of.eur))}</b></div>${tr ? `<div><small>Training</small><b>${tr.quote} %</b></div>` : ''}</div>
+      <div><small>Strafen offen</small><b>${sk96E(sk96Eur(of.eur))}</b></div>${tr ? `<div><small>${winter?'Vorbereitung':'Training'}</small><b>${tr.quote==null?'0 Einheiten':tr.quote+' %'}</b></div>` : ''}</div>
       ${(d.titel || []).length ? `<div class="sk-titel">${d.titel.map(t => `<span class="sk-chip">👑 ${sk96E(t.titel)}</span>`).join('')}</div>` : ''}` : ''}
     ${d.pruefer && +d.einsprueche_offen ? `<span class="rot">${d.einsprueche_offen === 1 ? 'Eine Strafe wird hinterfragt' : d.einsprueche_offen + ' Strafen werden hinterfragt'}. Bitte ansehen.</span>` : ''}`;
 }
@@ -41660,6 +41741,18 @@ body:has(#panel-meinteam.active),#panel-meinteam.active{background:#14191a;color
 #panel-meinteam .mt-tab{background:#202829;border-radius:18px;overflow:hidden;color:var(--ink)}
 #panel-meinteam .mt-tab :is(td,th){padding-block:14px}
 #panel-meinteam .mt-tab tr.wir td{color:#c5e1b8;background:#2c3b32}
+#panel-meinteam .mt-fixture{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px}
+#panel-meinteam .mt-fixture .d{grid-column:1/-1;font-weight:650;line-height:1.4}
+#panel-meinteam .mt-fixture .t{font-size:clamp(18px,4.7vw,23px);text-wrap:balance;hyphens:none}
+#panel-meinteam .mt-fixture .mt-kick{align-self:start;text-align:right;font-size:13px;font-weight:550;color:var(--ink2)}
+#panel-meinteam .mt-kick strong{display:block;color:var(--ink);font:800 28px/1.1 Heim,system-ui;font-variant-numeric:tabular-nums}
+#panel-meinteam .mt-fixture .mt-treff{grid-column:1/-1;font-size:15px;line-height:1.45;color:#d4e4df}
+#panel-meinteam .mt-fixture .mt-treff b{color:#c7e9bc}
+#panel-meinteam .mt-review{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding-top:12px;margin-top:4px;border-top:1px solid #ffffff20}
+#panel-meinteam .mt-review small{display:block;color:var(--ink2);font-size:13px;line-height:1.4}
+#panel-meinteam .mt-review b{font-size:15px;line-height:1.35}
+#panel-meinteam .mt-review .w{font:800 30px/1 Heim,system-ui;font-variant-numeric:tabular-nums;letter-spacing:0}
+#panel-meinteam .mt-fixture .mt-plan{margin-top:4px}
 @media(max-width:365px){#panel-meinteam .mt-switch button{padding-inline:3px;letter-spacing:-.035em}}
 @media(prefers-reduced-motion:no-preference){#panel-meinteam .mt-wrap>.card:not([hidden]){animation:mtTeamIn .22s ease-out backwards}@keyframes mtTeamIn{from{transform:translateY(5px)}}}`;
   document.head.appendChild(s); }
@@ -41738,13 +41831,45 @@ function mt100Hinweise(panel){
   box.addEventListener('toggle',()=>{if(box.open) laden(false);});
   box.addEventListener('change',()=>laden(true));
 }
+// Nur Ergebnisse aus der aktuellen Teamantwort. Zusätze wie II bleiben Teil des Namens.
+function mt100Ergebnisse(liste){
+  return (Array.isArray(liste)?liste:[]).filter(r=>{
+    if(!r || r.abgesagt || r.verlegt || typeof r.gegner!=='string' || !r.gegner.trim() ||
+       ![r.wir,r.die].every(x=>Number.isSafeInteger(x)&&x>=0) || !/^\d{4}-\d{2}-\d{2}$/.test(r.datum))return false;
+    const t=Date.parse(r.datum);
+    return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===r.datum;
+  }).sort((a,b)=>b.datum.localeCompare(a.datum));
+}
+function mt100Rueckblick(spiel,ergebnisse,erstes){
+  if(spiel.abgesagt||spiel.verlegt||!/^\d{4}-\d{2}-\d{2}$/.test(spiel.datum))return '';
+  const key=name=>String(name||'').normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('de');
+  const vorher=ergebnisse.filter(r=>r.datum<spiel.datum);
+  const direkt=vorher.filter(r=>key(r.gegner)===key(spiel.gegner));
+  const auswahl=direkt.length?direkt:erstes?vorher:[];
+  const r=auswahl[0];
+  if(!r||auswahl[1]?.datum===r.datum)return '';
+  const typ=r.wir>r.die?'Sieg':r.wir<r.die?'Niederlage':'Remis';
+  const ort=r.heim===true?'Heim':r.heim===false?'Auswärts':'';
+  const datum=r.datum.slice(8)+'.'+r.datum.slice(5,7)+'.'+r.datum.slice(0,4);
+  return `<div class="mt-review"><div><small>${direkt.length?'Letztes Duell':'Letztes Spiel'} · ${datum}</small><b>${typ}${direkt.length?(ort?' · '+ort:''):' gegen '+mt100E(r.gegner)}</b></div><span class="w ${r.wir>r.die?'s':r.wir<r.die?'n':''}" aria-label="SV/BSC ${r.wir} zu ${r.die}">${r.wir}:${r.die}</span></div>`;
+}
 function mt100Render(){ const P = mt100Panel(); if(!P) return; mt100Css(); const d = MT100.d;
   if(!d){ P.innerHTML = '<div class="mt-wrap"><div class="card">Lädt …</div></div>'; return; }
   if(!d.ok){ P.innerHTML = `<div class="mt-wrap"><div class="card"><h3>Mein Team</h3><p class="note">${d.grund === 'kein_spieler' ? 'Dein Konto ist noch keinem Spieler zugeordnet. Das macht die Abteilungsleitung, danach siehst du hier deine Mannschaft.'
       : d.grund === 'keine_mannschaft' ? 'Du stehst gerade in keiner Mannschaft. Sprich die Abteilungsleitung an, wenn das nicht stimmt.' : 'Die Mannschaft lässt sich gerade nicht laden. Bitte später nochmal.'}</p></div></div>`; return; }
   const name = {'1':'1. Mannschaft','2':'2. Mannschaft',soma:'SOMA'}[d.team] || 'Mein Team';
-  const spiele = (d.spiele || []).map(s => `<div class="mt-z"><span class="d">${mt100E(mt100Tag(s.datum))}${s.zeit ? ' · ' + mt100E(s.zeit) : ''}</span><span class="t">${s.heim ? 'Heim gegen ' : 'Auswärts bei '}${mt100E(s.gegner)}${s.wettbewerb ? `<small>${mt100E(s.wettbewerb)}</small>` : ''}${mt100Treff(s.treff)}</span><span></span>${mt100Vorbereitung(d.team,s)}</div>`).join('');
-  const erg = (d.ergebnisse || []).map(s => { const k = s.wir > s.die ? 's' : s.wir < s.die ? 'n' : '';
+  const ergebnisse=mt100Ergebnisse(d.ergebnisse);
+  const naechste=(d.spiele||[]).find(s=>!s.abgesagt&&!s.verlegt);
+  const spiele = (d.spiele || []).map(s => {
+    const status=s.abgesagt?'Abgesagt':s.verlegt?'Verlegt':'';
+    const zeit=!status&&/^([01]\d|2[0-3]):[0-5]\d(?::00)?$/.test(s.zeit)&&!s.zeit.startsWith('00:00')?s.zeit.slice(0,5):'';
+    const ort=s.heim===true?'Heim':s.heim===false?'Auswärts':'';
+    return `<div class="mt-z mt-fixture"><span class="d">${mt100E([mt100Tag(s.datum),status||ort].filter(Boolean).join(' · '))}</span>
+      <span class="t">${mt100E(s.gegner)}${s.wettbewerb ? `<small>${mt100E(s.wettbewerb)}</small>` : ''}</span>
+      ${zeit?`<span class="mt-kick">Anpfiff<strong>${zeit}</strong></span>`:''}
+      ${status?'':mt100Treff(s.treff)}${mt100Rueckblick(s,ergebnisse,s===naechste)}${mt100Vorbereitung(d.team,s)}</div>`;
+  }).join('');
+  const erg = ergebnisse.map(s => { const k = s.wir > s.die ? 's' : s.wir < s.die ? 'n' : '';
     return `<div class="mt-z"><span class="d">${mt100E(mt100Tag(s.datum))}</span><span class="t">${s.heim ? 'Heim gegen ' : 'Auswärts bei '}${mt100E(s.gegner)}</span><span class="w ${k}" aria-label="${k === 's' ? 'Sieg' : k === 'n' ? 'Niederlage' : 'Unentschieden'} ${s.wir} zu ${s.die}">${s.wir}:${s.die}</span></div>`; }).join('');
   const kader = (d.kader || []).map(p => {
     const n=Number(p.nr), pos=mt100E(p.pos||'');
@@ -68129,6 +68254,134 @@ var qrcode = function() {
   qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
 
 }(qrcode);
+
+// Digitale Visitenkarte. Keine Abfrage von Profil, Rollen oder externen Diensten.
+;(() => {
+  'use strict';
+  const utf8 = new TextEncoder();
+  const clean = value => typeof value === 'string'
+    ? value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim().normalize('NFC') : '';
+  const escapeValue = value => value.replace(/[\\;,]/g, '\\$&');
+  // RFC 2425: maximal 75 UTF-8-Bytes pro Zeile, inklusive Fortsetzungszeichen.
+  function fold(line) {
+    let count = 0, out = '';
+    for (const char of line) {
+      const size = utf8.encode(char).length;
+      if (count + size > 75) {
+        out += '\r\n ';
+        count = 1;
+      }
+      out += char;
+      count += size;
+    }
+    return out;
+  }
+
+  function vcf(contact) {
+    const [first, last, mail, title, tel, link] =
+      ['vorname','nachname','email','funktion','telefon','url'].map(key => clean(contact?.[key]));
+    const name = [first, last].filter(Boolean).join(' ');
+    if (!name) return '';
+    const fields = ['BEGIN:VCARD', 'VERSION:3.0',
+      'N:' + escapeValue(last) + ';' + escapeValue(first) + ';;;', 'FN:' + escapeValue(name)];
+    if (title) fields.push('TITLE:' + escapeValue(title));
+    if (/^[^\s@;,<>]+@[^\s@;,<>]+$/u.test(mail)) fields.push('EMAIL;TYPE=INTERNET:' + escapeValue(mail));
+    if (/^\+?[\d ().\/-]+$/.test(tel) && /\d/.test(tel)) fields.push('TEL;TYPE=VOICE:' + tel);
+    if (link) {
+      try {
+        const url = new URL(link);
+        if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password)
+          fields.push('URL:' + url.href);
+      } catch { /* Ungültige optionale Website weglassen. */ }
+    }
+    if (!fields.some(s => /^(EMAIL;|TEL;|URL:)/.test(s))) return '';
+    return [...fields, 'END:VCARD', ''].map(fold).join('\r\n');
+  }
+
+  function qr(text) {
+    if (typeof text !== 'string' || !text || text.length > 2331 || utf8.encode(text).length > 2331) return '';
+    if (typeof qrcode !== 'function') return '';
+    try {
+      const matrix = qrcode(0, 'M');
+      matrix.addData(text, 'Byte');
+      matrix.make();
+      const n = matrix.getModuleCount(), size = n + 8;
+      // Vier Module Ruherand. Ausschließlich Matrixkoordinaten gelangen ins SVG.
+      let path = '';
+      for (let y = 0; y < n; y++) {
+        for (let x = 0; x < n;) {
+          if (!matrix.isDark(y, x)) { x++; continue; }
+          const start = x;
+          while (x < n && matrix.isDark(y, x)) x++;
+          path += 'M' + (start + 4) + ' ' + (y + 4) + 'h' + (x - start) + 'v1H' + (start + 4) + 'z';
+        }
+      }
+      return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + size + ' ' + size +
+        '" role="img" aria-label="QR-Code der Visitenkarte" shape-rendering="crispEdges">' +
+        '<rect width="100%" height="100%" fill="#fff"/><path fill="#000" d="' + path + '"/></svg>';
+    } catch { return ''; }
+  }
+  window.SVKontakt = Object.freeze({vcf, qr});
+})();
+
+;window.svKontaktkarte=function(modal,user){
+  if(!user?.id||user.jugend_spieler||!window.SVKontakt||modal.querySelector('[data-vk]'))return;
+  // Nur öffentliche Vereinskontakte. Die Anmeldeadresse bleibt privat.
+  const key=u=>u?.role==='admin'&&!u.jugend_spieler&&u.active!==false&&!u.anfrage
+    ?String(u.name||'').trim().normalize('NFC').toLowerCase():'';
+  const person={
+    'albert klee':['Albert','Klee','Abteilungsleiter Fußball','albert','albert.klee@sv-moerlenbach.de'],
+    'tobias jäger':['Tobias','Jäger','Stellv. Abteilungsleiter Fußball','tobias','tobias.jaeger@sv-moerlenbach.de']
+  }[key(user)];
+  if(!Array.isArray(person))return;
+  const [vorname,nachname,funktion,bild,email]=person,uid=user.id,owner=key(user);
+  const valid=()=>modal.isConnected&&SVU?.id===uid&&!window.__svbcOut&&key(SVU)===owner;
+  const open=document.createElement('button');
+  open.type='button';open.dataset.vk='';open.className='btn';open.textContent='Meine Visitenkarte';
+  modal.querySelector('.konto-kopf')?.after(open);
+  open.onclick=()=>{
+    if(!valid()||document.querySelector('.sv-vk'))return;
+    const card=SVKontakt.vcf({vorname,nachname,email,funktion,url:'https://sv-moerlenbach.de/'}).replace('VERSION:3.0\r\n','VERSION:3.0\r\nORG:SV/BSC Mörlenbach\r\n');
+    const dlg=document.createElement('dialog');
+    dlg.className='sv-vk';dlg.setAttribute('aria-label','Meine Visitenkarte');
+    dlg.innerHTML=`<style>
+.sv-vk{padding:0;border:0;color:#f5f6ef;background:#101718;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;text-align:center;overflow:auto;overscroll-behavior:contain}
+.sv-vk::backdrop{background:#101718}
+.sv-vk article{box-sizing:border-box;min-height:100%;margin:auto;max-width:540px;padding:calc(12px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;isolation:isolate}
+.sv-vk article:before{content:'';position:absolute;inset:0 0 52%;background:linear-gradient(#08131655,#101718 100%),url('partner/stadion-abend.webp') center/cover;z-index:-1}
+.sv-vk header{width:100%;display:flex;gap:9px;align-items:center;font:700 13px/1.2 system-ui;letter-spacing:.03em}
+.sv-vk header img{width:42px}
+.sv-vk button,.sv-vk a{box-sizing:border-box;display:inline-flex;justify-content:center;align-items:center;min-height:46px;color:inherit;font:650 15px system-ui;border:none;text-decoration:none;background:#273434;border-radius:15px;padding:0 20px;cursor:pointer}
+.sv-vk header button{margin-left:auto;padding:0;width:46px;border-radius:50%;font-size:25px;background:#111b1dcc}
+.sv-vk .portrait{width:clamp(72px,14dvh,132px);aspect-ratio:1;object-fit:cover;object-position:center 25%;border-radius:50%;border:3px solid #eef2e6;margin:clamp(8px,2.1dvh,24px) auto 12px}
+.sv-vk h2{color:inherit;font:800 clamp(29px,7vw,42px)/1.07 system-ui;letter-spacing:-.04em;margin:0 0 5px}
+.sv-vk p{color:#caeab8;font:600 16px/1.3 system-ui;margin:0}
+.sv-vk small{font:500 14px/1.4 system-ui;color:#d4dedb;overflow-wrap:anywhere;margin-top:5px}
+.sv-vk svg{width:min(78vw,40dvh,320px);height:auto;display:block;margin:clamp(14px,3dvh,30px) auto;border-radius:14px}
+.sv-vk footer{display:flex;gap:9px;flex-wrap:wrap;justify-content:center}
+.sv-vk footer button{background:#c9ecb6;color:#122218}
+@media(prefers-reduced-motion:no-preference){.sv-vk article{animation:vkIn .24s ease-out}@keyframes vkIn{from{opacity:0;transform:translateY(12px)}}}
+</style><article><header><img src="partner/svbsc.png" alt="">SV/BSC Mörlenbach<button type="button" aria-label="Schließen">×</button></header>
+<img class="portrait" src="partner/ansprech-${bild}.jpg" alt=""><h2>${vorname} ${nachname}</h2><p>${funktion}</p><small>${email}</small>
+${SVKontakt.qr(card)}<footer><button type="button">Teilen</button><a download="${vorname}-${nachname}.vcf">Speichern</a></footer><small role="status"></small></article>`;
+    const link=dlg.querySelector('a'),share=dlg.querySelector('footer button'),msg=dlg.querySelector('[role=status]');
+    const file=new File([card],link.download,{type:'text/vcard'}),url=URL.createObjectURL(file);
+    link.href=url;
+    dlg.querySelector('header button').onclick=()=>dlg.close();
+    if(!navigator.share)share.remove();
+    share.onclick=async()=>{
+      if(!valid())return dlg.close();
+      try{
+        const data=navigator.canShare?.({files:[file]})?{files:[file]}:{text:[vorname+' '+nachname,funktion,'SV/BSC Mörlenbach',email,'https://sv-moerlenbach.de/'].join('\n')};
+        await navigator.share(data);
+      }catch(e){if(e.name!=='AbortError')msg.textContent='Bitte Kontakt speichern oder Code scannen.'}
+    };
+    link.onclick=e=>{if(!valid()){e.preventDefault();dlg.close()}};
+    document.body.append(dlg);dlg.showModal();
+    const guard=setInterval(()=>{if(!valid())dlg.close()},400);
+    dlg.onclose=()=>{clearInterval(guard);URL.revokeObjectURL(url);dlg.remove();if(valid())open.focus()};
+  };
+};
 
 /* =====================================================================
    Partner-Engine · gemeinsame Bausteine für App und Präsentation (Beta 0.64)

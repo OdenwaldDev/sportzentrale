@@ -148,13 +148,13 @@ function sv50InfoBox(P){
 const SV50={preset:'trainer',team:'alle',q:'',luecken:false,sort:null,dir:1};
 function sv50Start(){ return typeof VR_SEASON_START!=='undefined'?VR_SEASON_START:(trToday().slice(0,4)+'-07-01'); }
 function sv50Stat(p){
-  const start=sv50Start(), today=trToday(), R=TRC.rows(TR.st,p.id).filter(r=>r.d>=start), s=TRC.playerStats(TR.st,p.id,today);
+  const start=sv50Start(), today=trToday(), state=trAuswertung(today), R=TRC.rows(state,p.id).filter(r=>r.d>=start), s=TRC.playerStats(state,p.id,today);
   const cnt=R.filter(r=>!(r.st==='weg'&&TRC.EXCUSE_NEUTRAL[r.g])), bet=cnt.length?cnt.filter(r=>r.st!=='weg').length/cnt.length:null;
   const echt=R.filter(r=>r.no!=null&&r.ns!=='default'), noten=R.filter(r=>r.no!=null);
   const avgN=L=>L.length?L.reduce((a,r)=>a+r.no,0)/L.length:null;
   const G=TR.st.sessions.filter(x=>x.t==='spiel'&&x.d>=start); let ein=0,start11=0,min=0,tore=0,vor=0,minKnown=false;
   G.forEach(g=>{ const a=(g.a||[]).find(x=>x[0]===p.id); if(!a)return; if(a[1]==='da'||a[1]==='spaet'){ ein++; if(a[1]==='da')start11++; if(a[11]!=null){ min+=a[11]; minKnown=true; } } tore+=a[6]||0; vor+=a[7]||0; });
-  return {bet,n:cnt.length,rate28:s.rate28,last:s.lastSeen,inj:s.injury,note:avgN(echt),noteN:echt.length,noteAll:avgN(noten),ein,start11,min:minKnown?min:null,tore,vor,spiele:G.length};
+  return {bet,n:cnt.length,anwesend:cnt.filter(r=>r.st!=='weg').length,rate28:s.rate28,last:s.lastSeen,inj:s.injury,note:avgN(echt),noteN:echt.length,noteAll:avgN(noten),ein,start11,min:minKnown?min:null,tore,vor,spiele:G.length};
 }
 function sv50Luecken(p){
   const k=typeof kxOf==='function'?kxOf(p.id):{}, L=[];
@@ -288,20 +288,49 @@ function sv50Tell(datum){
     sv50Seg(B);
   }catch(e){ console.warn('Training 5.0',e); }
   return r; }; }
+function sv50Anwesenheit(rows){
+  const today=trToday(),last=trAuswertung(today).sessions.filter(x=>x.t==='training'&&x.d<=today&&x.d>=sv50Start()&&x.a?.length).sort((a,b)=>b.d.localeCompare(a.d))[0];
+  const status=new Map((last?.a||[]).map(a=>[a[0],a[1]]));
+  const order={da:1,spaet:2,weg:3};
+  const list=rows.slice().sort((a,b)=>(order[status.get(a.p.id)]||4)-(order[status.get(b.p.id)]||4)||a.p.name.localeCompare(b.p.name,'de'));
+  const count=rows.filter(({p})=>['da','spaet'].includes(status.get(p.id))).length;
+  return `<style>
+  .tr-roll{font-variant-numeric:tabular-nums;container-type:inline-size}
+  .tr-roll .tr-person{background:none;color:inherit;border:0;border-bottom:1px solid #879e952e;border-radius:0;padding:10px 0;width:100%;display:grid;align-items:center;text-align:left;gap:12px;grid-template-columns:minmax(0,1fr) minmax(92px,32%);font:inherit;min-height:54px}
+  .tr-roll .tr-person:hover,.tr-roll .tr-person:focus-visible{background:#a1e2b00c}
+  .tr-roll .tr-person span{display:block;min-width:0}
+  .tr-roll small{color:var(--muted,#bbc8c2);font-size:12px}
+  .tr-roll .tr-person b{font-size:15px;overflow-wrap:anywhere;line-height:1.16}
+  .tr-roll .tr-person small{display:block;padding-top:3px}
+  .tr-roll .tr-fraction{text-align:right;white-space:nowrap;font-size:13px;font-weight:650}
+  .tr-roll .tr-fraction i{display:block;height:4px;background:#819b9136;margin-top:6px;overflow:hidden;border-radius:4px}
+  .tr-roll .tr-fraction em{display:block;height:100%;background:#c5edaf}
+  .tr-roll .tr-roll-title{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
+  .tr-roll-title strong{font:800 22px/1.2 system-ui}
+  .tr-roll summary{padding:14px 0;cursor:pointer}
+  @container(min-width:520px){.tr-roll .tr-person span:first-child{display:grid;grid-template-columns:1fr 100px;align-items:center}.tr-roll .tr-person small{padding-top:0}}
+  </style><div class="tr-roll-title"><strong>${last?count+' dabei':'0 Einheiten'}</strong><small>${last?'Training · '+TRC.fmt(last.d):'Noch keine Anwesenheit erfasst'}</small></div>
+  <div class="tr-roll-title"><small>Spieler</small><small>Beteiligung ab ${TRC.fmt(trWinterStart()||sv50Start())}${(trWinterStart()||sv50Start()).slice(2,4)}</small></div>
+  ${list.map(({p,s})=>{
+    const st=status.get(p.id),pct=s.bet==null?null:Math.round(s.bet*100);
+    return `<button type="button" class="tr-person" data-tr-profile="${svEsc(p.id)}"><span><b>${svEsc(p.name)}</b><small>${st==='da'?'Dabei':st==='spaet'?'Später da':st==='weg'?'Gefehlt':'Nicht erfasst'}</small></span><span class="tr-fraction">${s.anwesend} / ${s.n}${pct==null?'':' · '+pct+' %'}<i aria-hidden="true"><em style="width:${pct||0}%"></em></i></span></button>`;
+  }).join('')||'<p class="note">Keine Spieler im Kader.</p>'}`;
+}
 { const _vh50=trViewHome; trViewHome=function(B){
   const r=_vh50.apply(this,arguments);
   try{
     const rt=B.querySelector('.rt4 [data-rt="tr"]'); if(rt)rt.onclick=()=>sv50Quick(trToday());
     B.querySelectorAll('[data-tr-new2]').forEach(b=>b.onclick=()=>sv50Quick(trToday()));
-    const rows=trSquad().map(p=>({p,s:sv50Stat(p),R:TRC.rows(TR.st,p.id).filter(x=>x.d>=sv50Start()&&x.no!=null&&x.ns!=='default').slice(0,5)}))
+    const rows=trSquad().map(p=>({p,s:sv50Stat(p),R:TRC.rows(trAuswertung(),p.id).filter(x=>x.d>=sv50Start()&&x.no!=null&&x.ns!=='default').slice(0,5)}))
       .sort((a,b)=>(a.s.note==null?9:a.s.note)-(b.s.note==null?9:b.s.note)||(b.s.bet||0)-(a.s.bet||0));
-    const c=document.createElement('div'); c.className='card';
-    c.innerHTML=`<h3 class="trh">${SVI('star')} Saison im Training <small>ab ${TRC.fmt(sv50Start())}${sv50Start().slice(2,4)}</small></h3>
+    const c=document.createElement('div'); c.className='card tr-roll';
+    c.innerHTML=`${sv50Anwesenheit(rows)}<details><summary>Eindrücke und Verlauf</summary><h3 class="trh">${SVI('star')} Training <small>ab ${TRC.fmt(trWinterStart()||sv50Start())}${(trWinterStart()||sv50Start()).slice(2,4)}</small></h3>
       <div class="trtw"><table class="trtab t50"><thead><tr><th class="nm50">Spieler</th><th>Beteiligung</th><th>4 Wochen</th><th>Ø Note</th><th>Letzte Noten</th><th>Ohne Grund</th></tr></thead><tbody>
-      ${rows.map(({p,s,R})=>{ const oh=TRC.rows(TR.st,p.id).filter(x=>x.d>=sv50Start()&&x.st==='weg'&&(x.g==='ohne'||x.g==='keine_antwort')).length;
+      ${rows.map(({p,s,R})=>{ const oh=TRC.rows(trAuswertung(),p.id).filter(x=>x.d>=sv50Start()&&x.st==='weg'&&(x.g==='ohne'||x.g==='keine_antwort')).length;
         return `<tr data-svp="${svEsc(p.id)}"><td class="nm50"><b>${svEsc(p.name)}</b></td><td>${SV50_COLS.bet.h(p,s)}</td><td>${SV50_COLS.r28.h(p,s)}</td><td>${SV50_COLS.note.h(p,s)}</td>
           <td>${R.length?R.slice().reverse().map(x=>`<i class="note50 n${x.no}" title="${TRC.fmt(x.d)}">${x.no}</i>`).join(' '):'–'}</td><td>${oh?`<b class="bad">${oh}</b>`:'0'}</td></tr>`; }).join('')}</tbody></table></div>
-      <div class="note">Nur echte Bewertungen zählen in die Durchschnittsnote. Automatisch vergebene 3er stehen als Annahme in den Einheiten, fließen aber nicht in den Schnitt ein. „Ohne Grund“ zählt auch fehlende Rückmeldungen.</div>`;
+      <div class="note">Nur echte Bewertungen zählen in die Durchschnittsnote. Automatisch vergebene 3er stehen als Annahme in den Einheiten, fließen aber nicht in den Schnitt ein. „Ohne Grund“ zählt auch fehlende Rückmeldungen.</div></details>`;
+    c.querySelectorAll('[data-tr-profile]').forEach(x=>x.onclick=()=>{if(canTraining()&&x.isConnected)openModal(x.dataset.trProfile)});
     const anchor=B.querySelector('.trtiles'); if(anchor)anchor.after(c); else B.appendChild(c);
     c.querySelectorAll('tr[data-svp]').forEach(x=>x.onclick=()=>openModal(x.dataset.svp));
     sv50Seg(B);

@@ -61,18 +61,31 @@ function sk96Zaehl(root){
     if(!sk96Ruhig()) requestAnimationFrame(() => requestAnimationFrame(() => { c.style.strokeDashoffset = u * (1 - q / 100); })); });
 }
 
+function sk96Vorbereitung(d){
+  const v=d.training?.vorbereitung;
+  return d.ich?.team==='1'&&v?.ab==='2027-01-01'&&Number.isInteger(v.einheiten)&&Number.isInteger(v.da)&&
+    v.da>=0&&v.da<=v.einheiten&&(v.einheiten===0?v.quote===null:Number.isInteger(v.quote)&&v.quote>=0&&v.quote<=100)?v:null;
+}
 function sk96Held(d){
-  const pr = d.praemien || {}, of = d.offen || {}, tr = (d.training || {}).saison, hatPr = pr.regel != null || (pr.liste || []).length, saldo = sk96Saldo(d);
+  const pr = d.praemien || {}, of = d.offen || {}, winter=sk96Vorbereitung(d), tr = winter || (d.training || {}).saison, hatPr = pr.regel != null || (pr.liste || []).length, saldo = sk96Saldo(d);
   const kopf = hatPr
     ? `<div class="sk-saldo"><small>Dein Stand</small><b class="${saldo > 0 ? 'plus' : saldo < 0 ? 'minus' : ''}" data-zu="${saldo}" data-fmt="saldo">${(saldo > 0 ? '+' : '') + sk96Eur(saldo)}</b><span>Offene Siegprämien minus offene Strafen. Ausgezahlt und bezahlt wird wie gewohnt.</span></div>`
     : `<div class="sk-saldo"><small>Offen in der Mannschaftskasse</small><b data-zu="${+of.eur || 0}" data-fmt="eur">${sk96Eur(of.eur)}</b><span>${+of.eur ? 'Bezahlen kannst du wie gewohnt beim Kassenwart.' : 'Alles bezahlt. So soll es sein.'}</span></div>`;
   return `<section class="card sk-held" aria-label="Dein Stand">${kopf}
     <div class="sk-kacheln">${hatPr ? `<div class="sk-k"><small>Siegprämien offen</small><b data-zu="${+pr.offen || 0}" data-fmt="eur">${sk96Eur(pr.offen)}</b><i>${(pr.liste || []).length} ${(pr.liste || []).length === 1 ? 'Sieg' : 'Siege'} in dieser Saison</i></div>` : ''}
       <div class="sk-k"><small>Strafen offen</small><b data-zu="${+of.eur || 0}" data-fmt="eur">${sk96Eur(of.eur)}</b><i>${+of.kasten ? 'dazu ' + sk96Kst(of.kasten) : (+of.n ? of.n + (of.n === 1 ? ' Eintrag' : ' Einträge') : 'weiße Weste')}</i></div>
-      <div class="sk-k"><small>Training in dieser Saison</small><b ${tr ? `data-zu="${tr.quote}" data-fmt="pct"` : ''}>${tr ? tr.quote + ' %' : 'noch offen'}</b><i>${tr ? tr.da + ' von ' + tr.einheiten + ' Einheiten' : 'sobald Einheiten erfasst sind'}</i></div></div>
+      <div class="sk-k"><small>${winter?'Vorbereitung':'Training in dieser Saison'}</small><b ${tr?.quote!=null ? `data-zu="${tr.quote}" data-fmt="pct"` : ''}>${tr?.quote!=null ? tr.quote + ' %' : winter?'0 Einheiten':'noch offen'}</b><i>${winter&&!winter.einheiten?'Seit 01.01.27':tr ? tr.da + ' von ' + tr.einheiten + ' Einheiten' : 'sobald Einheiten erfasst sind'}</i></div></div>
     ${(d.titel || []).length ? `<div class="sk-titel">${d.titel.map(t => `<span class="sk-chip">👑 ${sk96E(t.titel)} <small>${sk96E(t.wert || '')}</small></span>`).join('')}</div>` : ''}</section>`;
 }
 function sk96Training(d){
+  const v=sk96Vorbereitung(d),saison=sk96Saison(d);
+  if(!v)return saison;
+  return `<section class="card" aria-label="Trainingsbeteiligung"><div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3>Vorbereitung</h3><small>Ab 01.01.27</small></div>
+    ${v.einheiten?`<div style="display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;font-variant-numeric:tabular-nums"><span>${v.da} von ${v.einheiten} dabei</span><strong style="font-size:26px" data-zu="${v.quote}" data-fmt="pct">${v.quote} %</strong></div>
+      <progress style="width:100%;height:10px;accent-color:var(--green,#c5edaf)" aria-label="Trainingsbeteiligung in der Vorbereitung" value="${v.da}" max="${v.einheiten}"></progress>`:'<p class="note">Noch keine gewertete Einheit.</p>'}
+    ${saison?`<details style="margin-top:12px"><summary style="cursor:pointer;padding:12px 0">Gesamte Saison</summary>${saison}</details>`:''}</section>`;
+}
+function sk96Saison(d){
   const T = d.training || {}, s = T.saison, w = T.wochen; if(!s) return '';
   const r = 46, u = Math.round(2 * Math.PI * r * 100) / 100;
   return `<section class="card" aria-label="Trainingsbeteiligung"><h3>Trainingsbeteiligung</h3><div class="sk-tr">
@@ -211,11 +224,11 @@ function sk96Karte(){
   if(!k){ k = document.createElement('button'); k.type = 'button'; k.id = 'sk96Karte'; k.className = 'card'; k.onclick = () => goTab('spielerkonto'); }
   const vor = ['e95Karte', 'frKarte', 'svHello'].map(i => document.getElementById(i)).find(x => x && x.parentNode === home), soll = vor ? vor.nextSibling : home.firstChild;
   if(soll !== k) home.insertBefore(k, soll);
-  const pr = (d.praemien || {}), of = d.offen || {}, tr = d.ich ? (d.training || {}).saison : null, hatPr = d.ich && (pr.regel != null || (pr.liste || []).length), saldo = d.ich ? sk96Saldo(d) : 0;
+  const pr = (d.praemien || {}), of = d.offen || {}, winter=sk96Vorbereitung(d), tr = d.ich ? winter || (d.training || {}).saison : null, hatPr = d.ich && (pr.regel != null || (pr.liste || []).length), saldo = d.ich ? sk96Saldo(d) : 0;
   k.setAttribute('aria-label', 'Spielerkonto öffnen');
   k.innerHTML = `<h3><span>${d.ich ? 'Dein Spielerkonto' : 'Spielerkonto'}</span><span aria-hidden="true">${typeof SVI === 'function' ? SVI('chev') : '›'}</span></h3>
     ${d.ich ? `<div class="kz">${hatPr ? `<div><small>Dein Stand</small><b style="color:${saldo > 0 ? 'var(--green,#1a8f55)' : saldo < 0 ? 'var(--red,#d14343)' : 'inherit'}">${(saldo > 0 ? '+' : '') + sk96E(sk96Eur(saldo))}</b></div>` : ''}
-      <div><small>Strafen offen</small><b>${sk96E(sk96Eur(of.eur))}</b></div>${tr ? `<div><small>Training</small><b>${tr.quote} %</b></div>` : ''}</div>
+      <div><small>Strafen offen</small><b>${sk96E(sk96Eur(of.eur))}</b></div>${tr ? `<div><small>${winter?'Vorbereitung':'Training'}</small><b>${tr.quote==null?'0 Einheiten':tr.quote+' %'}</b></div>` : ''}</div>
       ${(d.titel || []).length ? `<div class="sk-titel">${d.titel.map(t => `<span class="sk-chip">👑 ${sk96E(t.titel)}</span>`).join('')}</div>` : ''}` : ''}
     ${d.pruefer && +d.einsprueche_offen ? `<span class="rot">${d.einsprueche_offen === 1 ? 'Eine Strafe wird hinterfragt' : d.einsprueche_offen + ' Strafen werden hinterfragt'}. Bitte ansehen.</span>` : ''}`;
 }
@@ -562,6 +575,18 @@ body:has(#panel-meinteam.active),#panel-meinteam.active{background:#14191a;color
 #panel-meinteam .mt-tab{background:#202829;border-radius:18px;overflow:hidden;color:var(--ink)}
 #panel-meinteam .mt-tab :is(td,th){padding-block:14px}
 #panel-meinteam .mt-tab tr.wir td{color:#c5e1b8;background:#2c3b32}
+#panel-meinteam .mt-fixture{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px}
+#panel-meinteam .mt-fixture .d{grid-column:1/-1;font-weight:650;line-height:1.4}
+#panel-meinteam .mt-fixture .t{font-size:clamp(18px,4.7vw,23px);text-wrap:balance;hyphens:none}
+#panel-meinteam .mt-fixture .mt-kick{align-self:start;text-align:right;font-size:13px;font-weight:550;color:var(--ink2)}
+#panel-meinteam .mt-kick strong{display:block;color:var(--ink);font:800 28px/1.1 Heim,system-ui;font-variant-numeric:tabular-nums}
+#panel-meinteam .mt-fixture .mt-treff{grid-column:1/-1;font-size:15px;line-height:1.45;color:#d4e4df}
+#panel-meinteam .mt-fixture .mt-treff b{color:#c7e9bc}
+#panel-meinteam .mt-review{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding-top:12px;margin-top:4px;border-top:1px solid #ffffff20}
+#panel-meinteam .mt-review small{display:block;color:var(--ink2);font-size:13px;line-height:1.4}
+#panel-meinteam .mt-review b{font-size:15px;line-height:1.35}
+#panel-meinteam .mt-review .w{font:800 30px/1 Heim,system-ui;font-variant-numeric:tabular-nums;letter-spacing:0}
+#panel-meinteam .mt-fixture .mt-plan{margin-top:4px}
 @media(max-width:365px){#panel-meinteam .mt-switch button{padding-inline:3px;letter-spacing:-.035em}}
 @media(prefers-reduced-motion:no-preference){#panel-meinteam .mt-wrap>.card:not([hidden]){animation:mtTeamIn .22s ease-out backwards}@keyframes mtTeamIn{from{transform:translateY(5px)}}}`;
   document.head.appendChild(s); }
@@ -640,13 +665,45 @@ function mt100Hinweise(panel){
   box.addEventListener('toggle',()=>{if(box.open) laden(false);});
   box.addEventListener('change',()=>laden(true));
 }
+// Nur Ergebnisse aus der aktuellen Teamantwort. Zusätze wie II bleiben Teil des Namens.
+function mt100Ergebnisse(liste){
+  return (Array.isArray(liste)?liste:[]).filter(r=>{
+    if(!r || r.abgesagt || r.verlegt || typeof r.gegner!=='string' || !r.gegner.trim() ||
+       ![r.wir,r.die].every(x=>Number.isSafeInteger(x)&&x>=0) || !/^\d{4}-\d{2}-\d{2}$/.test(r.datum))return false;
+    const t=Date.parse(r.datum);
+    return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===r.datum;
+  }).sort((a,b)=>b.datum.localeCompare(a.datum));
+}
+function mt100Rueckblick(spiel,ergebnisse,erstes){
+  if(spiel.abgesagt||spiel.verlegt||!/^\d{4}-\d{2}-\d{2}$/.test(spiel.datum))return '';
+  const key=name=>String(name||'').normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('de');
+  const vorher=ergebnisse.filter(r=>r.datum<spiel.datum);
+  const direkt=vorher.filter(r=>key(r.gegner)===key(spiel.gegner));
+  const auswahl=direkt.length?direkt:erstes?vorher:[];
+  const r=auswahl[0];
+  if(!r||auswahl[1]?.datum===r.datum)return '';
+  const typ=r.wir>r.die?'Sieg':r.wir<r.die?'Niederlage':'Remis';
+  const ort=r.heim===true?'Heim':r.heim===false?'Auswärts':'';
+  const datum=r.datum.slice(8)+'.'+r.datum.slice(5,7)+'.'+r.datum.slice(0,4);
+  return `<div class="mt-review"><div><small>${direkt.length?'Letztes Duell':'Letztes Spiel'} · ${datum}</small><b>${typ}${direkt.length?(ort?' · '+ort:''):' gegen '+mt100E(r.gegner)}</b></div><span class="w ${r.wir>r.die?'s':r.wir<r.die?'n':''}" aria-label="SV/BSC ${r.wir} zu ${r.die}">${r.wir}:${r.die}</span></div>`;
+}
 function mt100Render(){ const P = mt100Panel(); if(!P) return; mt100Css(); const d = MT100.d;
   if(!d){ P.innerHTML = '<div class="mt-wrap"><div class="card">Lädt …</div></div>'; return; }
   if(!d.ok){ P.innerHTML = `<div class="mt-wrap"><div class="card"><h3>Mein Team</h3><p class="note">${d.grund === 'kein_spieler' ? 'Dein Konto ist noch keinem Spieler zugeordnet. Das macht die Abteilungsleitung, danach siehst du hier deine Mannschaft.'
       : d.grund === 'keine_mannschaft' ? 'Du stehst gerade in keiner Mannschaft. Sprich die Abteilungsleitung an, wenn das nicht stimmt.' : 'Die Mannschaft lässt sich gerade nicht laden. Bitte später nochmal.'}</p></div></div>`; return; }
   const name = {'1':'1. Mannschaft','2':'2. Mannschaft',soma:'SOMA'}[d.team] || 'Mein Team';
-  const spiele = (d.spiele || []).map(s => `<div class="mt-z"><span class="d">${mt100E(mt100Tag(s.datum))}${s.zeit ? ' · ' + mt100E(s.zeit) : ''}</span><span class="t">${s.heim ? 'Heim gegen ' : 'Auswärts bei '}${mt100E(s.gegner)}${s.wettbewerb ? `<small>${mt100E(s.wettbewerb)}</small>` : ''}${mt100Treff(s.treff)}</span><span></span>${mt100Vorbereitung(d.team,s)}</div>`).join('');
-  const erg = (d.ergebnisse || []).map(s => { const k = s.wir > s.die ? 's' : s.wir < s.die ? 'n' : '';
+  const ergebnisse=mt100Ergebnisse(d.ergebnisse);
+  const naechste=(d.spiele||[]).find(s=>!s.abgesagt&&!s.verlegt);
+  const spiele = (d.spiele || []).map(s => {
+    const status=s.abgesagt?'Abgesagt':s.verlegt?'Verlegt':'';
+    const zeit=!status&&/^([01]\d|2[0-3]):[0-5]\d(?::00)?$/.test(s.zeit)&&!s.zeit.startsWith('00:00')?s.zeit.slice(0,5):'';
+    const ort=s.heim===true?'Heim':s.heim===false?'Auswärts':'';
+    return `<div class="mt-z mt-fixture"><span class="d">${mt100E([mt100Tag(s.datum),status||ort].filter(Boolean).join(' · '))}</span>
+      <span class="t">${mt100E(s.gegner)}${s.wettbewerb ? `<small>${mt100E(s.wettbewerb)}</small>` : ''}</span>
+      ${zeit?`<span class="mt-kick">Anpfiff<strong>${zeit}</strong></span>`:''}
+      ${status?'':mt100Treff(s.treff)}${mt100Rueckblick(s,ergebnisse,s===naechste)}${mt100Vorbereitung(d.team,s)}</div>`;
+  }).join('');
+  const erg = ergebnisse.map(s => { const k = s.wir > s.die ? 's' : s.wir < s.die ? 'n' : '';
     return `<div class="mt-z"><span class="d">${mt100E(mt100Tag(s.datum))}</span><span class="t">${s.heim ? 'Heim gegen ' : 'Auswärts bei '}${mt100E(s.gegner)}</span><span class="w ${k}" aria-label="${k === 's' ? 'Sieg' : k === 'n' ? 'Niederlage' : 'Unentschieden'} ${s.wir} zu ${s.die}">${s.wir}:${s.die}</span></div>`; }).join('');
   const kader = (d.kader || []).map(p => {
     const n=Number(p.nr), pos=mt100E(p.pos||'');
