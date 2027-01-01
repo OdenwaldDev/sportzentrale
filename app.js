@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1155', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1156', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -12516,9 +12516,13 @@ const sv91Add=(d,n)=>{ const x=new Date(d+'T12:00:00Z'); x.setUTCDate(x.getUTCDa
 async function sv91Load(force){
   const konto=window.__svbcOut?null:SVU?.id;
   if(SV91.konto!==konto){
-    Object.assign(SV91,{konto,request:null,loaded:false,abwOk:false,abw:[],md:[],_m31all:[],_m31f:null});
+    Object.assign(SV91,{konto,request:null,loaded:false,abwOk:false,mdOk:false,abw:[],md:[],_m31all:[],_m31f:null});
   }
-  if(!konto||!SVB?.sb)return;
+  if(!konto)return;
+  if(!SVB?.sb){
+    Object.assign(SV91,{request:null,loaded:true,abwOk:false,mdOk:false,abw:[],md:[]});
+    return;
+  }
   if(SV91.request)return SV91.request.promise;
   if(SV91.loaded&&!force)return;
   // Ein später Rückwechsel zum selben Konto darf alte Antworten nicht reaktivieren.
@@ -12527,13 +12531,15 @@ async function sv91Load(force){
   request.promise=(async()=>{
     try{
       const t=trToday();
-      const [a,m]=await Promise.all([
-        abfragen?SVB.sb.from('abwesenheiten').select('*').gte('bis',sv91Add(t,-14)).order('von').limit(400):null,
-        SVB.sb.from('materialdienst').select('*').gte('bis',sv91Add(t,-120)).order('von').limit(60)]);
+      const [absence,material]=await Promise.allSettled([
+        abfragen?(async()=>SVB.sb.from('abwesenheiten').select('*').gte('bis',sv91Add(t,-14)).order('von').limit(400))():null,
+        (async()=>SVB.sb.from('materialdienst').select('*').gte('bis',sv91Add(t,-120)).order('von').limit(60))()]);
+      const a=absence.value,m=material.value;
       if(SV91.request!==request||!SV91.aktuell)return;
       SV91.abwOk=abfragen&&Array.isArray(a?.data)&&!a.error&&canTraining();
       SV91.abw=SV91.abwOk?a.data:[];
-      SV91.md=Array.isArray(m?.data)&&!m.error?m.data:[];
+      SV91.mdOk=Array.isArray(m?.data)&&!m.error;
+      SV91.md=SV91.mdOk?m.data:[];
       SV91.loaded=true;
     }catch(e){console.warn('Kabine 0.7',e);}
     finally{if(SV91.request===request)SV91.request=null;}
@@ -12569,12 +12575,14 @@ const sv91Vor=n=>String(n||'').split(' ')[0];
   const r=_vp91.apply(this,arguments);
   try{ if(!canTraining())return r;
     if(!SV91.loaded){ sv91Load().then(()=>{ if(SV91.loaded&&svCurTab()==='kabine'&&KB.view!=='kasse')kbRender(); }); return r; }
-    const box=document.createElement('div'); box.className='k91'; box.innerHTML=sv91MdHtml()+sv91AbwHtml();
+    const box=document.createElement('div'); box.className='k91'; box.innerHTML=(svrSubOk('training:material')?sv91MdHtml():'')+(svrSubOk('training:urlaub')?sv91AbwHtml():'');
+    if(!box.childElementCount)return r;
     const auto=B.querySelector('#kbAuto50'); if(auto)auto.before(box); else B.appendChild(box);
     sv91Wire(box);
   }catch(e){ console.warn('Kabine 0.7',e); }
   return r; }; }
 function sv91MdHtml(){
+  if(SV91.mdOk===false)return '<div class="card md91"><h3 class="sec50">Materialdienst</h3><p class="note" role="status">Dienstplan konnte nicht geladen werden.</p><button class="btn" type="button" data-md91retry>Erneut laden</button></div>';
   const t=trToday(), cur=sv91MdAm(t), next=SV91.md.filter(m=>m.von>t).slice(0,4), alt=SV91.md.filter(m=>m.bis<t).slice(-2).reverse();
   const row=(m,k)=>`<div class="md91-r ${k}"><div><b>${svEsc(sv91Namen(m).join(', '))}</b><small>${TRC.fmt(m.von)} bis ${TRC.fmt(m.bis)}${m.notiz?' · '+svEsc(m.notiz):''}${k==='jetzt'?(m.start_gesendet_at?' · Nachricht verschickt':' · Nachricht folgt'):''}</small></div>
     <div class="btnrow"><button type="button" class="lk4" data-md91e="${m.id}">Ändern</button><button type="button" class="lk4 mut" data-md91x="${m.id}" title="Löschen">✕</button></div></div>`;
@@ -12586,6 +12594,7 @@ function sv91MdHtml(){
     <div class="btnrow"><button type="button" class="btn sm" data-md91n>${SVI('plus')} Team einteilen</button><button type="button" class="btn ghost sm" data-md91v>Nächste Teams vorschlagen</button></div></div>`;
 }
 function sv91AbwHtml(){
+  if(SV91.abwOk===false)return '<div class="card ab91"><p role="status">Abwesenheiten konnten nicht geladen werden.</p><button class="btn" type="button" data-ab91retry>Erneut laden</button></div>';
   const t=trToday(), L=SV91.abw.filter(a=>a.bis>=t);
   return `<div class="card ab91"><h3 class="sec50">🌴 Urlaub & Abwesenheiten</h3>
     <p class="note small">Spieler tragen Urlaub selbst über ihren Kabinen-Link ein. Für jedes Training im Zeitraum sind sie dann automatisch abgemeldet, bekommen keine Erinnerung und stehen im Training mit Grund als entschuldigt drin.</p>
@@ -12595,6 +12604,21 @@ function sv91AbwHtml(){
 }
 function sv91Wire(box){
   const q=(s,f)=>box.querySelectorAll(s).forEach(b=>b.onclick=()=>f(b));
+  for(const [selector,view] of [['[data-md91retry]','material'],['[data-ab91retry]','urlaub']]){
+    if(!box.querySelector(selector))continue;
+    const konto=SV91.konto,tab=svCurTab(),team=mnCtx();
+    const aktuell=()=>box.isConnected&&SV91.aktuell&&konto===SV91.konto&&team===mnCtx()&&svCurTab()===tab&&
+      (tab==='kabine'||(tab==='training'&&TR.view===view))&&svrSubOk('training:'+view);
+    q(selector,async b=>{
+      if(b.disabled||!aktuell())return;
+      b.disabled=true;b.textContent='Lädt …';
+      try{await sv91Load(true);}
+      finally{
+        if(b.isConnected){b.disabled=false;b.textContent='Erneut laden';}
+        if(aktuell()&&tab==='kabine')kbRender();
+      }
+    });
+  }
   q('[data-md91n]',()=>sv91MdEdit(null)); q('[data-md91e]',b=>sv91MdEdit(b.dataset.md91e)); q('[data-md91v]',()=>sv91MdVorschlag());
   q('[data-md91x]',async b=>{ if(!b.classList.contains('sure')){ b.classList.add('sure'); b.textContent='Löschen?'; return; }
     const {error}=await SVB.sb.from('materialdienst').delete().eq('id',b.dataset.md91x); if(error)return kToast('⚠️ '+error.message); await sv91Load(true); kbRender(); kToast('Team gelöscht'); });
@@ -14093,6 +14117,10 @@ function mnViewUrlaub(B){
 }
 function mnViewMaterial(B){
   if(!SV91.loaded){ B.innerHTML='<div class="card"><div class="empty">Lade Materialdienst …</div></div>'; mnLoadOnce('m91',()=>sv91Load(),mnRerender('material')); return; }
+  if(SV91.mdOk===false){
+    const error=document.createElement('div');error.className='mn91';
+    error.innerHTML=sv91MdHtml();B.replaceChildren(error);sv91Wire(error);return;
+  }
   const C=sv91Zaehler(), sq=trSquad().map(p=>({p,n:C.get(p.id)||0})).sort((a,b)=>a.n-b.n||a.p.name.localeCompare(b.p.name,'de'));
   const box=document.createElement('div'); box.className='mn91';
   box.innerHTML=`${sv91MdHtml()}
@@ -16229,10 +16257,28 @@ if(MN_A.skills){
 /* =====================================================================
    6. Abwesenheiten: eintragen, bearbeiten, Übersicht mit Zeitstrahl
    ===================================================================== */
-const SVM_ABW={seg:'liste',team:'1',all:null,busy:false,key:''};
-async function svmAbwAll(force){ const H=svmHalb(); if(SVM_ABW.busy||(!force&&SVM_ABW.all&&SVM_ABW.key===H.k)||!canTraining())return; SVM_ABW.busy=true;
-  try{ const {data,error}=await SVB.sb.from('abwesenheiten').select('*').gte('bis',H.von).lte('von',H.bis).order('von').limit(2000); if(!error){ SVM_ABW.all=data||[]; SVM_ABW.key=H.k; } }catch(e){ console.warn('Abwesenheiten',e); }
-  finally{ SVM_ABW.busy=false; } }
+const SVM_ABW={seg:'liste',team:'1',all:null,request:null,key:'',konto:null,failed:false};
+function svmAbwScope(H){
+  const konto=svrSubOk('training:urlaub')?SVU?.id:null;
+  if(konto!==SVM_ABW.konto||H.k!==SVM_ABW.key){
+    Object.assign(SVM_ABW,{konto,key:H.k,all:null,request:null,failed:false});
+  }
+  return konto;
+}
+async function svmAbwAll(force){
+  const H=svmHalb(),konto=svmAbwScope(H);
+  if(!konto||(!force&&(SVM_ABW.all||SVM_ABW.failed||SVM_ABW.request)))return;
+  const req=SVM_ABW.request={};
+  SVM_ABW.failed=false;
+  try{
+    const {data,error}=await SVB.sb.from('abwesenheiten').select('*').gte('bis',H.von).lte('von',H.bis).order('von').limit(2000);
+    if(req!==SVM_ABW.request)return;
+    if(svmAbwScope(svmHalb())!==konto||req!==SVM_ABW.request)return;
+    if(error||!Array.isArray(data))SVM_ABW.failed=true;
+    else SVM_ABW.all=data;
+  }catch(e){if(req===SVM_ABW.request)SVM_ABW.failed=true;}
+  finally{if(req===SVM_ABW.request)SVM_ABW.request=null;}
+}
 async function svmAbwNeu(){ SVM_ABW.all=null; await Promise.all([sv91Load(true),svmAbwAll(true)]); try{ if(typeof kbLoad==='function')await kbLoad(true); }catch(e){} try{ if(svCurTab()==='training')trRender(); }catch(e){} }
 function svmAbwEdit(id,pid){
   const a0=id?((SVM_ABW.all||[]).find(x=>x.id===id)||SV91.abw.find(x=>x.id===id)):null, t=trToday();
@@ -16262,8 +16308,32 @@ function svmAbwEdit(id,pid){
 function svmAbwSeg(B){ B.insertAdjacentHTML('afterbegin',`<div class="seg50 svm-aseg" role="tablist">${[['liste','Abwesenheiten'],['uebersicht','Übersicht']].map(([k,t])=>`<button type="button" class="${SVM_ABW.seg===k?'on':''}" data-aseg="${k}">${t}</button>`).join('')}</div>`);
   B.querySelectorAll('[data-aseg]').forEach(b=>b.onclick=()=>{ SVM_ABW.seg=b.dataset.aseg; trRender(); }); }
 function svmViewAbw(B){
-  if(!SV91.loaded){ B.innerHTML='<div class="card"><div class="empty">Lade Abwesenheiten …</div></div>'; mnLoadOnce('u91',()=>sv91Load(),mnRerender('urlaub')); return; }
-  const H=svmHalb(); if(!SVM_ABW.all||SVM_ABW.key!==H.k){ if(!SVM_ABW.busy)svmAbwAll().then(()=>{ if(svCurTab()==='training'&&TR.view==='urlaub')trRender(); }); }
+  const H=svmHalb(),konto=svmAbwScope(H),team=mnCtx();
+  if(!konto){B.replaceChildren();return;}
+  const aktuell=()=>svCurTab()==='training'&&TR.view==='urlaub'&&konto===SVU?.id&&team===mnCtx()&&svrSubOk('training:urlaub');
+  const render=()=>{if(svCurTab()==='training'&&TR.view==='urlaub'&&konto===SVU?.id&&svrSubOk('training:urlaub'))trRender();};
+  if(!SV91.loaded||SV91.busy||SVM_ABW.request){
+    B.innerHTML='<p class="note" role="status">Abwesenheiten werden geladen …</p>';
+    if(!SV91.loaded)mnLoadOnce('u91',()=>sv91Load(),render);
+    return;
+  }
+  if(SVM_ABW.failed||SV91.abwOk===false){
+    B.innerHTML='<div class="card"><p role="status">Abwesenheiten konnten nicht geladen werden.</p><button class="btn" type="button" data-abw-retry>Erneut laden</button></div>';
+    const retry=B.querySelector('[data-abw-retry]');
+    retry.onclick=async()=>{
+      if(!retry.isConnected||retry.disabled||!aktuell())return;
+      retry.disabled=true;
+      retry.textContent='Wird geladen …';
+      await Promise.all([SV91.abwOk===false?sv91Load(true):null,SVM_ABW.failed?svmAbwAll(true):null]);
+      render();
+    };
+    return;
+  }
+  if(!SVM_ABW.all){
+    B.innerHTML='<p class="note" role="status">Abwesenheiten werden geladen …</p>';
+    svmAbwAll().then(render);
+    return;
+  }
   if(SVM_ABW.seg==='uebersicht')svmAbwUebersicht(B,H); else svmAbwListe(B,H);
   svmAbwSeg(B);
 }
@@ -21006,6 +21076,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1156',v:'0.99.1156',datum:'2027-01-01',titel:'Teamplanung',kurz:'Erneut laden',punkte:[{t:'Bei Verbindungsfehlern kannst du Materialdienst und Abwesenheiten direkt neu laden.',r:'team'}]},
   {id:'0.99.1155',v:'0.99.1155',datum:'2027-01-01',titel:'Kontowechsel',kurz:'Aktuelle Mannschaftsdaten',punkte:[{t:'Abwesenheiten und Materialdienst laden nach einem Kontowechsel neu.',r:'team'}]},
   {id:'0.99.1154',v:'0.99.1154',datum:'2027-01-01',titel:'Spielplan',kurz:'Verfügbarkeit im Team',punkte:[{t:'Die Übersicht zeigt Ausfälle nur mit den passenden Rechten für Abwesenheiten und Verletzungen.',r:'team'}]},
   {id:'0.99.1153',v:'0.99.1153',datum:'2027-01-01',titel:'Spielplan',kurz:'Alle Spiele des Tages im Blick.',punkte:[{t:'Lange Gegnernamen und Anstoßzeiten sind auf kleinen Bildschirmen besser lesbar.',r:'team'}]},

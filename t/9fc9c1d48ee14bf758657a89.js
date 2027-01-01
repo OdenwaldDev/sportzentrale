@@ -492,6 +492,10 @@ function mnViewUrlaub(B){
 }
 function mnViewMaterial(B){
   if(!SV91.loaded){ B.innerHTML='<div class="card"><div class="empty">Lade Materialdienst …</div></div>'; mnLoadOnce('m91',()=>sv91Load(),mnRerender('material')); return; }
+  if(SV91.mdOk===false){
+    const error=document.createElement('div');error.className='mn91';
+    error.innerHTML=sv91MdHtml();B.replaceChildren(error);sv91Wire(error);return;
+  }
   const C=sv91Zaehler(), sq=trSquad().map(p=>({p,n:C.get(p.id)||0})).sort((a,b)=>a.n-b.n||a.p.name.localeCompare(b.p.name,'de'));
   const box=document.createElement('div'); box.className='mn91';
   box.innerHTML=`${sv91MdHtml()}

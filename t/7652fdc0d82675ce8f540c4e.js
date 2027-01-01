@@ -431,10 +431,28 @@ if(MN_A.skills){
 /* =====================================================================
    6. Abwesenheiten: eintragen, bearbeiten, Übersicht mit Zeitstrahl
    ===================================================================== */
-const SVM_ABW={seg:'liste',team:'1',all:null,busy:false,key:''};
-async function svmAbwAll(force){ const H=svmHalb(); if(SVM_ABW.busy||(!force&&SVM_ABW.all&&SVM_ABW.key===H.k)||!canTraining())return; SVM_ABW.busy=true;
-  try{ const {data,error}=await SVB.sb.from('abwesenheiten').select('*').gte('bis',H.von).lte('von',H.bis).order('von').limit(2000); if(!error){ SVM_ABW.all=data||[]; SVM_ABW.key=H.k; } }catch(e){ console.warn('Abwesenheiten',e); }
-  finally{ SVM_ABW.busy=false; } }
+const SVM_ABW={seg:'liste',team:'1',all:null,request:null,key:'',konto:null,failed:false};
+function svmAbwScope(H){
+  const konto=svrSubOk('training:urlaub')?SVU?.id:null;
+  if(konto!==SVM_ABW.konto||H.k!==SVM_ABW.key){
+    Object.assign(SVM_ABW,{konto,key:H.k,all:null,request:null,failed:false});
+  }
+  return konto;
+}
+async function svmAbwAll(force){
+  const H=svmHalb(),konto=svmAbwScope(H);
+  if(!konto||(!force&&(SVM_ABW.all||SVM_ABW.failed||SVM_ABW.request)))return;
+  const req=SVM_ABW.request={};
+  SVM_ABW.failed=false;
+  try{
+    const {data,error}=await SVB.sb.from('abwesenheiten').select('*').gte('bis',H.von).lte('von',H.bis).order('von').limit(2000);
+    if(req!==SVM_ABW.request)return;
+    if(svmAbwScope(svmHalb())!==konto||req!==SVM_ABW.request)return;
+    if(error||!Array.isArray(data))SVM_ABW.failed=true;
+    else SVM_ABW.all=data;
+  }catch(e){if(req===SVM_ABW.request)SVM_ABW.failed=true;}
+  finally{if(req===SVM_ABW.request)SVM_ABW.request=null;}
+}
 async function svmAbwNeu(){ SVM_ABW.all=null; await Promise.all([sv91Load(true),svmAbwAll(true)]); try{ if(typeof kbLoad==='function')await kbLoad(true); }catch(e){} try{ if(svCurTab()==='training')trRender(); }catch(e){} }
 function svmAbwEdit(id,pid){
   const a0=id?((SVM_ABW.all||[]).find(x=>x.id===id)||SV91.abw.find(x=>x.id===id)):null, t=trToday();
@@ -464,8 +482,32 @@ function svmAbwEdit(id,pid){
 function svmAbwSeg(B){ B.insertAdjacentHTML('afterbegin',`<div class="seg50 svm-aseg" role="tablist">${[['liste','Abwesenheiten'],['uebersicht','Übersicht']].map(([k,t])=>`<button type="button" class="${SVM_ABW.seg===k?'on':''}" data-aseg="${k}">${t}</button>`).join('')}</div>`);
   B.querySelectorAll('[data-aseg]').forEach(b=>b.onclick=()=>{ SVM_ABW.seg=b.dataset.aseg; trRender(); }); }
 function svmViewAbw(B){
-  if(!SV91.loaded){ B.innerHTML='<div class="card"><div class="empty">Lade Abwesenheiten …</div></div>'; mnLoadOnce('u91',()=>sv91Load(),mnRerender('urlaub')); return; }
-  const H=svmHalb(); if(!SVM_ABW.all||SVM_ABW.key!==H.k){ if(!SVM_ABW.busy)svmAbwAll().then(()=>{ if(svCurTab()==='training'&&TR.view==='urlaub')trRender(); }); }
+  const H=svmHalb(),konto=svmAbwScope(H),team=mnCtx();
+  if(!konto){B.replaceChildren();return;}
+  const aktuell=()=>svCurTab()==='training'&&TR.view==='urlaub'&&konto===SVU?.id&&team===mnCtx()&&svrSubOk('training:urlaub');
+  const render=()=>{if(svCurTab()==='training'&&TR.view==='urlaub'&&konto===SVU?.id&&svrSubOk('training:urlaub'))trRender();};
+  if(!SV91.loaded||SV91.busy||SVM_ABW.request){
+    B.innerHTML='<p class="note" role="status">Abwesenheiten werden geladen …</p>';
+    if(!SV91.loaded)mnLoadOnce('u91',()=>sv91Load(),render);
+    return;
+  }
+  if(SVM_ABW.failed||SV91.abwOk===false){
+    B.innerHTML='<div class="card"><p role="status">Abwesenheiten konnten nicht geladen werden.</p><button class="btn" type="button" data-abw-retry>Erneut laden</button></div>';
+    const retry=B.querySelector('[data-abw-retry]');
+    retry.onclick=async()=>{
+      if(!retry.isConnected||retry.disabled||!aktuell())return;
+      retry.disabled=true;
+      retry.textContent='Wird geladen …';
+      await Promise.all([SV91.abwOk===false?sv91Load(true):null,SVM_ABW.failed?svmAbwAll(true):null]);
+      render();
+    };
+    return;
+  }
+  if(!SVM_ABW.all){
+    B.innerHTML='<p class="note" role="status">Abwesenheiten werden geladen …</p>';
+    svmAbwAll().then(render);
+    return;
+  }
   if(SVM_ABW.seg==='uebersicht')svmAbwUebersicht(B,H); else svmAbwListe(B,H);
   svmAbwSeg(B);
 }

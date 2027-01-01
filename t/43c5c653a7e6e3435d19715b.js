@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1156',v:'0.99.1156',datum:'2027-01-01',titel:'Teamplanung',kurz:'Erneut laden',punkte:[{t:'Bei Verbindungsfehlern kannst du Materialdienst und Abwesenheiten direkt neu laden.',r:'team'}]},
   {id:'0.99.1155',v:'0.99.1155',datum:'2027-01-01',titel:'Kontowechsel',kurz:'Aktuelle Mannschaftsdaten',punkte:[{t:'Abwesenheiten und Materialdienst laden nach einem Kontowechsel neu.',r:'team'}]},
   {id:'0.99.1154',v:'0.99.1154',datum:'2027-01-01',titel:'Spielplan',kurz:'Verfügbarkeit im Team',punkte:[{t:'Die Übersicht zeigt Ausfälle nur mit den passenden Rechten für Abwesenheiten und Verletzungen.',r:'team'}]},
   {id:'0.99.1153',v:'0.99.1153',datum:'2027-01-01',titel:'Spielplan',kurz:'Alle Spiele des Tages im Blick.',punkte:[{t:'Lange Gegnernamen und Anstoßzeiten sind auf kleinen Bildschirmen besser lesbar.',r:'team'}]},

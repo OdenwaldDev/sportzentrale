@@ -1,3 +1,247 @@
+      }
+    });
+  }
+  q('[data-md91n]',()=>sv91MdEdit(null)); q('[data-md91e]',b=>sv91MdEdit(b.dataset.md91e)); q('[data-md91v]',()=>sv91MdVorschlag());
+  q('[data-md91x]',async b=>{ if(!b.classList.contains('sure')){ b.classList.add('sure'); b.textContent='Löschen?'; return; }
+    const {error}=await SVB.sb.from('materialdienst').delete().eq('id',b.dataset.md91x); if(error)return kToast('⚠️ '+error.message); await sv91Load(true); kbRender(); kToast('Team gelöscht'); });
+  q('[data-ab91x]',async b=>{ if(!b.classList.contains('sure')){ b.classList.add('sure'); b.textContent='Löschen?'; return; }
+    const {error}=await SVB.sb.from('abwesenheiten').delete().eq('id',b.dataset.ab91x); if(error)return kToast('⚠️ '+error.message); await sv91Load(true); try{ await kbLoad(true); }catch(e){} kbRender(); kToast('Eintrag gelöscht, die automatischen Absagen sind zurückgenommen'); });
+  q('[data-ab91n]',()=>sv91AbwEdit());
+}
+// Wer war wie oft dran? (für faire Vorschläge)
+function sv91Zaehler(){ const c=new Map(); SV91.md.forEach(m=>(m.spieler||[]).forEach(x=>c.set(x.id,(c.get(x.id)||0)+1))); return c; }
+function sv91Start(){ const t=trToday(), last=SV91.md.filter(m=>m.bis>=t).map(m=>m.bis).sort().pop(); return last?sv91Add(last,1):t; }
+function sv91MdEdit(id,pre){
+  const m=id?SV91.md.find(x=>x.id===id):null, sq=svAktuelleSpieler().slice().sort(svNachCmp), C=sv91Zaehler();
+  const st={von:m?m.von:(pre&&pre.von)||sv91Start(),bis:m?m.bis:null,wo:SV91.wochen,sel:new Set(m?(m.spieler||[]).map(x=>x.id):((pre&&pre.ids)||[])),notiz:m?m.notiz||'':''};
+  if(!st.bis)st.bis=sv91Add(st.von,st.wo*7-1);
+  const M=svModal(`<div class="mhead"><div class="rm-ic" style="width:46px;height:46px">🧺</div><div><h2 style="margin:0">Materialdienst ${m?'ändern':'einteilen'}</h2><div class="msub">Standard sind vier Wochen, du kannst den Zeitraum frei anpassen</div></div></div><div id="md91f"></div>`);
+  const draw=()=>{ const F=M.querySelector('#md91f'); if(!F)return;
+    F.innerHTML=`<div class="editgrid"><div class="field"><label>Von</label><input type="date" id="md91von" value="${svEsc(st.von)}"></div>
+        <div class="field"><label>Dauer</label><select id="md91wo">${[1,2,3,4,6,8].map(w=>`<option value="${w}"${st.wo===w?' selected':''}>${w} Woche${w>1?'n':''}</option>`).join('')}</select></div>
+        <div class="field"><label>Bis</label><input type="date" id="md91bis" value="${svEsc(st.bis)}"></div>
+        <div class="field w"><label>Hinweis (optional)</label><input id="md91n" maxlength="200" value="${svEsc(st.notiz)}" placeholder="z. B. Ballsack steht im Geräteraum"></div></div>
+      <h4 class="sec60">Team <small>${st.sel.size} gewählt · meist zwei</small></h4>
+      <div class="md91-p">${sq.map(p=>{ const ab=SV91.abw.find(a=>a.player_id===p.id&&a.von<=st.bis&&st.von<=a.bis);
+        return `<button type="button" data-md91p="${svEsc(p.id)}" class="${st.sel.has(p.id)?'on':''}${ab?' ab':''}"><b>${svEsc(p.name)}</b><small>${C.get(p.id)?C.get(p.id)+'× dran':'noch nie'}${ab?' · '+svEsc(SV91_GR[ab.grund]||'abwesend'):''}${trInjury(p.id)?' · verletzt':''}</small></button>`; }).join('')}</div>
+      <div class="btnrow sbact"><button class="btn" type="button" id="md91s">${SVI('check')} Speichern</button><button class="btn ghost" type="button" id="md91c">Abbrechen</button></div>`;
+    const keep=()=>{ st.notiz=F.querySelector('#md91n').value; };
+    F.querySelector('#md91von').onchange=e=>{ keep(); if(!e.target.value)return; st.von=e.target.value; st.bis=sv91Add(st.von,st.wo*7-1); draw(); };
+    F.querySelector('#md91wo').onchange=e=>{ keep(); st.wo=+e.target.value; SV91.wochen=st.wo; st.bis=sv91Add(st.von,st.wo*7-1); draw(); };
+    F.querySelector('#md91bis').onchange=e=>{ keep(); if(e.target.value)st.bis=e.target.value; };
+    F.querySelectorAll('[data-md91p]').forEach(b=>b.onclick=()=>{ keep(); const id=b.dataset.md91p; if(st.sel.has(id))st.sel.delete(id); else if(st.sel.size<6)st.sel.add(id); draw(); });
+    F.querySelector('#md91c').onclick=()=>closeOverlay();
+    F.querySelector('#md91s').onclick=async e=>{ keep(); if(!st.sel.size)return kToast('Mindestens einen Spieler wählen'); if(st.bis<st.von)return kToast('„Bis“ liegt vor „von“');
+      const row={von:st.von,bis:st.bis,spieler:[...st.sel].map(pid=>({id:pid,name:trName(pid)})),notiz:st.notiz.trim()||null};
+      e.currentTarget.disabled=true;
+      const {error}=m?await SVB.sb.from('materialdienst').update(row).eq('id',m.id):await SVB.sb.from('materialdienst').insert(row);
+      if(error){ e.currentTarget.disabled=false; return kToast('⚠️ '+error.message); }
+      closeOverlay(); svSound('success'); kToast('✓ Materialdienst '+TRC.fmt(st.von)+' bis '+TRC.fmt(st.bis)+': '+row.spieler.map(x=>sv91Vor(x.name)).join(' und ')); await sv91Load(true); if(svCurTab()==='kabine')kbRender(); };
+  };
+  draw();
+}
+// Vorschlag: die nächsten drei Zeiträume, je zwei Spieler, wer am seltensten dran war zuerst; Verletzte und Abwesende nicht
+function sv91MdVorschlag(){
+  const C=sv91Zaehler(), used=new Set(), pool=trSquad().filter(p=>!p.isJugend), plan=[]; let von=sv91Start();
+  for(let i=0;i<3;i++){ const bis=sv91Add(von,SV91.wochen*7-1);
+    const L=pool.filter(p=>!used.has(p.id)&&!trInjury(p.id)&&!SV91.abw.some(a=>a.player_id===p.id&&a.von<=bis&&von<=a.bis)).sort((a,b)=>(C.get(a.id)||0)-(C.get(b.id)||0)||a.name.localeCompare(b.name,'de')).slice(0,2);
+    if(L.length<2)break; L.forEach(p=>used.add(p.id)); plan.push({von,bis,spieler:L.map(p=>({id:p.id,name:p.name}))}); von=sv91Add(bis,1); }
+  if(!plan.length)return kToast('Zu wenige verfügbare Spieler für einen Vorschlag');
+  const M=svModal(`<h2 style="margin:0 0 4px">Nächste Teams</h2><p class="note">Je ${SV91.wochen} Wochen, wer bisher am seltensten dran war, zuerst. Verletzte und Abwesende sind ausgelassen.</p>
+    <div class="md91-l">${plan.map(x=>`<div class="md91-r bald"><div><b>${svEsc(x.spieler.map(s=>s.name).join(', '))}</b><small>${TRC.fmt(x.von)} bis ${TRC.fmt(x.bis)}</small></div></div>`).join('')}</div>
+    <div class="btnrow sbact"><button class="btn" type="button" id="md91ok">${SVI('check')} So übernehmen</button><button class="btn ghost" type="button" id="md91no">Abbrechen</button></div>`);
+  M.querySelector('#md91no').onclick=()=>closeOverlay();
+  M.querySelector('#md91ok').onclick=async e=>{ e.currentTarget.disabled=true; const {error}=await SVB.sb.from('materialdienst').insert(plan);
+    if(error){ e.currentTarget.disabled=false; return kToast('⚠️ '+error.message); } closeOverlay(); kToast('✓ '+plan.length+' Teams eingeteilt'); await sv91Load(true); if(svCurTab()==='kabine')kbRender(); };
+}
+function sv91AbwEdit(){
+  const sq=svAktuelleSpieler().slice().sort(svNachCmp), t=trToday();
+  const M=svModal(`<h2 style="margin:0 0 4px">Urlaub oder Abwesenheit eintragen</h2><p class="note">Für jedes Training im Zeitraum ist der Spieler dann automatisch abgemeldet und bekommt keine Erinnerung.</p>
+    <div class="editgrid"><div class="field w"><label>Spieler</label><select id="ab91p">${sq.map(p=>`<option value="${svEsc(p.id)}">${svEsc(p.name)}</option>`).join('')}</select></div>
+      <div class="field"><label>Von</label><input type="date" id="ab91v" value="${t}" min="${t}"></div><div class="field"><label>Bis</label><input type="date" id="ab91b" value="${sv91Add(t,6)}" min="${t}"></div>
+      <div class="field"><label>Grund</label><select id="ab91g">${Object.entries(SV91_GR).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
+      <div class="field w"><label>Notiz (optional)</label><input id="ab91n" maxlength="200"></div></div>
+    <div class="btnrow sbact"><button class="btn" type="button" id="ab91s">${SVI('check')} Eintragen</button><button class="btn ghost" type="button" id="ab91c">Abbrechen</button></div>`);
+  M.querySelector('#ab91c').onclick=()=>closeOverlay();
+  M.querySelector('#ab91s').onclick=async e=>{ const v=id=>M.querySelector(id).value, row={player_id:v('#ab91p'),von:v('#ab91v'),bis:v('#ab91b'),grund:v('#ab91g'),notiz:v('#ab91n').trim()||null,via:'app'};
+    if(!row.von||!row.bis||row.bis<row.von)return kToast('Bitte einen gültigen Zeitraum wählen');
+    e.currentTarget.disabled=true; const {error}=await SVB.sb.from('abwesenheiten').insert(row);
+    if(error){ e.currentTarget.disabled=false; return kToast('⚠️ '+error.message); }
+    closeOverlay(); kToast('✓ '+trName(row.player_id)+': '+SV91_GR[row.grund]+' eingetragen'); await sv91Load(true); try{ await kbLoad(true); }catch(x){} if(svCurTab()==='kabine')kbRender(); };
+}
+if(typeof SV50_INFO!=='undefined'&&SV50_INFO['kabine:abst']){ SV50_INFO['kabine:abst'].w='Wer kommt zum Training oder Spiel? Die Abstimmungen per Link, die Automatik, Urlaub und der Materialdienst.';
+  SV50_INFO['kabine:abst'].b=['Dienstag und Donnerstag wird automatisch abgestimmt, der Link geht am Vortag raus.','Wer Urlaub eingetragen hat, ist für diese Tage schon abgemeldet und wird nicht erinnert.']; }
+
+/* =====================================================================
+   Sportzentrale Beta 0.9 · MScore 4: Spielstärke wie bei FIFA
+   Der Wert beschreibt, wie gut ein Spieler ist, nicht in welcher Liga er gerade spielt.
+   1. Jede Saison (24/25, 25/26, laufende) ist ein Beleg: Liga-Niveau plus Rolle, Leistung im Vergleich
+      zu Spielern derselben Liga und desselben Mannschaftsteils, Ausnahmeleistung, FuPa-MVP und Elf der Woche.
+      Seit 0.22: laufende Saison plus drei Spielzeiten davor, der Tabellenplatz der Mannschaft zählt nicht mehr.
+   2. Belege werden auf heute gealtert (Alterskurve je Position) und nach Spielen und Aktualität gewichtet.
+   3. Deckeneffekt: Wer in einer tieferen Liga als zuvor vorne mitspielt, kann dort nach oben nichts mehr
+      beweisen. Solche Saisons ziehen ihn kaum nach unten. Wer dort nur Ergänzung ist, zählt voll.
+   4. Der Eye-Test ist eine eigene Messung auf derselben Skala und zählt je nach Zahl der Planer mehr.
+   5. Dazu Trainernoten, Erfahrung und Presse. Das Insider-Rating überschreibt weiter transparent.
+   Skala wie beim Eye-Test: 50 = solider Stammspieler Kreisliga A.
+   ===================================================================== */
+const SV94_NIVEAU={HL:86,VL:79,GL:72,KOL:63,A:51,B:42,C:34,D:27};
+const SV94_LNAME={HL:'Hessenliga',VL:'Verbandsliga'};
+const SV94_GRUPPE=pos=>['ST','OM','Flügel'].includes(pos)?'off':['IV','AV','TW'].includes(pos)?'def':'mid';
+const SV94_GRUPPE_T={off:'Offensivspieler',mid:'Mittelfeldspieler',def:'Abwehrspieler und Torhüter'};
+const SV94={dist:null,gen:-1,cache:new Map(),tc:{}};
+const sv94C=(v,a,b)=>Math.max(a,Math.min(b,v));
+const sv94Lv=l=>{ if(!l)return null; const b=ligaBase(l); return SV94_NIVEAU[b]!=null?b:null; };
+const sv94LN=l=>LIGA_NAME[l]||SV94_LNAME[l]||l;
+const sv94N=(v,d=1)=>sv4Num(v,d);
+const sv94Pm=(v,d=1)=>(v>0?'+':v<0?'−':'±')+sv4Num(Math.abs(v),d);
+let _sv94prev=null;
+
+/* ---------- Alterskurve: Punkte je Jahr (Anstieg bis Mitte 20, ab 29 Abbau, Flügel und Außen schneller, Innenverteidiger und Torhüter langsamer) ---------- */
+function sv94Rate(age,pos){
+  if(age==null)return 0;
+  let r=age<=18?4:age<=20?3:age<=22?2:age<=24?1:age<=28?0:age<=30?-0.8:age<=32?-1.6:age<=34?-2.6:-3.5;
+  if(r<0){ if(['Flügel','AV','ST'].includes(pos))r*=1.25; else if(['IV','TW'].includes(pos))r*=0.7; }
+  else if(pos==='Flügel')r*=1.2;
+  return r;
+}
+function sv94Alterung(age,pos,jahre){ if(age==null||!(jahre>0))return 0; let s=0,y=jahre,a=age-jahre; while(y>1e-6){ const st=Math.min(1,y); s+=sv94Rate(Math.floor(a),pos)*st; a+=st; y-=st; } return s; }
+// Jahre zwischen Saisonmitte und heute (oder heute und einem Datum in der Zukunft)
+const sv94Jahr0=()=>2000+parseInt(sv4S().slice(0,2),10);
+const sv94Mitte=d=>`${sv94Jahr0()+d}-01-15`;   // Saisonmitte: 0 = Vorsaison (25/26), 2 = nächste Saison
+const sv94Next=()=>{ const y=sv94Jahr0()%100+1; return `${y}/${y+1}`; };
+function sv94Jahre(d,zukunft){ const now=Date.now(); if(!d)return 0.05; const t=new Date(d+'T12:00:00').getTime(); return Math.max(0,(zukunft?t-now:now-t)/(365.25*864e5)); }
+function sv94Pot(wert,age,pos){ if(age==null)return null; let s=0; for(let a=age;a<27;a++)s+=Math.max(0,sv94Rate(a,pos)); return Math.round(Math.min(97,wert+s*0.8)*10)/10; }
+
+/* ---------- Vergleichswerte je Liga und Positionsgruppe (Saison 25/26) ---------- */
+function sv94Dist(){
+  if(SV94.dist&&SV94.gen===SV4.gen)return SV94.dist;
+  const D={};
+  players.forEach(p=>{ if(p.isJugend)return; const g=SV94_GRUPPE(p.pos); if(g==='def')return; const lv=sv94Lv(p.sub||p.liga); if(!lv)return;
+    const sp=p.einsaetze||0; if(sp<6)return; const v=(p.tore||0)/sp+(p.assists>0?0.5*p.assists/sp:0); (D[lv+'|'+g]=D[lv+'|'+g]||[]).push(v); });
+  Object.values(D).forEach(a=>a.sort((x,y)=>x-y));
+  SV94.dist=D; SV94.gen=SV4.gen; SV94.tc={}; return D;
+}
+function sv94Pct(k,v){ const a=sv94Dist()[k]; if(!a||a.length<8||v==null)return null; let lo=0,hi=a.length; while(lo<hi){ const m=(lo+hi)>>1; if(a[m]<v)lo=m+1; else hi=m; } let up=lo; while(up<a.length&&a[up]===v)up++; return ((lo+up)/2)/a.length; }
+function sv94TC(sk,liga){ const k=sk+'|'+liga; if(SV94.tc[k]!=null)return SV94.tc[k]; let m=0; Object.values(DATA.clubs||{}).forEach(c=>{ const s=c['s'+sk]; if(s&&s.liga===liga&&s.platz>m)m=s.platz; }); return SV94.tc[k]=m||null; }
+function sv94Def(club,sk,liga){
+  if(typeof clubFor!=='function'||!DATA.ligaGA)return null; const cl=clubFor(club), s=cl&&cl['s'+sk], lg=DATA.ligaGA[sk];
+  if(!s||!s.spiele||s.gegentore==null||!lg)return null; const avg=lg[s.liga]||lg[liga]; if(!avg)return null;
+  return sv94C((1.45-(s.gegentore/s.spiele)/avg)/0.9,0,1);
+}
+
+/* ---------- Saisons als Belege ---------- */
+// Eigene Spiele aus der App (z. B. per FuPa-Auswerter übernommen): Minuten, Startelf, Tore, Vorlagen, Punkte mit und ohne ihn
+function sv94AppSpiele(p){
+  if(!p||!p.own||typeof TR==='undefined'||!TR.loaded||!TR.st||typeof sv50Start!=='function')return null;
+  const start=sv50Start(), heute=trToday(), G=TR.st.sessions.filter(x=>x.t==='spiel'&&x.d>=start&&x.d<=heute&&x.tw!=null&&x.tg!=null);
+  if(G.length<3)return null;
+  let sp=0,s11=0,min=0,minN=0,tore=0,ast=0,dabei=false; const mit=[],ohne=[];
+  G.forEach(g=>{ const a=(g.a||[]).find(x=>x[0]===p.id), pk=g.tw>g.tg?3:g.tw===g.tg?1:0;
+    if(a)dabei=true;
+    const spielte=a&&(a[1]==='da'||a[1]==='spaet');
+    if(spielte){ sp++; if(a[1]==='da')s11++; if(a[11]!=null){ min+=a[11]; minN++; } }
+    if(a){ tore+=a[6]||0; ast+=a[7]||0; }
+    if(spielte&&(a[1]==='da'||(a[11]||0)>=45))mit.push(pk); else if(!spielte)ohne.push(pk); });
+  if(!dabei&&p.kader!==1)return null;
+  const ppg=L=>L.length?L.reduce((x,y)=>x+y,0)/L.length:null;
+  return {G:G.length,sp,s11,min:minN===sp&&sp>0?min:null,tore,ast,mit:mit.length,ohne:ohne.length,ppgMit:ppg(mit),ppgOhne:ppg(ohne)};
+}
+function sv94Seasons(p,r){
+  const S=[], c=p.cur&&p.cur.spiele>0?p.cur:null, E=(r&&r.E)||{seasons:[]};
+  let qB=null; if(p.min&&p.teamSp)qB=Math.min(1,p.min/(p.teamSp*90)); else if(p.einsaetze&&p.teamSp)qB=Math.min(1,p.einsaetze/p.teamSp)*0.92; else if(p.kaderDoc&&p.kaderStarts!=null)qB=Math.min(1,p.kaderStarts/p.kaderDoc);
+  const AS=sv94AppSpiele(p);
+  if(AS){ const lg=c?(c.sub||c.liga):(p.sub||p.liga), q=AS.min!=null?Math.min(1,AS.min/(AS.G*90)):Math.min(1,AS.sp/AS.G)*0.92;
+    S.push({k:'cur',y:sv4SL(sv4S()),sk:sv4S(),liga:lg,club:c?(c.club||p.club):p.club,teamSp:AS.G,sp:AS.sp,q,qF:null,tore:AS.tore,ast:AS.ast,rank:c?c.rank:p.rank,tc:c?c.teamCount:p.teamCount,jahre:sv94Jahre(null),rec:1.2,app:AS}); }
+  else if(c){ const e0=E.seasons[0]&&E.seasons[0].y===sv4SL(sv4S())?E.seasons[0]:null; let q=null, sp=null;
+    if(e0&&e0.sp!=null){ sp=e0.sp; q=e0.min?Math.min(1,e0.min/(c.spiele*90)):Math.min(1,e0.sp/c.spiele)*0.92; }
+    S.push({k:'cur',y:sv4SL(sv4S()),sk:sv4S(),liga:c.sub||c.liga,club:c.club||p.club,teamSp:c.spiele,sp,q,qF:qB,tore:e0&&e0.tore!=null?e0.tore:(c.tore||0),ast:0,rank:c.rank,tc:c.teamCount,jahre:sv94Jahre(null),rec:1.2}); }
+  S.push({k:'base',y:'25/26',sk:'2526',liga:p.sub||p.liga,club:p.club,teamSp:p.teamSp,sp:p.einsaetze||null,q:qB,qF:null,tore:p.tore||0,ast:p.assists||0,rank:p.rank,tc:p.teamCount,jahre:sv94Jahre(sv94Mitte(0)),rec:0.9});
+  if(p.prev&&p.prev.liga){ const cl=typeof clubFor==='function'?clubFor(p.prev.verein):null, cs=cl&&cl.s2425; const tsp=(cs&&cs.spiele)||30, sp=p.prev.spiele||null;
+    S.push({k:'prev',y:'24/25',sk:'2425',liga:p.prev.liga,club:p.prev.verein,teamSp:tsp,sp,q:sp!=null?Math.min(1,sp/tsp)*0.92:null,qF:null,tore:p.prev.tore||0,ast:0,rank:cs?cs.platz:null,tc:cs?sv94TC('2425',cs.liga):null,jahre:sv94Jahre(sv94Mitte(-1)),rec:0.5}); }
+  return S;
+}
+function sv94Eval(p,s,grp,mvp){
+  const lv=sv94Lv(s.liga); if(!lv)return null; const L=SV94_NIVEAU[lv];
+  let q=s.q, qEst=false; if(q==null){ q=s.qF!=null?s.qF:0.55; qEst=true; }
+  const n=s.sp!=null?s.sp:Math.round((s.teamSp||0)*q);
+  let role=q>=0.75?(q-0.75)*8:(q-0.75)*20;
+  const t=s.rank!=null&&s.tc>1?sv94C(1-(s.rank-1)/(s.tc-1),0,1):0.5;
+  let pct=null, raw=null;
+  if(grp==='def')pct=sv94Def(s.club,s.sk,s.liga);
+  else { const sp=Math.max(1,n); raw=(s.tore||0)/sp+(s.ast>0?0.5*s.ast/sp:0); pct=n>0?sv94Pct(lv+'|'+grp,raw):null; }
+  let lei=pct==null?0.5:pct;   // 0.22: Tabellenplatz der Mannschaft zählt nicht mehr
+  let prod=(lei-0.5)*12*(n/(n+4));
+  if(grp==='def'){ prod*=0.5+0.5*Math.min(1,q/0.75); if(s.tore>0)prod+=Math.min(3,s.tore*0.8); }
+  const team=0;   // 0.22: Baustein „Mannschaft“ entfällt
+  const gpg=(s.tore||0)/Math.max(1,n);
+  const dom=grp!=='def'&&gpg>1&&n>=6?Math.min(30,(gpg-1)*13):0;
+  let mvpOff=0; if(mvp!=null){ mvpOff=(mvp-60)/40*8; role*=0.5; prod*=0.5; }
+  const sds=s.k==='base'&&p.sds>0?Math.min(4,p.sds*0.8):0;
+  const E=L+role+prod+team+dom+mvpOff+sds;
+  let w=n>0?s.rec*n/(n+5):s.rec*0.1; if(qEst)w*=0.6; if(mvp!=null)w*=1.25;
+  return Object.assign({},s,{L,lv,q,qEst,n,role,t,pct,raw,lei,prod,team,dom,mvp,mvpOff,sds,E,w,w0:w,gpg});
+}
+
+/* ---------- MScore 4 ---------- */
+function sv94Score(p,r,opt){
+  opt=opt||{}; const grp=typeof svmGrp==='function'?svmGrp(p):SV94_GRUPPE(p.pos);   // 0.22: Gruppe aus dem Mannschaftsteil
+  const M=opt.mvp!==undefined?(opt.mvp==null?null:{v:opt.mvp}):(typeof mvpOf==='function'?mvpOf(p):null), mvp=M?M.v:null;
+  const S=sv94Seasons(p,r); const mvpK=S.some(s=>s.k==='cur')?'cur':'base';
+  const ev=S.map(s=>sv94Eval(p,s,grp,s.k===mvpK?mvp:null)).filter(Boolean);
+  if(!ev.length)return null;
+  ev.forEach(s=>{ s.alt=sv94Alterung(p.alter,p.pos,s.jahre); s.Eh=s.E+s.alt; });
+  // Deckeneffekt: gute Saison in tieferer Liga als zuvor zieht kaum nach unten
+  ev.forEach(s=>{ const hi=ev.filter(o=>o!==s&&SV94_NIVEAU[o.lv]>SV94_NIVEAU[s.lv]&&o.w0>0.1); if(!hi.length)return;
+    const hw=hi.reduce((a,o)=>a+o.w0,0), Po=hi.reduce((a,o)=>a+o.Eh*o.w0,0)/hw; if(s.Eh>=Po)return;
+    const perf=0.5*Math.min(1,s.q/0.75)+0.5*s.lei, d=sv94C((perf-0.5)/0.35,0,1)*Math.min(1,hw/0.6); if(d>0.05){ s.w=s.w0*(1-0.85*d); s.decke=d; s.Po=Po; } });
+  const Wd=ev.reduce((a,s)=>a+s.w,0), P=Wd>0?ev.reduce((a,s)=>a+s.Eh*s.w,0)/Wd:null;
+  const c=p.cur&&p.cur.spiele>=3?p.cur:null, lvNow=sv94Lv(c?(c.sub||c.liga):(p.sub||p.liga))||ev[0].lv;
+  const prior=SV94_NIVEAU[lvNow]-6, Wp=Math.max(0,0.5-Wd);
+  const eye=r&&r.eye!=null?r.eye:null, en=eye!=null&&r.eyeE?r.eyeE.n:0, We=eye==null?0:en>=3?2:en===2?1.5:1;
+  const Wall=Wd+Wp+We, base=((P==null?0:P*Wd)+prior*Wp+(eye==null?0:eye*We))/Wall;
+  const adj=[]; let T=base;
+  // 0.22: Trainings- und Spielleistung (Eindruck Positiv, Neutral, Negativ) nur für eigene Spieler
+  try{ const Q=typeof svmEindruecke==='function'?svmEindruecke(p):null; if(Q)[['trn','Trainingsleistung',Q.trn,2.5],['spl','Spielleistung',Q.spl,2]].forEach(([k,t,x,f])=>{ if(!x||x.avg==null)return; const b=sv94C((3-x.avg)*f*Math.min(1,x.n/6),-5,5); if(Math.abs(b)>=0.3){ T+=b; adj.push([k,t,b,`${x.n} Eindrücke: ${x.pos} positiv, ${x.neu} neutral, ${x.neg} negativ`]); } }); }catch(e){}
+  const reg=ev.filter(s=>s.n>=12&&s.q>=0.5&&!s.qEst); let ex=0; const exT=[];
+  if(reg.length>=2){ ex+=Math.min(1.6,0.8*(reg.length-1)); exT.push(`${reg.length} Saisons als Stammkraft`); }
+  if(p.alter!=null&&p.alter>=26&&p.alter<=33&&reg.length){ ex+=1; exT.push('im besten Fußballeralter, Routine'); }
+  if(p.alter!=null&&p.alter<=20&&!reg.length){ ex-=1.5; exT.push('jung und noch ohne Stammplatz'); }
+  if(Math.abs(ex)>=0.5){ T+=ex; adj.push(['exp','Erfahrung',ex,exT.join(', ')]); }
+  const APP=(ev.find(x=>x.app)||{}).app; if(APP&&APP.mit>=5&&APP.ohne>=3&&APP.ppgMit!=null&&APP.ppgOhne!=null){ const b=sv94C((APP.ppgMit-APP.ppgOhne)*1.5*Math.min(1,APP.ohne/6),-2,2); if(Math.abs(b)>=0.5){ T+=b; adj.push(['onoff','Mit ihm auf dem Platz',b,`${sv94N(APP.ppgMit,2)} Punkte je Spiel mit ihm, ${sv94N(APP.ppgOhne,2)} ohne ihn`]); } }
+  if(p.pressIdx!=null){ const b=sv94C((p.pressIdx-50)/50*1.5,-1.5,1.5); if(Math.abs(b)>=0.5){ T+=b; adj.push(['presse','Presse',b,'Tenor der Nennungen']); } }
+  T=sv94C(T,5,97);
+  let total=Math.round(T*10)/10, man=null; if(p.adjTo!=null&&!opt.ohneManuell){ man=Math.round((p.adjTo-total)*10)/10; total=p.adjTo; }
+  ev.forEach(s=>{ s.anteil=s.w/Wall; });
+  const main=ev.slice().sort((a,b)=>b.w0-a.w0)[0];
+  return {grp,ev,main,P,Wd,prior,Wp,priorAnteil:Wp/Wall,lvNow,eye,en,We,eyeAnteil:We/Wall,base,adj,total,man,mvp,mvpK,
+    pot:sv94Pot(T,p.alter,p.pos),rate:sv94Rate(p.alter,p.pos),prog:p.alter!=null?Math.round(sv94C(T+sv94Alterung(p.alter+sv94Jahre(sv94Mitte(2),true),p.pos,sv94Jahre(sv94Mitte(2),true)),5,97)*10)/10:null};
+}
+
+/* ---------- Jugend auf derselben Skala: Liga-Gewicht der Jugendliga → Niveau wie bei den Aktiven ---------- */
+const SV94_WMAP=[[0.3,22],[0.42,27],[0.6,34],[0.78,42],[1,51],[1.25,63],[1.55,72]];
+function sv94JNiveau(w){ if(w==null)return 30; const M=SV94_WMAP; if(w<=M[0][0])return M[0][1]; for(let i=1;i<M.length;i++){ if(w<=M[i][0]){ const [a,x]=M[i-1],[b,y]=M[i]; return x+(y-x)*(w-a)/(b-a); } } return M[M.length-1][1]; }
+function sv94Jugend(p,r){
+  const jw=p.jw!=null?p.jw:p.w, L=Math.round(sv94JNiveau(jw)*10)/10, grp=SV94_GRUPPE(p.pos||'ST');
+  const n=p.einsaetze||p.teamSp||0, tore=p.tore||0, gpg=tore/Math.max(1,n);
+  const prod=grp==='def'?0:sv94C((gpg-0.35)*10,-4,6)*(n/(n+4));
+  const dom=grp!=='def'&&gpg>1&&n>=6?Math.min(20,(gpg-1)*10):0;
+  const E=L+prod+dom, w=n>0?0.9*n/(n+5):0.05;
+  const ev=[{k:'jug',y:/Vorsaison/.test(p.staffel||'')?'25/26':sv4SL(sv4S()),lv:p.kurz||p.sub||'Jugend',L,role:0,prod,team:0,dom,mvp:null,sds:0,n,qEst:!p.einsaetze,tore,rank:p.rank!=null?p.rank:null,E,Eh:E,alt:0,w,w0:w,q:0.75,lei:0.5,t:0.5,pct:null,raw:gpg}];
+  const prior=L-4, Wp=0.5;
+  const eye=r&&r.eye!=null?r.eye:null, en=eye!=null&&r.eyeE?r.eyeE.n:0, We=eye==null?0:en>=3?2:en===2?1.5:1;
+  const Wall=w+Wp+We, base=(E*w+prior*Wp+(eye==null?0:eye*We))/Wall;
+  const T=sv94C(base,5,97); ev[0].anteil=w/Wall;
+  let total=Math.round(T*10)/10, man=null; if(p.adjTo!=null){ man=Math.round((p.adjTo-total)*10)/10; total=p.adjTo; }
+  return {grp,ev,main:ev[0],P:E,Wd:w,prior,Wp,priorAnteil:Wp/Wall,lvNow:ev[0].lv,eye,en,We,eyeAnteil:We/Wall,base,adj:[],total,man,mvp:null,mvpK:'cur',jugend:true,
+    pot:sv94Pot(T,p.alter!=null?p.alter:(p.estAlter!=null?p.estAlter:18),p.pos),rate:sv94Rate(p.alter!=null?p.alter:18,p.pos),prog:null};
+}
+{ _sv94prev=scores; scores=function(p){
+  const r=_sv94prev.apply(this,arguments);
+  if(!p||!r||!r.comps)return r;
+  if(p.isJugend){ const ckj=p.id+'|'+SV4.gen+'|'+(r.eye==null?'':r.eye); const hj=SV94.cache.get(ckj); if(hj)return hj;
+    let J=null; try{ J=sv94Jugend(p,r); }catch(e){ console.warn('MScore 4 Jugend',p.id,e); } if(!J)return r;
+    const o=Object.assign({},r); o.alt=r.total; o.total=J.total; o.m4=J;
     o.comps=[{k:'prod',t:'Leistung',v:Math.round(sv94C(50+J.ev[0].prod*8,0,100)),w:0,art:'auto',basis:`${J.ev[0].tore} Tore in ${J.ev[0].n||'–'} Spielen (${svEsc(J.ev[0].lv)}), Jugend-Niveau ${sv94N(J.ev[0].L)} auf der Skala der Aktiven`,warum:'Die Jugendliga wird über ihr Liga-Gewicht auf die Skala der Aktiven umgerechnet.'},
       {k:'pot',t:'Potenzial',v:J.pot==null?r.pot:Math.round(J.pot),w:0,art:'auto',basis:'erwarteter Höchstwert mit normaler Entwicklung',warum:'Junge Spieler legen bis Mitte 20 deutlich zu.'}];
     SV94.cache.set(ckj,o); return o; }
