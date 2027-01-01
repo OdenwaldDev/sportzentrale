@@ -1154,7 +1154,18 @@ function fwDaten(h){
         hint.textContent='Prüfe in '+(os==='ios'?'Apple Health':'Health Connect')+', ob Messungen vorliegen und der Lesezugriff aktiv ist.';
         status.replaceChildren(label,hint);return;
       }
-      const max=Math.max(...valid,1),fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:['distance','weight','sleep'].includes(k)?1:0});
+      const max=Math.max(...valid,1);
+      const fmt=n=>{
+        if(k==='sleep'){
+          const minutes=Math.round(n*60);
+          return minutes?Math.floor(minutes/60)+':'+String(minutes%60).padStart(2,'0'):'&lt;1 min';
+        }
+        if(k==='distance'&&n>0&&n<1)return n<0.001?'&lt;1 m':Math.round(n*1000)+' m';
+        const digits=k==='distance'?2:['weight','energy'].includes(k)?1:0;
+        if(n>0&&n<0.5*10**(-digits))return digits?'&lt;0,1':'&lt;1';
+        if(n>=10000&&digits)return Math.round(n).toLocaleString('de-DE');
+        return n.toLocaleString('de-DE',{maximumFractionDigits:digits});
+      };
       const lastIndex=days.lastIndexOf(valid.at(-1));
       let summary='';
       const list=days.map((n,i)=>{
@@ -1162,7 +1173,7 @@ function fwDaten(h){
         const day=date.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});
         const mins=Math.round(n*60);
         const duration=[mins>=60?Math.floor(mins/60)+' h':'',mins%60?mins%60+' min':''].filter(Boolean).join(' ')||'< 1 min';
-        const number=n===null?'Kein Wert':k==='sleep'?duration:n.toLocaleString('de-DE',{maximumFractionDigits:k==='distance'?3:1})+' '+unit;
+        const number=n===null?'Kein Wert':k==='sleep'?duration:k==='distance'&&n>0&&n<1?fmt(n):n>0&&n<0.05?'&lt;0,1 '+unit:n.toLocaleString('de-DE',{maximumFractionDigits:k==='distance'?3:1})+' '+unit;
         if(i===lastIndex){
           const today=i===6,sleep=k==='sleep';
           const when=today?(sleep?(new Date().getHours()<12?'Seit gestern Mittag':'Bis heute Mittag'):'Heute bisher'):
@@ -1172,10 +1183,12 @@ function fwDaten(h){
         }
         return '<li><span>'+day+'</span><b>'+number+'</b></li>';
       }).reverse().join('');
-      status.innerHTML=`${summary}<p>${name} · ${k==='sleep'?(os==='ios'?'Schlafphasen':'Schlafsitzungen')+' von Mittag bis Mittag':avg?'Tagesmittel':'Tagessumme'} in ${unit}</p><div class="fw-bars" aria-hidden="true">${days.map((n,i)=>{
+      const caption=k==='sleep'?(os==='ios'?'Schlafphasen':'Schlafsitzungen')+' · Mittag bis Mittag (h:mm)':
+        k==='steps'?'Schritte pro Tag':k==='distance'?'Strecke pro Tag · km und m':name+' · '+(avg?'Tagesmittel':'Tagessumme')+' in '+unit;
+      status.innerHTML=`${summary}<p>${caption}</p><div class="fw-bars" aria-hidden="true">${days.map((n,i)=>{
         const date=new Date(data.start);date.setDate(date.getDate()+i);
         const ok=Number.isFinite(n)&&n>=0;
-        return '<span><b>'+(ok?fmt(n):'·')+'</b><i style="height:'+(ok?Math.round(n/max*70):0)+'px"></i>'+date.toLocaleDateString('de-DE',{day:'numeric',month:'numeric'})+'</span>';
+        return '<span><b>'+(ok?fmt(n):'–')+'</b><i style="height:'+(ok&&n>0?Math.max(3,Math.round(n/max*70)):0)+'px"></i>'+date.toLocaleDateString('de-DE',{day:'numeric',month:'numeric'})+'</span>';
       }).join('')}</div><p>${valid.length} von 7 Tagen mit Werten. ${lastIndex!==6?'':k==='sleep'?(new Date().getHours()<12?'Heute bis jetzt erfasst.':'Der letzte Zeitraum endete heute um 12 Uhr.'):'Heute ist noch nicht abgeschlossen.'}</p>
       <details class="fw-tagesliste"><summary>Tageswerte ansehen</summary><ul>${list}</ul></details>
       ${['sleep','rest'].includes(k)&&data.consistentOrigin===false?'<p>Die Datenquelle ist unklar oder hat gewechselt. Deshalb zeigen wir nur Tageswerte.</p>':lastIndex===6&&['sleep','rest'].includes(k)?fwVergleich(days,k):''}
