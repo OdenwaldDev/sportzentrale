@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1192',v:'0.99.1192',datum:'2027-01-01',titel:'Run Club',kurz:'Laufabgleich',punkte:[{t:'Bei einer vorübergehenden Speichersperre versucht die App erneut, deine gespeicherten Challenge-Läufe zu übertragen.'}]},
   {id:'0.99.1191',v:'0.99.1191',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Athletikkurs',punkte:[{t:'Auf der Warteliste siehst du deinen Platz direkt beim Termin und kannst dich dort austragen.'}]},
   {id:'0.99.1190',v:'0.99.1190',datum:'2027-01-01',titel:'Health',kurz:'Messwerte',punkte:[{t:'Die Freischaltung steht unter den Ringen. Du kannst jeden Messwert direkt antippen.'}]},
   {id:'0.99.1189',v:'0.99.1189',datum:'2027-01-01',titel:'Sitzungen',kurz:'Agenda',punkte:[{t:'Beim Kontowechsel schließt die Agenda. Späte Antworten überschreiben keine neu geöffnete Sitzung.',r:'leitung'}]},

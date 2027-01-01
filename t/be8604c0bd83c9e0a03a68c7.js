@@ -1009,7 +1009,12 @@ const P696Tracker = (() => {
         let retry=false;
         job.again=false;
         const confirmed=new Map(),unvollstaendig=new Set();
-        const rows=await E.list(uid);
+        let rows;
+        try{rows=await E.list(uid);}catch{
+          // Nach dem Speichern kann die lokale Datenbank kurz blockiert sein.
+          if(valid())retryUpload(uid,epoch,attempt,afterKey);
+          return;
+        }
         // Ab dem zweiten Wiederanlauf hinter dem blockierten Upload fortsetzen, ohne ihn zu verlieren.
         const pivot=attempt>1&&afterKey ? rows.findIndex(r=>r?.key===afterKey)+1 : 0;
         const queue=pivot ? rows.slice(pivot).concat(rows.slice(0,pivot)) : rows;
@@ -1023,9 +1028,12 @@ const P696Tracker = (() => {
               const stand=await syncRpc('p696_stand',{c:row.c},uid,valid);
               if(!valid())return;
               const membership=participation(row.c,stand);
-              confirmed.set(row.c,{membership,end:stand?.ende,spiel:stand?.spiel===true});
-              await reconcile(uid,row.c,membership);
+              try{await reconcile(uid,row.c,membership);}catch{
+                if(!valid())return;
+                unvollstaendig.add(row.c);retry=true;continue;
+              }
               if(!valid())return;
+              confirmed.set(row.c,{membership,end:stand?.ende,spiel:stand?.spiel===true});
             }
             const {membership,end,spiel}=confirmed.get(row.c);
             if(row.phase!=='queued'&&!spiel)continue;
@@ -1054,7 +1062,9 @@ const P696Tracker = (() => {
             if(!valid()||(memberships.has(key)&&!belongs(row,memberships.get(key))))continue;
             // Spielrunde: Für diese Zeit ist schon ein Lauf gespeichert (23P01) oder er ist kürzer als 100 m (P0699). Die Kopie auf dem Gerät hat keinen Zweck mehr.
             if(confirmed.get(row.c)?.spiel&&['23P01','P0699'].includes(e.code)){
-              await E.remove(row.key);
+              // Erst nach erfolgreichem Löschen melden. Bei einer Sperre mit
+              // demselben Laufschlüssel erneut prüfen und die übrigen Läufe senden.
+              try{await E.remove(row.key);}catch{retry=true;continue;}
               if(!valid())return;
               entfernt.set(row.id,{owner:uid,code:e.code});
               if(entfernt.size>64)entfernt.delete(entfernt.keys().next().value);
@@ -1063,7 +1073,9 @@ const P696Tracker = (() => {
             if(epoch!==session)continue;
             const network=e.name==='TypeError'&&/network|fetch|load failed/i.test(e.message);
             if(e.retry||network)retry=true;
-            row.error=e.message;row.abgelehnt=/^(P0|2[23])/.test(e.code||'');if(e.code==='23P01'||e.code==='P0697')row.phase='conflict';await E.put(row);
+            row.error=e.message;row.abgelehnt=/^(P0|2[23])/.test(e.code||'');if(e.code==='23P01'||e.code==='P0697')row.phase='conflict';
+            // Die bereits gespeicherte Kopie bleibt auch ohne Fehlervermerk in der Warteschlange.
+            try{await E.put(row);}catch{retry=true;}
             // Funkloch oder überlasteter Dienst: ein gemeinsamer neuer Versuch.
             // Eine einzelne fehlende Quittung blockiert andere Läufe dagegen nicht.
             if(e.standIncomplete){unvollstaendig.add(row.c);continue;}
