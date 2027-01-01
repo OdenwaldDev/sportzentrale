@@ -1282,14 +1282,23 @@ async function fitMerkziel(){
     return '#'+j.ziel;
   }catch(e){return '';}
 }
-SV.fitMeldungsziel=async (meld,mitTreff=false)=>{
+// Nur die Einordnung der Startmeldung einmal an den Router weiterreichen.
+// Die eigentliche Meldung und die Rechte werden weiterhin frisch geladen.
+let fitStartHinweis=null;
+SV.fitMeldungsziel=async (meld,mitTreff=false,startFolge=null)=>{
+  const owner=SV.profile.id,hinweis=fitStartHinweis;
+  fitStartHinweis=null;
+  if(mitTreff&&hinweis&&hinweis.owner===owner&&hinweis.meld===meld&&
+     hinweis.folge===fitFolge&&performance.now()-hinweis.zeit<15000)return hinweis.treff;
   const ac=new AbortController(), uhr=setTimeout(()=>ac.abort(),8000);
   try{
     const {data,error}=await sb.from('meldungen').select('url').eq('id',meld).eq('user_id',SV.profile.id).abortSignal(ac.signal).maybeSingle();
     if(error)throw error;
     if(!data)throw new Error('meldung-fehlt');
-    if(mitTreff&&/^\.\/#fitinn-treff(?:=[a-f0-9-]{36})?$/i.test(data.url))return data.url.slice(2);
-    return fitId(data.url);
+    const treff=/^\.\/#fitinn-treff(?:=[a-f0-9-]{36})?$/i.test(data.url)?data.url.slice(2):null;
+    const id=fitId(data.url);
+    if(startFolge===fitFolge&&!id&&owner===SV.profile?.id)fitStartHinweis={owner,meld,treff,folge:fitFolge,zeit:performance.now()};
+    return mitTreff&&treff?treff:id;
   }finally{clearTimeout(uhr);}
 };
 function fitZurApp(){
@@ -1326,7 +1335,7 @@ async function fitStart(ziel){
     if(SV.offline||!navigator.onLine){fitFehler('Du bist offline. Stelle eine Verbindung her und öffne die Mitteilung erneut.');return true;}
     const {data:{session}}=await sb.auth.getSession();
     if(!session||session.user.id!==SV.profile.id){viewLogin('Melde dich mit deinem Vereinszugang an.','err');return true;}
-    if(meld)id=await SV.fitMeldungsziel(meld);
+    if(meld)id=await SV.fitMeldungsziel(meld,false,folge);
     if(folge!==fitFolge)return true;
     if(!id)return false;
     SV.fitinnDirekt=true;gate.classList.add('fit-direkt');

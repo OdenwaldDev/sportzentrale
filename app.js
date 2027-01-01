@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1163', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1164', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21146,6 +21146,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1164',v:'0.99.1164',datum:'2027-01-01',titel:'Mitteilungen',kurz:'Direkt zur Anfrage',punkte:[{t:'Die App spart beim Start aus einer Mitteilung eine zweite Zielabfrage.',r:'team'}]},
   {id:'0.99.1163',v:'0.99.1163',datum:'2027-01-01',titel:'Kabine',kurz:'Kabinenlink erneuern',punkte:[{t:'Ein Doppeltipp erzeugt nur einen neuen Link.',r:'team'}]},
   {id:'0.99.1162',v:'0.99.1162',datum:'2027-01-01',titel:'Kabine',kurz:'Persönliche Teamlinks',punkte:[{t:'Mehr Platz für Handynummern und Schutz vor veralteten Antworten beim Dialogwechsel.',r:'team'}]},
   {id:'0.99.1161',v:'0.99.1161',datum:'2027-01-01',titel:'Kasse',kurz:'Teamübersicht teilen',punkte:[{t:'Die Freigabe erscheint nur mit den passenden Rechten.',r:'team'}]},
