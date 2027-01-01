@@ -324,8 +324,13 @@ function jkBewegung(k,d){
   if(!d?.ok||!['a','b'].includes(d.mannschaft?.id)||!jkIstKind())return;
   const uid=SVU.id,box=document.createElement('details');
   box.className='jk-bewegung';
-  box.jkTrainingFuer=(owner,team)=>uid===owner&&team===d.mannschaft.id&&uid===SVU?.id&&jkIstKind()&&!window.__svbcOut&&box.isConnected;
-  box.addEventListener('toggle',()=>{if(box.open)window.svPackIntro?.(d.mannschaft.id==='b'?'jugendpumpfit':'jugendfit',uid,()=>box.open&&box.isConnected&&SVU?.id===uid&&jkIstKind())});
+  const teamId=d.mannschaft.id;
+  const trainingAktuell=()=>!!uid&&uid===SVU?.id&&SVU.active!==false&&!SVU.anfrage&&jkIstKind()&&
+    !window.__svbcOut&&box.isConnected&&
+    [window.__SVBC_USER,window.SVBC?.user,window.SVBC?.profile].every(user=>!user?.id||user.id===uid)&&
+    JK.uid===uid&&JK.d?.ok===true&&JK.d.mannschaft?.id===teamId;
+  box.jkTrainingFuer=(owner,team)=>uid===owner&&team===teamId&&trainingAktuell();
+  box.addEventListener('toggle',()=>{if(box.open&&trainingAktuell())window.svPackIntro?.(teamId==='b'?'jugendpumpfit':'jugendfit',uid,()=>box.open&&trainingAktuell())});
   box.innerHTML=`<summary class="jk-einstieg"><small>${d.mannschaft.id==='a'?'A':'B'}-Jugend</small><strong>Mein Training</strong><b>Zum Training</b></summary>
 
     <div class="jk-wahl" role="group" aria-label="Was steht heute an?"><button type="button" data-tag="training">Training starten <span aria-hidden="true">→</span></button><button type="button" data-tag="frei">Ruhetag</button><button type="button" data-tag="hilfe">Beschwerden</button></div>
@@ -1083,7 +1088,7 @@ function jkBewegung(k,d){
     }catch{}
     throw Object.assign(new Error('Freigabe nicht abrufbar'),{code:'JK_OFFLINE'});
   };
-  const active=()=>box.isConnected&&box.open&&!window.__svbcOut&&SVU?.id===uid&&jkIstKind()&&!document.hidden;
+  const active=()=>box.open&&trainingAktuell()&&!document.hidden;
   revoke.onclick=async()=>{
     if(!active()||revoking||revoke.hidden)return;
     const id=++seq;

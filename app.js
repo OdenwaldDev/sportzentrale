@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1172', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1173', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21146,6 +21146,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1173',v:'0.99.1173',datum:'2027-01-01',titel:'Jugendtraining',kurz:'Kontowechsel',punkte:[{t:'Die Trainingsbank prüft auch nach dem Öffnen, ob Konto und Mannschaft noch passen.',r:'team'}]},
   {id:'0.99.1172',v:'0.99.1172',datum:'2027-01-01',titel:'Run Club',kurz:'Abgleich',punkte:[{t:'Nach einem Speicherfehler erkennt die App in derselben Sitzung bereits bestätigte Läufe.',r:'team'}]},
   {id:'0.99.1171',v:'0.99.1171',datum:'2027-01-01',titel:'Pump Club',kurz:'Verlauf',punkte:[{t:'Im Trainingsbuch stehen dein letztes Ergebnis und die Veränderung direkt über der Kurve.',r:'team'}]},
   {id:'0.99.1170',v:'0.99.1170',datum:'2027-01-01',titel:'Pump Club',kurz:'Bank',punkte:[{t:'Wenn das Album kurz offline ist, bleiben bestätigte Packs auf deiner Bank.',r:'team'}]},
@@ -60195,8 +60196,13 @@ function jkBewegung(k,d){
   if(!d?.ok||!['a','b'].includes(d.mannschaft?.id)||!jkIstKind())return;
   const uid=SVU.id,box=document.createElement('details');
   box.className='jk-bewegung';
-  box.jkTrainingFuer=(owner,team)=>uid===owner&&team===d.mannschaft.id&&uid===SVU?.id&&jkIstKind()&&!window.__svbcOut&&box.isConnected;
-  box.addEventListener('toggle',()=>{if(box.open)window.svPackIntro?.(d.mannschaft.id==='b'?'jugendpumpfit':'jugendfit',uid,()=>box.open&&box.isConnected&&SVU?.id===uid&&jkIstKind())});
+  const teamId=d.mannschaft.id;
+  const trainingAktuell=()=>!!uid&&uid===SVU?.id&&SVU.active!==false&&!SVU.anfrage&&jkIstKind()&&
+    !window.__svbcOut&&box.isConnected&&
+    [window.__SVBC_USER,window.SVBC?.user,window.SVBC?.profile].every(user=>!user?.id||user.id===uid)&&
+    JK.uid===uid&&JK.d?.ok===true&&JK.d.mannschaft?.id===teamId;
+  box.jkTrainingFuer=(owner,team)=>uid===owner&&team===teamId&&trainingAktuell();
+  box.addEventListener('toggle',()=>{if(box.open&&trainingAktuell())window.svPackIntro?.(teamId==='b'?'jugendpumpfit':'jugendfit',uid,()=>box.open&&trainingAktuell())});
   box.innerHTML=`<summary class="jk-einstieg"><small>${d.mannschaft.id==='a'?'A':'B'}-Jugend</small><strong>Mein Training</strong><b>Zum Training</b></summary>
 
     <div class="jk-wahl" role="group" aria-label="Was steht heute an?"><button type="button" data-tag="training">Training starten <span aria-hidden="true">→</span></button><button type="button" data-tag="frei">Ruhetag</button><button type="button" data-tag="hilfe">Beschwerden</button></div>
@@ -60954,7 +60960,7 @@ function jkBewegung(k,d){
     }catch{}
     throw Object.assign(new Error('Freigabe nicht abrufbar'),{code:'JK_OFFLINE'});
   };
-  const active=()=>box.isConnected&&box.open&&!window.__svbcOut&&SVU?.id===uid&&jkIstKind()&&!document.hidden;
+  const active=()=>box.open&&trainingAktuell()&&!document.hidden;
   revoke.onclick=async()=>{
     if(!active()||revoking||revoke.hidden)return;
     const id=++seq;
