@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1224', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1225', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21297,6 +21297,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1225',v:'0.99.1225',datum:'2027-01-01',titel:'Run Club',kurz:'GPS-Verlauf',punkte:[{t:'Die Karte lässt Punkte mit ungültiger GPS-Genauigkeit auch nach dem Wiederöffnen aus.'}]},
   {id:'0.99.1224',v:'0.99.1224',datum:'2027-01-01',titel:'Health',kurz:'Schlafverlauf',punkte:[{t:'Du siehst, wie viele Nächte in deinen Vergleich einfließen. Widersprüchliche Tageswerte bleiben offen.'}]},
   {id:'0.99.1223',v:'0.99.1223',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Terminwahl',punkte:[{t:'Bei einer unterbrochenen Verbindung kannst du deine Antwort prüfen, ohne sie erneut abzusenden.'}]},
   {id:'0.99.1222',v:'0.99.1222',datum:'2027-01-01',titel:'Kommunikation',kurz:'Projektsuche',punkte:[{t:'Beim Tippen bleiben das Suchfeld aktiv und die Werkzeuge geöffnet.'}]},
@@ -82770,9 +82771,9 @@ const P696Engine = (() => {
   }
   // Schneller als 7 m/s (25 km/h) zählt ein Abschnitt nicht: so schnell läuft niemand länger, das ist Rad oder Auto.
   function segment(a,b) {
-    if (!a || a[4]!==b[4]) return null;
+    if (!genau(a)||!genau(b)||a[4]!==b[4]) return null;
     const dt=b[0]-a[0], m=distance(a,b);
-    return dt>=0.2 && dt<=45 && Math.max(a[3],b[3])<=45 && m/dt>=0.55 && m/dt<=7 ? {dt,m} : null;
+    return dt>=0.2 && dt<=45 && m/dt>=0.55 && m/dt<=7 ? {dt,m} : null;
   }
   function metrics(points) {
     let m=0,sec=0,last=null; const splits=[];
@@ -82783,9 +82784,10 @@ const P696Engine = (() => {
     });
     return {m,sec,splits,last};
   }
-  // Spielrunden (510): Lücken ab 45 s (gesperrtes iPhone, Neuladen) zählen mit der Luftlinie, solange ihr Tempo höchstens „grenze“ (tempo_pruefen, m/s) ist.
+  // Spielrunden (510): Lücken über 45 s (gesperrtes iPhone, Neuladen) zählen mit der Luftlinie, solange ihr Tempo höchstens „grenze“ (tempo_pruefen, m/s) ist.
   // Punkte ungenauer als 45 m fallen vorher weg, der Abschnitt spielt keine Rolle. Gleiche Regel wie private.p696_strecke, der Server ist maßgeblich.
-  const genau=p=>p[3]<=45;
+  const genau=p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Number.isFinite(p[2])&&
+    Math.abs(p[1])<=90&&Math.abs(p[2])<=180&&Number.isFinite(p[3])&&p[3]>0&&p[3]<=45;
   function schritt(a,b,grenze) {
     if(!a)return null;
     const dt=b[0]-a[0], m=distance(a,b), luecke=dt>45, v=m/dt;
@@ -82885,9 +82887,8 @@ const P696Engine = (() => {
     const paths=[];
     let prev=null;
     for(const point of Array.isArray(points)?points:[]){
-      if(!Array.isArray(point)){prev=null;continue;}
-      const [time,lat,lon,accuracy,segment]=point;
-      if(![time,lat,lon].every(Number.isFinite)||Math.abs(lat)>90||Math.abs(lon)>180||accuracy>45){prev=null;continue;}
+      if(!genau(point)){prev=null;continue;}
+      const [time,lat,lon,,segment]=point;
       const dt=prev?time-prev[0]:0;
       const jump=prev&&Math.hypot(lat-prev[1],((lon-prev[2]+540)%360-180)*Math.cos(lat*Math.PI/180))*111195>7*dt;
       if(!prev||dt>45||dt<=0||segment!==prev[4]||jump)paths.push([]);

@@ -7,9 +7,9 @@ const P696Engine = (() => {
   }
   // Schneller als 7 m/s (25 km/h) zählt ein Abschnitt nicht: so schnell läuft niemand länger, das ist Rad oder Auto.
   function segment(a,b) {
-    if (!a || a[4]!==b[4]) return null;
+    if (!genau(a)||!genau(b)||a[4]!==b[4]) return null;
     const dt=b[0]-a[0], m=distance(a,b);
-    return dt>=0.2 && dt<=45 && Math.max(a[3],b[3])<=45 && m/dt>=0.55 && m/dt<=7 ? {dt,m} : null;
+    return dt>=0.2 && dt<=45 && m/dt>=0.55 && m/dt<=7 ? {dt,m} : null;
   }
   function metrics(points) {
     let m=0,sec=0,last=null; const splits=[];
@@ -20,9 +20,10 @@ const P696Engine = (() => {
     });
     return {m,sec,splits,last};
   }
-  // Spielrunden (510): Lücken ab 45 s (gesperrtes iPhone, Neuladen) zählen mit der Luftlinie, solange ihr Tempo höchstens „grenze“ (tempo_pruefen, m/s) ist.
+  // Spielrunden (510): Lücken über 45 s (gesperrtes iPhone, Neuladen) zählen mit der Luftlinie, solange ihr Tempo höchstens „grenze“ (tempo_pruefen, m/s) ist.
   // Punkte ungenauer als 45 m fallen vorher weg, der Abschnitt spielt keine Rolle. Gleiche Regel wie private.p696_strecke, der Server ist maßgeblich.
-  const genau=p=>p[3]<=45;
+  const genau=p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Number.isFinite(p[2])&&
+    Math.abs(p[1])<=90&&Math.abs(p[2])<=180&&Number.isFinite(p[3])&&p[3]>0&&p[3]<=45;
   function schritt(a,b,grenze) {
     if(!a)return null;
     const dt=b[0]-a[0], m=distance(a,b), luecke=dt>45, v=m/dt;
@@ -122,9 +123,8 @@ const P696Engine = (() => {
     const paths=[];
     let prev=null;
     for(const point of Array.isArray(points)?points:[]){
-      if(!Array.isArray(point)){prev=null;continue;}
-      const [time,lat,lon,accuracy,segment]=point;
-      if(![time,lat,lon].every(Number.isFinite)||Math.abs(lat)>90||Math.abs(lon)>180||accuracy>45){prev=null;continue;}
+      if(!genau(point)){prev=null;continue;}
+      const [time,lat,lon,,segment]=point;
       const dt=prev?time-prev[0]:0;
       const jump=prev&&Math.hypot(lat-prev[1],((lon-prev[2]+540)%360-180)*Math.cos(lat*Math.PI/180))*111195>7*dt;
       if(!prev||dt>45||dt<=0||segment!==prev[4]||jump)paths.push([]);
