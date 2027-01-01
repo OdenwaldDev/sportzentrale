@@ -1,6 +1,12 @@
-      }).filter(Boolean);
-      if(misch)mischen(misch,teile,r.posts);
-      box.innerHTML=(misch?'':teile.join(''))||(!teile.length&&!feed?.querySelector(misch?'.p696sp-ev':'.bonus')?'<p>Noch keine Beiträge. Teile das erste Foto mit deiner Runde.</p>':'');
+      });
+      if(misch||!teile.length)box.replaceChildren();
+      else for(const child of [...box.children])if(!child.hasAttribute('data-post'))child.remove();
+      if(misch||teile.length)mischen(misch||box,teile,sichtbar);
+      if(!teile.length&&!feed?.querySelector(misch?'.p696sp-ev':'.bonus')){
+        const empty=document.createElement('p');empty.setAttribute('role','status');
+        empty.textContent=s.filter==='fotos'?'Noch keine Fotos.':'Noch keine Beiträge. Teile das erste Foto mit deiner Runde.';
+        box.append(empty);
+      }
       feedZaehler(dlg,d,s,r.posts);
     }
     box.onclick=async e=>{
@@ -63,6 +69,7 @@
         const remove=!choice&&b.getAttribute('aria-pressed')==='true';
         const result=await rpc('jubel',{id:b.dataset.jubel,...(remove?{an:false}:{emoji})});
         zeigen(result);
+        if(aktuell()&&b.isConnected)b.disabled=false;
         if(aktuell()&&result.posts?.some(x=>String(x.id)===id&&x.applaudiert))
           reaktionsMoment([...feed.querySelectorAll('[data-post]')].find(x=>x.dataset.post===id),emoji);
       }

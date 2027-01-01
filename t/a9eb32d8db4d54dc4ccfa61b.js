@@ -1119,6 +1119,18 @@
       // Das HTML enthält große JPEGs. Unveränderte Bilder gar nicht erneut parsen.
       const da=alt.get(String(daten[i].id));
       if(da?.__html===html){alt.delete(da.dataset.post);return da;}
+      // Beim Reagieren bleiben Bild, Scrollposition und Autor im selben DOM-Knoten.
+      const actions='<div class="rc-post-actions">',at=html.indexOf(actions);
+      if(da?.__html&&at>0&&da.__html.indexOf(actions)===at&&da.__html.slice(0,at)===html.slice(0,at)){
+        const row=da.querySelector('.rc-post-actions'),tmp=document.createElement('div');
+        tmp.innerHTML=html.slice(at);
+        if(row&&tmp.firstElementChild){
+          const focus=row.contains(document.activeElement);
+          row.replaceWith(tmp.firstElementChild);da.__html=html;alt.delete(da.dataset.post);
+          if(focus)da.querySelector('[data-jubel]')?.focus({preventScroll:true});
+          return da;
+        }
+      }
       const ort=document.createElement('ul');ort.innerHTML=html;const neu=ort.firstElementChild;
       neu.__html=html;return neu;
     }).sort((a,b)=>zeit(b)-zeit(a));
@@ -1254,9 +1266,9 @@
       namen.clear();
       for(const post of r.posts)if(post.jubelnamen?.length)namen.set(String(post.id),post.jubelnamen.map((name,i)=>({name,emoji:post.jubelemojis?.[i]||"👍"})));
       const tag=misch?'li':'article';
-      const teile=r.posts.map((x,i)=>{
+      const sichtbar=s.filter==='fotos'?r.posts.filter(x=>typeof x.bild==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(x.bild)):r.posts;
+      const teile=sichtbar.map((x,i)=>{
         const bild=typeof x.bild==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(x.bild);
-        if(s.filter==='fotos'&&!bild)return '';
         const name=x.meins?'Du':esc(x.name);
         const initials=String(x.meins?'Du':x.name||'').trim().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]).join('').toUpperCase();
         const author='<div class="rc-author"><span aria-hidden="true">'+esc(initials)+'</span><b>'+name+'</b><time>'+esc(vorTxt(x.am))+'</time></div>';
