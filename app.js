@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1156', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1158', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21076,6 +21076,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1158',v:'0.99.1158',datum:'2027-01-01',titel:'Schlafverlauf',kurz:'Verlässlicher vergleichen',punkte:[{t:'Bei unklarer Datenquelle siehst du deine Schlafdauer ohne Vergleich mit früheren Nächten.',r:'team'}]},
   {id:'0.99.1156',v:'0.99.1156',datum:'2027-01-01',titel:'Teamplanung',kurz:'Erneut laden',punkte:[{t:'Bei Verbindungsfehlern kannst du Materialdienst und Abwesenheiten direkt neu laden.',r:'team'}]},
   {id:'0.99.1155',v:'0.99.1155',datum:'2027-01-01',titel:'Kontowechsel',kurz:'Aktuelle Mannschaftsdaten',punkte:[{t:'Abwesenheiten und Materialdienst laden nach einem Kontowechsel neu.',r:'team'}]},
   {id:'0.99.1154',v:'0.99.1154',datum:'2027-01-01',titel:'Spielplan',kurz:'Verfügbarkeit im Team',punkte:[{t:'Die Übersicht zeigt Ausfälle nur mit den passenden Rechten für Abwesenheiten und Verletzungen.',r:'team'}]},
@@ -46300,7 +46301,7 @@ function hzTagesform(home,uid){
     for(const [i,key] of keys.entries()){
      const data=values[i],days=weekValues(key,data,skipped,unavailable);
      const issue=data===skipped?'permission':data===unavailable?'offline':!days?'period':null;
-     updates.push({key,days:days||Array(7).fill(null),mixed:data?.consistentOrigin===false&&!!days?.some(Number.isFinite),issue,stages:data?.stages});
+     updates.push({key,days:days||Array(7).fill(null),mixed:(key==='sleep'?data?.consistentOrigin!==true:data?.consistentOrigin===false)&&!!days?.some(Number.isFinite),issue,stages:data?.stages});
     }
     const ringFocus=rings.contains(document.activeElement)?document.activeElement.dataset.measure:null;
     const scroll=sheet.scrollTop;
@@ -46689,7 +46690,7 @@ function hzTagesform(home,uid){
     const days=weekValues(key,data,skipped,unavailableValue);
     if(days?.some(Number.isFinite))hasReadings=true;
     if(!Number.isFinite(days?.[6]))missing.push([measures[key][0],data===skipped?-4:data===unavailableValue?-2:days?days.reduce((last,n,i)=>Number.isFinite(n)?i:last,-1):-3,key]);
-    const mixed=data?.consistentOrigin===false&&!!days?.some(Number.isFinite);
+    const mixed=(key==='sleep'?data?.consistentOrigin!==true:data?.consistentOrigin===false)&&!!days?.some(Number.isFinite);
     const field={sleep:'schlaf_min',rest:'ruhepuls',energy:'aktiv_kcal'}[key];
     if(field&&days&&!mixed)archiveDays.forEach((row,i)=>{
      if(!Number.isFinite(days[i]))return;
@@ -46990,7 +46991,7 @@ function hzLeereWocheBestaetigt(missing){
    if(!days?.some(Number.isFinite)){out.textContent='Keine Aufzeichnung in den letzten sieben Tagen verfügbar.';return}
    if(sleep&&days[6]){
     option.hidden=false;
-    if(silent){expand();addTrend('sleep',days,data.consistentOrigin===false,null,data.stages)}
+    if(silent){expand();addTrend('sleep',days,data.consistentOrigin!==true,null,data.stages)}
    }
    const fmt=n=>!sleep?n.toLocaleString('de-DE',{maximumFractionDigits:key==='distance'?3:1})+' '+measures[key][1]:Math.floor(Math.round(n*60)/60)+' h '+Math.round(n*60)%60+' min';
    const peak=Math.max(...days)||1,now=new Date();
@@ -47020,7 +47021,7 @@ function hzLeereWocheBestaetigt(missing){
     }
     else if(key==='energy'&&data.consistentOrigin===false)insight.textContent=hzQuellenHinweis(key);
     else if(measures[key][2])insight.textContent=measures[key][2];
-    else if((sleep||key==='rest')&&data.consistentOrigin===false)insight.textContent=hzQuellenHinweis(key);
+    else if(sleep?data.consistentOrigin!==true:key==='rest'&&data.consistentOrigin===false)insight.textContent=hzQuellenHinweis(key);
     else if(i===6)insight.innerHTML=(pending?'<p>Vorläufiger Stand. Der Zeitraum endet heute um 12 Uhr.</p>':'')+fwVergleich(days,key,now);
     else insight.textContent=!sleep?'Tageswert aus '+(os==='ios'?'Apple Health':'Health Connect')+'. Kein Live-Puls.':'Aufgezeichneter Schlaf einschließlich möglicher Ruhephasen am Tag.';
     [...chart.children].forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)));
@@ -74169,7 +74170,7 @@ function fwNacht(panel,body){
    const days=fwSchlafTage(data);
    if(!days?.[6]){out.textContent='Kein aktueller Schlafwert verfügbar. Wähle selbst, wie deine Nacht war.';return}
    const min=Math.round(days[6]*60);
-   out.innerHTML='<strong>'+Math.floor(min/60)+' Std. '+min%60+' Min.</strong><p>'+(os==='ios'?'Schlafphasen':'Schlafsitzungen')+' seit gestern Mittag bis spätestens heute Mittag. Die Aufzeichnung kann unvollständig sein.</p>'+(data.consistentOrigin===false?'<p>Schlaf nur als Tageswert. Die Datenquelle ist unklar oder hat gewechselt.</p>':fwVergleich(days,'sleep'))+'<p>Was passt zu deinem Gefühl? Wähle oben selbst.</p>';
+   out.innerHTML='<strong>'+Math.floor(min/60)+' Std. '+min%60+' Min.</strong><p>'+(os==='ios'?'Schlafphasen':'Schlafsitzungen')+' seit gestern Mittag bis spätestens heute Mittag. Die Aufzeichnung kann unvollständig sein.</p>'+(data.consistentOrigin!==true?'<p>Schlaf nur als Tageswert. Die Datenquelle ist unklar oder hat gewechselt.</p>':fwVergleich(days,'sleep'))+'<p>Was passt zu deinem Gefühl? Wähle oben selbst.</p>';
    cancel=fwMessfenster(out,'sleep',reset,()=>valid(id));
    btn.textContent='Schlafwerte ausblenden';
   }catch(err){if(valid(id))out.textContent=fwZugriffHinweis(os,err,'Schlafdaten')}
@@ -74534,7 +74535,7 @@ function fwDaten(h){
         return '<span><b>'+(ok?fmt(n):'–')+'</b><i style="height:'+(ok&&n>0?Math.max(3,Math.round(n/max*70)):0)+'px"></i>'+date.toLocaleDateString('de-DE',{day:'numeric',month:'numeric'})+'</span>';
       }).join('')}</div><p>${valid.length} von 7 Tagen mit Werten. ${lastIndex!==6?'':k==='sleep'?(new Date().getHours()<12?'Heute bis jetzt erfasst.':'Der letzte Zeitraum endete heute um 12 Uhr.'):'Heute ist noch nicht abgeschlossen.'}</p>
       <details class="fw-tagesliste"><summary>Tageswerte ansehen</summary><ul>${list}</ul></details>
-      ${['sleep','rest'].includes(k)&&data.consistentOrigin===false?'<p>Die Datenquelle ist unklar oder hat gewechselt. Deshalb zeigen wir nur Tageswerte.</p>':lastIndex===6&&['sleep','rest'].includes(k)?fwVergleich(days,k):''}
+      ${(k==='sleep'?data.consistentOrigin!==true:k==='rest'&&data.consistentOrigin===false)?'<p>Die Datenquelle ist unklar oder hat gewechselt. Deshalb zeigen wir nur Tageswerte.</p>':lastIndex===6&&['sleep','rest'].includes(k)?fwVergleich(days,k):''}
       ${k==='weight'?'<p>'+fwGewichtsvergleich(days,lastIndex,data.start,data.consistentOrigin)+'</p><p>Deine Tagesmittel bleiben privat. Einträge kannst du in deiner Gesundheits-App ergänzen.</p>':''}
       ${k==='energy'?'<p>Geschätzte Aktivkalorien des Tages, inklusive anderer Aktivitäten.</p>':''}`;
       cancel=fwMessfenster(status,k,reset,current);

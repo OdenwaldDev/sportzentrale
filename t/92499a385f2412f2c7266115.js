@@ -844,7 +844,7 @@ function fwNacht(panel,body){
    const days=fwSchlafTage(data);
    if(!days?.[6]){out.textContent='Kein aktueller Schlafwert verfügbar. Wähle selbst, wie deine Nacht war.';return}
    const min=Math.round(days[6]*60);
-   out.innerHTML='<strong>'+Math.floor(min/60)+' Std. '+min%60+' Min.</strong><p>'+(os==='ios'?'Schlafphasen':'Schlafsitzungen')+' seit gestern Mittag bis spätestens heute Mittag. Die Aufzeichnung kann unvollständig sein.</p>'+(data.consistentOrigin===false?'<p>Schlaf nur als Tageswert. Die Datenquelle ist unklar oder hat gewechselt.</p>':fwVergleich(days,'sleep'))+'<p>Was passt zu deinem Gefühl? Wähle oben selbst.</p>';
+   out.innerHTML='<strong>'+Math.floor(min/60)+' Std. '+min%60+' Min.</strong><p>'+(os==='ios'?'Schlafphasen':'Schlafsitzungen')+' seit gestern Mittag bis spätestens heute Mittag. Die Aufzeichnung kann unvollständig sein.</p>'+(data.consistentOrigin!==true?'<p>Schlaf nur als Tageswert. Die Datenquelle ist unklar oder hat gewechselt.</p>':fwVergleich(days,'sleep'))+'<p>Was passt zu deinem Gefühl? Wähle oben selbst.</p>';
    cancel=fwMessfenster(out,'sleep',reset,()=>valid(id));
    btn.textContent='Schlafwerte ausblenden';
   }catch(err){if(valid(id))out.textContent=fwZugriffHinweis(os,err,'Schlafdaten')}
@@ -1209,7 +1209,7 @@ function fwDaten(h){
         return '<span><b>'+(ok?fmt(n):'–')+'</b><i style="height:'+(ok&&n>0?Math.max(3,Math.round(n/max*70)):0)+'px"></i>'+date.toLocaleDateString('de-DE',{day:'numeric',month:'numeric'})+'</span>';
       }).join('')}</div><p>${valid.length} von 7 Tagen mit Werten. ${lastIndex!==6?'':k==='sleep'?(new Date().getHours()<12?'Heute bis jetzt erfasst.':'Der letzte Zeitraum endete heute um 12 Uhr.'):'Heute ist noch nicht abgeschlossen.'}</p>
       <details class="fw-tagesliste"><summary>Tageswerte ansehen</summary><ul>${list}</ul></details>
-      ${['sleep','rest'].includes(k)&&data.consistentOrigin===false?'<p>Die Datenquelle ist unklar oder hat gewechselt. Deshalb zeigen wir nur Tageswerte.</p>':lastIndex===6&&['sleep','rest'].includes(k)?fwVergleich(days,k):''}
+      ${(k==='sleep'?data.consistentOrigin!==true:k==='rest'&&data.consistentOrigin===false)?'<p>Die Datenquelle ist unklar oder hat gewechselt. Deshalb zeigen wir nur Tageswerte.</p>':lastIndex===6&&['sleep','rest'].includes(k)?fwVergleich(days,k):''}
       ${k==='weight'?'<p>'+fwGewichtsvergleich(days,lastIndex,data.start,data.consistentOrigin)+'</p><p>Deine Tagesmittel bleiben privat. Einträge kannst du in deiner Gesundheits-App ergänzen.</p>':''}
       ${k==='energy'?'<p>Geschätzte Aktivkalorien des Tages, inklusive anderer Aktivitäten.</p>':''}`;
       cancel=fwMessfenster(status,k,reset,current);

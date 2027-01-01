@@ -1043,7 +1043,7 @@
     for(const [i,key] of keys.entries()){
      const data=values[i],days=weekValues(key,data,skipped,unavailable);
      const issue=data===skipped?'permission':data===unavailable?'offline':!days?'period':null;
-     updates.push({key,days:days||Array(7).fill(null),mixed:data?.consistentOrigin===false&&!!days?.some(Number.isFinite),issue,stages:data?.stages});
+     updates.push({key,days:days||Array(7).fill(null),mixed:(key==='sleep'?data?.consistentOrigin!==true:data?.consistentOrigin===false)&&!!days?.some(Number.isFinite),issue,stages:data?.stages});
     }
     const ringFocus=rings.contains(document.activeElement)?document.activeElement.dataset.measure:null;
     const scroll=sheet.scrollTop;

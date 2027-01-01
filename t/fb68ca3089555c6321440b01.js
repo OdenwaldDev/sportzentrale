@@ -194,7 +194,7 @@
     const days=weekValues(key,data,skipped,unavailableValue);
     if(days?.some(Number.isFinite))hasReadings=true;
     if(!Number.isFinite(days?.[6]))missing.push([measures[key][0],data===skipped?-4:data===unavailableValue?-2:days?days.reduce((last,n,i)=>Number.isFinite(n)?i:last,-1):-3,key]);
-    const mixed=data?.consistentOrigin===false&&!!days?.some(Number.isFinite);
+    const mixed=(key==='sleep'?data?.consistentOrigin!==true:data?.consistentOrigin===false)&&!!days?.some(Number.isFinite);
     const field={sleep:'schlaf_min',rest:'ruhepuls',energy:'aktiv_kcal'}[key];
     if(field&&days&&!mixed)archiveDays.forEach((row,i)=>{
      if(!Number.isFinite(days[i]))return;
@@ -495,7 +495,7 @@ function hzLeereWocheBestaetigt(missing){
    if(!days?.some(Number.isFinite)){out.textContent='Keine Aufzeichnung in den letzten sieben Tagen verfügbar.';return}
    if(sleep&&days[6]){
     option.hidden=false;
-    if(silent){expand();addTrend('sleep',days,data.consistentOrigin===false,null,data.stages)}
+    if(silent){expand();addTrend('sleep',days,data.consistentOrigin!==true,null,data.stages)}
    }
    const fmt=n=>!sleep?n.toLocaleString('de-DE',{maximumFractionDigits:key==='distance'?3:1})+' '+measures[key][1]:Math.floor(Math.round(n*60)/60)+' h '+Math.round(n*60)%60+' min';
    const peak=Math.max(...days)||1,now=new Date();
@@ -525,7 +525,7 @@ function hzLeereWocheBestaetigt(missing){
     }
     else if(key==='energy'&&data.consistentOrigin===false)insight.textContent=hzQuellenHinweis(key);
     else if(measures[key][2])insight.textContent=measures[key][2];
-    else if((sleep||key==='rest')&&data.consistentOrigin===false)insight.textContent=hzQuellenHinweis(key);
+    else if(sleep?data.consistentOrigin!==true:key==='rest'&&data.consistentOrigin===false)insight.textContent=hzQuellenHinweis(key);
     else if(i===6)insight.innerHTML=(pending?'<p>Vorläufiger Stand. Der Zeitraum endet heute um 12 Uhr.</p>':'')+fwVergleich(days,key,now);
     else insight.textContent=!sleep?'Tageswert aus '+(os==='ios'?'Apple Health':'Health Connect')+'. Kein Live-Puls.':'Aufgezeichneter Schlaf einschließlich möglicher Ruhephasen am Tag.';
     [...chart.children].forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)));
