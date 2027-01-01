@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1173', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1174', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21146,6 +21146,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1174',v:'0.99.1174',datum:'2027-01-01',titel:'Run Club',kurz:'Geräte',punkte:[{t:'Die Uhrensuche prüft nach einem Kontowechsel erneut dein Profil.',r:'team'}]},
   {id:'0.99.1173',v:'0.99.1173',datum:'2027-01-01',titel:'Jugendtraining',kurz:'Kontowechsel',punkte:[{t:'Die Trainingsbank prüft auch nach dem Öffnen, ob Konto und Mannschaft noch passen.',r:'team'}]},
   {id:'0.99.1172',v:'0.99.1172',datum:'2027-01-01',titel:'Run Club',kurz:'Abgleich',punkte:[{t:'Nach einem Speicherfehler erkennt die App in derselben Sitzung bereits bestätigte Läufe.',r:'team'}]},
   {id:'0.99.1171',v:'0.99.1171',datum:'2027-01-01',titel:'Pump Club',kurz:'Verlauf',punkte:[{t:'Im Trainingsbuch stehen dein letztes Ergebnis und die Veränderung direkt über der Kurve.',r:'team'}]},
@@ -82288,7 +82289,9 @@ const P696Tracker = (() => {
   let fixTimeout, watchStarted=0, signal='', lastFeedback=0, releaseLock, generation=0, hear=false, vibrate=false;
   const owner=()=>{
     if(window.__svbcOut)return null;
-    const uid=window.__SVBC_USER?.id||window.SVBC?.user?.id;
+    const auth=window.SVBC?.user?.id;
+    const uid=window.__SVBC_USER?.id||auth;
+    if(auth&&uid!==auth)return null;
     const boot=window.SVBC?.profile?.id;
     const visible=typeof SVU==='undefined'?null:SVU?.id;
     if((boot&&boot!==uid)||(visible&&visible!==uid))return null;
@@ -89900,7 +89903,9 @@ const P696Einladung=(()=>{
 const P696Zubehoer=(()=>{
   let konto=null,cache,seit=0,request,epoch=0,sensorRoot=null,auto=null;
   const labels={apple:'Apple Watch',galaxy:'Galaxy Watch',gurt:'Brustgurt',health:'Health',handy:'Handy'};
-  const ok=uid=>uid&&uid===P696Tracker.owner()&&!window.__svbcOut&&!window.__SVBC_USER?.jugend_spieler;
+  const ok=uid=>uid&&uid===P696Tracker.owner()&&!window.__svbcOut&&
+    [window.__SVBC_USER,window.SVBC?.profile,typeof SVU==='undefined'?null:SVU].every(profile=>
+      (!profile?.id||profile.id===uid)&&!profile?.jugend_spieler&&profile?.active!==false);
   function reset(){
     epoch++;konto=null;cache=undefined;seit=0;request=null;
     auto?.stop?.();auto=null;sensorRoot=null;

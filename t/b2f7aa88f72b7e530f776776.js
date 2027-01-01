@@ -530,7 +530,9 @@ const P696Einladung=(()=>{
 const P696Zubehoer=(()=>{
   let konto=null,cache,seit=0,request,epoch=0,sensorRoot=null,auto=null;
   const labels={apple:'Apple Watch',galaxy:'Galaxy Watch',gurt:'Brustgurt',health:'Health',handy:'Handy'};
-  const ok=uid=>uid&&uid===P696Tracker.owner()&&!window.__svbcOut&&!window.__SVBC_USER?.jugend_spieler;
+  const ok=uid=>uid&&uid===P696Tracker.owner()&&!window.__svbcOut&&
+    [window.__SVBC_USER,window.SVBC?.profile,typeof SVU==='undefined'?null:SVU].every(profile=>
+      (!profile?.id||profile.id===uid)&&!profile?.jugend_spieler&&profile?.active!==false);
   function reset(){
     epoch++;konto=null;cache=undefined;seit=0;request=null;
     auto?.stop?.();auto=null;sensorRoot=null;

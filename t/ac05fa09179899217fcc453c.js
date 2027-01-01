@@ -316,7 +316,9 @@ const P696Tracker = (() => {
   let fixTimeout, watchStarted=0, signal='', lastFeedback=0, releaseLock, generation=0, hear=false, vibrate=false;
   const owner=()=>{
     if(window.__svbcOut)return null;
-    const uid=window.__SVBC_USER?.id||window.SVBC?.user?.id;
+    const auth=window.SVBC?.user?.id;
+    const uid=window.__SVBC_USER?.id||auth;
+    if(auth&&uid!==auth)return null;
     const boot=window.SVBC?.profile?.id;
     const visible=typeof SVU==='undefined'?null:SVU?.id;
     if((boot&&boot!==uid)||(visible&&visible!==uid))return null;
