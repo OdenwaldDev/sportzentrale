@@ -441,7 +441,14 @@ function hzNeuigkeiten(home,hello){
   }
   anzeigenAnzahl(Math.max(0,Number(badge.textContent)-rows.length+neu.length-weg));
   rows=neu;
-  if(weg&&Number(badge.textContent)<=rows.length&&more.textContent==='Mehr anzeigen')more.hidden=true;
+  // Den bereits geladenen Rest auch ohne Verbindung zugänglich halten.
+  if(folgender&&!rows.length){
+   rows.push(folgender);list.append(button(folgender));folgender=null;
+  }
+  if(leitung&&Number(badge.textContent)<=rows.length&&more.textContent==='Mehr anzeigen'){
+   if(document.activeElement===more)(list.lastElementChild||box.querySelector('summary')).focus({preventScroll:true});
+   more.hidden=true;
+  }
   leer(!rows.length&&badge.hidden);
   planeAblauf();
   return true;
@@ -481,7 +488,7 @@ function hzNeuigkeiten(home,hello){
    if(error||!Array.isArray(data))throw Error();
    const offen=data.filter(m=>!gelesen.has(String(m.id)));
    const part=offen.slice(0,size);
-   folgender=leitung&&offen[size]?{id:offen[size].id,created_at:offen[size].created_at}:null;
+   folgender=leitung?offen[size]??null:null;
    const unchanged=!cursor&&part.length===rows.length&&part.every((m,i)=>
     rows[i].id===m.id&&rows[i].titel===m.titel&&rows[i].created_at===m.created_at);
    const focusId=list.contains(document.activeElement)?document.activeElement?.dataset.newsId:null;

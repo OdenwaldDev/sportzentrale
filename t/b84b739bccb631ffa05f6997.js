@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1143',v:'0.99.1143',datum:'2027-01-01',titel:'Orga',kurz:'Aktuelle Hinweise',punkte:[{t:'Wenn ältere Meldungen ablaufen, bleibt der letzte geladene Hinweis auch ohne Netz sichtbar.',r:'team'}]},
   {id:'0.99.1142',v:'0.99.1142',datum:'2027-01-01',titel:'Mitteilungen',kurz:'Direkt zur Anfrage',punkte:[{t:'Ein Tipp auf eine Mitteilung öffnet die Anfrage auch dann, wenn der Zwischenspeicher hängt.',r:'team'}]},
   {id:'0.99.1141',v:'0.99.1141',datum:'2027-01-01',titel:'Run Club und Pump Club',kurz:'Laufstart und Feed',punkte:[{t:'Neue 3D-Reaktionen im Run Club und Pump Club. Halte den Daumen gedrückt und wähle dein Emoji.',r:'team'},{t:'Die GPS-Messung startet auch nach schnellem App-Wechsel. Bei älteren Beiträgen bleiben die Reaktionen sichtbar.',r:'team'}]},
   {id:'0.99.1140',v:'0.99.1140',datum:'2026-12-31',titel:'Pump Club',kurz:'Reaktionen',punkte:[{t:'Halte den Daumen gedrückt, um dein Emoji zu ändern. Die Zahl zeigt dir, wer reagiert hat.',r:'team'}]},

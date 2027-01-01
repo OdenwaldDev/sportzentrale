@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1142', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1143', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20932,6 +20932,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1143',v:'0.99.1143',datum:'2027-01-01',titel:'Orga',kurz:'Aktuelle Hinweise',punkte:[{t:'Wenn ältere Meldungen ablaufen, bleibt der letzte geladene Hinweis auch ohne Netz sichtbar.',r:'team'}]},
   {id:'0.99.1142',v:'0.99.1142',datum:'2027-01-01',titel:'Mitteilungen',kurz:'Direkt zur Anfrage',punkte:[{t:'Ein Tipp auf eine Mitteilung öffnet die Anfrage auch dann, wenn der Zwischenspeicher hängt.',r:'team'}]},
   {id:'0.99.1141',v:'0.99.1141',datum:'2027-01-01',titel:'Run Club und Pump Club',kurz:'Laufstart und Feed',punkte:[{t:'Neue 3D-Reaktionen im Run Club und Pump Club. Halte den Daumen gedrückt und wähle dein Emoji.',r:'team'},{t:'Die GPS-Messung startet auch nach schnellem App-Wechsel. Bei älteren Beiträgen bleiben die Reaktionen sichtbar.',r:'team'}]},
   {id:'0.99.1140',v:'0.99.1140',datum:'2026-12-31',titel:'Pump Club',kurz:'Reaktionen',punkte:[{t:'Halte den Daumen gedrückt, um dein Emoji zu ändern. Die Zahl zeigt dir, wer reagiert hat.',r:'team'}]},
@@ -49322,7 +49323,14 @@ function hzNeuigkeiten(home,hello){
   }
   anzeigenAnzahl(Math.max(0,Number(badge.textContent)-rows.length+neu.length-weg));
   rows=neu;
-  if(weg&&Number(badge.textContent)<=rows.length&&more.textContent==='Mehr anzeigen')more.hidden=true;
+  // Den bereits geladenen Rest auch ohne Verbindung zugänglich halten.
+  if(folgender&&!rows.length){
+   rows.push(folgender);list.append(button(folgender));folgender=null;
+  }
+  if(leitung&&Number(badge.textContent)<=rows.length&&more.textContent==='Mehr anzeigen'){
+   if(document.activeElement===more)(list.lastElementChild||box.querySelector('summary')).focus({preventScroll:true});
+   more.hidden=true;
+  }
   leer(!rows.length&&badge.hidden);
   planeAblauf();
   return true;
@@ -49362,7 +49370,7 @@ function hzNeuigkeiten(home,hello){
    if(error||!Array.isArray(data))throw Error();
    const offen=data.filter(m=>!gelesen.has(String(m.id)));
    const part=offen.slice(0,size);
-   folgender=leitung&&offen[size]?{id:offen[size].id,created_at:offen[size].created_at}:null;
+   folgender=leitung?offen[size]??null:null;
    const unchanged=!cursor&&part.length===rows.length&&part.every((m,i)=>
     rows[i].id===m.id&&rows[i].titel===m.titel&&rows[i].created_at===m.created_at);
    const focusId=list.contains(document.activeElement)?document.activeElement?.dataset.newsId:null;
