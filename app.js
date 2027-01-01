@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1200', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1201', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21254,6 +21254,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1201',v:'0.99.1201',datum:'2027-01-01',titel:'Schlaf und Ruhepuls',kurz:'Letzte Messung',punkte:[{t:'Auch nach dem Wechsel zwischen Tagen siehst du beim letzten Messwert, ob für heute noch Daten fehlen.'}]},
   {id:'0.99.1200',v:'0.99.1200',datum:'2027-01-01',titel:'Schlafverlauf',kurz:'Sieben Tage',punkte:[{t:'Auch wenn deine Uhr eine Nacht auslässt, bleiben die folgenden Werte beim richtigen Datum.'}]},
   {id:'0.99.1199',v:'0.99.1199',datum:'2027-01-01',titel:'Vereinskontakte',kurz:'Eigene Karte',punkte:[{t:'Die App lädt die Mobilnummer erst beim Öffnen der eigenen Visitenkarte.'}]},
   {id:'0.99.1198',v:'0.99.1198',datum:'2027-01-01',titel:'Vereinskontakte',kurz:'Kontakt speichern',punkte:[{t:'Die digitalen Visitenkarten der Abteilungsleitung enthalten jetzt auch die Mobilnummer.'}]},
@@ -75253,6 +75254,7 @@ function fwDaten(h){
       ${k==='energy'?'<p>Geschätzte Aktivkalorien des Tages, inklusive anderer Aktivitäten.</p>':''}`;
       if(interactive){
         const chart=status.querySelector('.fw-bars'),head=status.querySelector('.fw-messstand');
+        const initialHeading=head.innerHTML;
         const detail=status.querySelector('.fw-day-comparison');
         chart.removeAttribute('aria-hidden');
         chart.setAttribute('role','group');chart.setAttribute('aria-label',name+' · Tag auswählen');
@@ -75276,7 +75278,7 @@ function fwDaten(h){
             controls.forEach((b,j)=>{b.tabIndex=i===j?0:-1;b.setAttribute('aria-pressed',String(i===j))});
             const when=i===6?(k==='sleep'?(new Date().getHours()<12?'Seit gestern Mittag':'Bis heute Mittag'):'Heute bisher'):
               k==='sleep'?'Bis '+day+' · 12 Uhr':day;
-            head.innerHTML='<small>'+when+'</small><strong>'+number+'</strong>';
+            head.innerHTML=i===lastIndex?initialHeading:'<small>'+when+'</small><strong>'+number+'</strong>';
             detail.innerHTML=comparison(i);
           };
           column.append(button);return button;

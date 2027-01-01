@@ -1221,6 +1221,7 @@ function fwDaten(h){
       ${k==='energy'?'<p>Geschätzte Aktivkalorien des Tages, inklusive anderer Aktivitäten.</p>':''}`;
       if(interactive){
         const chart=status.querySelector('.fw-bars'),head=status.querySelector('.fw-messstand');
+        const initialHeading=head.innerHTML;
         const detail=status.querySelector('.fw-day-comparison');
         chart.removeAttribute('aria-hidden');
         chart.setAttribute('role','group');chart.setAttribute('aria-label',name+' · Tag auswählen');
@@ -1244,7 +1245,7 @@ function fwDaten(h){
             controls.forEach((b,j)=>{b.tabIndex=i===j?0:-1;b.setAttribute('aria-pressed',String(i===j))});
             const when=i===6?(k==='sleep'?(new Date().getHours()<12?'Seit gestern Mittag':'Bis heute Mittag'):'Heute bisher'):
               k==='sleep'?'Bis '+day+' · 12 Uhr':day;
-            head.innerHTML='<small>'+when+'</small><strong>'+number+'</strong>';
+            head.innerHTML=i===lastIndex?initialHeading:'<small>'+when+'</small><strong>'+number+'</strong>';
             detail.innerHTML=comparison(i);
           };
           column.append(button);return button;
