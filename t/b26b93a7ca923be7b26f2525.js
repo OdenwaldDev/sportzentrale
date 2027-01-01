@@ -146,9 +146,9 @@
 function hzWerteBeispiel(){
  const card=document.createElement('section');
  card.className='hz-muster';
- card.innerHTML='<aside></aside><div class="hz-ringe"></div>';
+ card.innerHTML='<div class="hz-ringe"></div><aside></aside>';
  for(const [label,color] of [['Schlaf','#a4baff'],['Ruhepuls','#a1edb4'],['Aktivenergie','#54caff']]){
-  card.lastElementChild.append(hzRing(label,'·','fehlt',null,color));
+  card.firstElementChild.append(hzRing(label,'·','fehlt',null,color));
  }
  const connect=document.createElement('button');
  connect.type='button';connect.textContent='Jetzt freischalten';connect.dataset.activate='';connect.className='hz-connect';

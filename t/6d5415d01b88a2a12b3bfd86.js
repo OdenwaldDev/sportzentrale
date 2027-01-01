@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1190',v:'0.99.1190',datum:'2027-01-01',titel:'Health',kurz:'Messwerte',punkte:[{t:'Die Freischaltung steht unter den Ringen. Du kannst jeden Messwert direkt antippen.'}]},
   {id:'0.99.1189',v:'0.99.1189',datum:'2027-01-01',titel:'Sitzungen',kurz:'Agenda',punkte:[{t:'Beim Kontowechsel schließt die Agenda. Späte Antworten überschreiben keine neu geöffnete Sitzung.',r:'leitung'}]},
   {id:'0.99.1188',v:'0.99.1188',datum:'2027-01-01',titel:'Meldungen',kurz:'Freigaben',punkte:[{t:'Beim Wischen bleiben offene Meldungen und Freigaben erhalten.',r:'leitung'}]},
   {id:'0.99.1187',v:'0.99.1187',datum:'2027-01-01',titel:'Scouting',kurz:'Hinweise',punkte:[{t:'Die Sammelaktion gilt nur für sichtbare Hinweise. Offene Freigaben bleiben erhalten.',r:'leitung'}]},
