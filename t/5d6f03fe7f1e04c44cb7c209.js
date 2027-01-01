@@ -1034,8 +1034,12 @@ function fwDaten(h){
     fwAppHinweis(panel,os,uid);return;
   }
   panel.innerHTML=`<summary>${os==='ios'?'Apple Health':'Health Connect'} · Wochenverlauf</summary>
-    <p>Wähle, welche Daten du für die letzten sieben Tage ansehen möchtest. ${os==='ios'?'Deine Apple Watch synchronisiert mit Apple Health.':'Dein Tracker muss mit Health Connect synchronisieren.'} Die Werte bleiben auf diesem Gerät und können zeitversetzt eintreffen.</p>
-    <div class="fw-metriken">${Object.entries(fwMessarten).map(([k,[name]])=>'<button type="button" data-mess="'+k+'" aria-pressed="false">'+name+'</button>').join('')}</div>
+    <p class="fw-week-note">Letzte 7 Tage · Nur auf diesem Gerät. Die Synchronisierung kann etwas dauern.</p>
+    <div class="fw-metriken fw-week-values">${[
+      ['Aktivität',['steps','distance','energy','pulse']],
+      ['Erholung',['sleep','rest','hrv','breath']],
+      ['Körperwerte',['weight','oxygen','pressure','glucose']]
+    ].map(([label,keys])=>'<div role="group" aria-label="'+label+'"><strong>'+label+'</strong>'+keys.map(k=>'<button type="button" data-mess="'+k+'" aria-pressed="false">'+fwMessarten[k][0]+'</button>').join('')+'</div>').join('')}</div>
     <div role="status"></div>`;
   const status=panel.querySelector('[role=status]'), buttons=[...panel.querySelectorAll('button')];
   let seq=0;
@@ -1129,6 +1133,7 @@ function fwDaten(h){
     reset();const id=seq,k=b.dataset.mess,[name,unit]=fwMessarten[k];
     const current=()=>id===seq&&panel.isConnected&&panel.open&&!window.__svbcOut&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach'&&!document.hidden;
     if(!current())return;
+    b.closest('[role=group]').after(status);
     b.setAttribute('aria-pressed','true');status.textContent='Werte werden geladen';
     const wait=setTimeout(()=>{if(current()){reset();status.textContent='Keine Antwort. Bitte erneut abrufen.'}},30000);
     cancel=()=>clearTimeout(wait);
@@ -1143,7 +1148,12 @@ function fwDaten(h){
       const avg=['pulse','rest','weight'].includes(k);
       const days=k==='sleep'?fwSchlafTage(data):Array.from(data.days,n=>fwTageszahl(k,n));
       const valid=days.filter(n=>n!==null);
-      if(!valid.length){status.textContent='Keine freigegebenen Messwerte für diese Woche.';return}
+      if(!valid.length){
+        const label=document.createElement('b'),hint=document.createElement('p');
+        label.textContent=name+' · Keine Werte in 7 Tagen';
+        hint.textContent='Prüfe in '+(os==='ios'?'Apple Health':'Health Connect')+', ob Messungen vorliegen und der Lesezugriff aktiv ist.';
+        status.replaceChildren(label,hint);return;
+      }
       const max=Math.max(...valid,1),fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:['distance','weight','sleep'].includes(k)?1:0});
       const lastIndex=days.lastIndexOf(valid.at(-1));
       let summary='';

@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1144',v:'0.99.1144',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Deine Wochenwerte',punkte:[{t:'Im Trainingsplan findest du Aktivität, Erholung und Körperwerte in drei Gruppen. Tippe auf einen Wert für den Wochenverlauf.',r:'team'}]},
   {id:'0.99.1143',v:'0.99.1143',datum:'2027-01-01',titel:'Orga',kurz:'Aktuelle Hinweise',punkte:[{t:'Wenn ältere Meldungen ablaufen, bleibt der letzte geladene Hinweis auch ohne Netz sichtbar.',r:'team'}]},
   {id:'0.99.1142',v:'0.99.1142',datum:'2027-01-01',titel:'Mitteilungen',kurz:'Direkt zur Anfrage',punkte:[{t:'Ein Tipp auf eine Mitteilung öffnet die Anfrage auch dann, wenn der Zwischenspeicher hängt.',r:'team'}]},
   {id:'0.99.1141',v:'0.99.1141',datum:'2027-01-01',titel:'Run Club und Pump Club',kurz:'Laufstart und Feed',punkte:[{t:'Neue 3D-Reaktionen im Run Club und Pump Club. Halte den Daumen gedrückt und wähle dein Emoji.',r:'team'},{t:'Die GPS-Messung startet auch nach schnellem App-Wechsel. Bei älteren Beiträgen bleiben die Reaktionen sichtbar.',r:'team'}]},
