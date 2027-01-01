@@ -1048,8 +1048,10 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null,onWatchSample=n
  const profileId=()=>typeof SVU==='undefined'?null:SVU?.id;
  const sessionId=()=>window.__SVBC_USER?.id;
  const bootId=()=>window.SVBC?.profile?.id;
- const profile=profileId(),session=sessionId(),boot=bootId(),account=profile||session||boot;
+ const authId=()=>window.SVBC?.user?.id;
+ const auth=authId(),profile=profileId(),session=sessionId(),boot=bootId(),account=profile||session||boot;
  const active=()=>!window.__svbcOut&&(!profile||profileId()===profile)&&(!session||sessionId()===session)&&
+  (!auth||authId()===auth)&&(!authId()||authId()===account)&&
   (!boot||bootId()===boot)&&(!bootId()||bootId()===account)&&
   (!profileId()||profileId()===account)&&(!sessionId()||sessionId()===account)&&menuActive();
  const root=document.createElement('details');
@@ -1071,7 +1073,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null,onWatchSample=n
  }
  const watchOwner=()=>{
   if(typeof SVU==='undefined'||!SVU?.id||SVU.jugend_spieler||window.__svbcOut||
-    window.__SVBC_USER?.jugend_spieler||(window.__SVBC_USER?.id&&window.__SVBC_USER.id!==SVU.id)||
+    window.SVBC?.profile?.jugend_spieler||window.__SVBC_USER?.jugend_spieler||(window.__SVBC_USER?.id&&window.__SVBC_USER.id!==SVU.id)||
     (typeof jkIstKind==='function'&&jkIstKind())||(typeof fiJugend==='function'&&fiJugend()))return null;
   return SVU.id;
  };

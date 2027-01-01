@@ -19,6 +19,7 @@
       const opt=document.createElement('button');
       opt.type='button';opt.innerHTML=reactionArt(icon);opt.setAttribute('aria-label',label);
       opt.setAttribute('aria-pressed',String(b.dataset.mine===icon));
+      if(pointer==null&&b.dataset.mine===icon)opt.autofocus=true;
       opt.onclick=()=>{
         if(!picker.open||!picker.isConnected)return;
         const from=opt.getBoundingClientRect();
@@ -130,14 +131,15 @@
   }
   if(typeof document!=='undefined'&&document.addEventListener){
     const target=e=>e.target.closest?.('[data-pump-reaction],[data-jubel],[data-spiel="daumen"],[data-go^="reagiere/"],[data-ff="like"],[data-ff="unlike"]');
-    let hold,blocked;
+    let hold,blocked,press;
     const cancel=()=>{clearTimeout(hold?.timer);hold=null};
     document.addEventListener('pointerdown',e=>{
-      cancel();blocked=null;
+      cancel();blocked=null;press=null;
       const b=target(e);if(!b||b.disabled||e.button!==0||!e.isPrimary)return;
       const account=T.owner();
+      press={button:b,account};
       hold={button:b,id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
-        hold=null;if(!account||account!==T.owner())return;blocked=b;reactionPicker(b,e.pointerId);
+        hold=null;blocked=b;if(!account||account!==T.owner())return;reactionPicker(b,e.pointerId);
       },430)};
     },true);
     // Nach einer abgebrochenen Ziehgeste erzeugen Browser beim Loslassen
@@ -149,16 +151,25 @@
     document.addEventListener('pointerup',cancel,true);
     for(const type of ['pointercancel','scroll','visibilitychange'])document.addEventListener(type,abandon,true);
     window.addEventListener('pagehide',cancel,true);
-    document.addEventListener('click',e=>{if(blocked&&target(e)===blocked&&e.detail){
-      e.preventDefault();e.stopImmediatePropagation();blocked=null;
-    }},true);
+    document.addEventListener('click',e=>{
+      if(!e.detail)return; // Tastatur und die bestätigte Auswahl im Fächer.
+      const b=target(e);
+      if(!b)return;
+      // Das Konto kann sich zwischen Berührung und Browser-Klick ändern.
+      if(b===blocked||(press?.button===b&&(!press.account||press.account!==T.owner()))){
+        e.preventDefault();e.stopImmediatePropagation();blocked=null;
+      }
+      press=null;
+    },true);
     document.addEventListener('contextmenu',e=>{
       const b=target(e);if(!b)return;
       e.preventDefault();
       // Manche WebViews schicken das Kontextmenü vor dem Halte-Timer.
       const pointer=hold?.button===b?hold.id:null;
       if(pointer!=null)blocked=b;
-      cancel();reactionPicker(b,pointer);
+      cancel();
+      if(pointer!=null&&press?.account!==T.owner())return;
+      reactionPicker(b,pointer);
     },true);
     document.addEventListener('keydown',e=>{const b=target(e);if(b&&e.key==='ArrowDown'){e.preventDefault();reactionPicker(b)}},true);
   }

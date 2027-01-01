@@ -1050,9 +1050,10 @@ window.svRingside=function(valid,onXP,training){
  dlg.onclose=()=>{clearInterval(watch);dlg.remove()};
  const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;return b};
  const gear=dlg.querySelector('.fi-gear'),face=gear.querySelector('.fi-watch b'),bench=dlg.querySelector('.fi-bench');
- let origin=null;
+ let origin=null,returnToAlbum=null;
  const toBank=()=>{
   if(!valid()||!dlg.open)return;
+  returnToAlbum?.(false);
   const target=origin&&gear.contains(origin)?origin:gear.querySelector('.fi-book');
   origin=null;
   dlg.scrollTo({top:0,behavior:'instant'});
@@ -1063,6 +1064,7 @@ window.svRingside=function(valid,onXP,training){
  };
  const back=button('‹ Bank',toBank);
  dlg.addEventListener('cancel',e=>{
+  if(e.target===dlg&&valid()&&returnToAlbum){e.preventDefault();returnToAlbum(true);return}
   if(e.target!==dlg||!valid()||(!origin&&back.hidden))return;
   e.preventDefault();toBank();
  });
@@ -1096,6 +1098,7 @@ window.svRingside=function(valid,onXP,training){
  let revision=0;
  async function load(key=null){
   if(!dlg.open||!valid())return;
+  returnToAlbum=null;grid.classList.remove('detail');
   gear.querySelector('.fi-foil')?.remove();gear.querySelector('.fi-held')?.remove();face.textContent='';
   const request=++revision,current=()=>request===revision&&dlg.open&&valid();
   bonus.replaceChildren();info.textContent='Album wird geöffnet …';grid.replaceChildren();
@@ -1129,7 +1132,7 @@ window.svRingside=function(valid,onXP,training){
     bonus.append(start);
    }
    if(!jugend&&pack.boost&&!pack.rest){
-    const held=button('2× XP',()=>{if(current())reveal(bonus)});
+    const held=button('2× XP',()=>{if(current())reveal(bonus,held)});
     held.className='fi-held';held.setAttribute('aria-label','XP-Booster ansehen');gear.append(held);
    }
    if(pack.gewinn){
@@ -1165,6 +1168,7 @@ window.svRingside=function(valid,onXP,training){
    const rows=ids.map(id=>data.find(r=>r.motiv===id));
    function show(focus){
     if(!current())return;
+    returnToAlbum=null;
     grid.replaceChildren();grid.classList.remove('detail');
     info.textContent=rows.filter(r=>r.meins).length+' von 10 gesammelt · '+rows.filter(r=>r.gezogen).length+' entdeckt';
     rows.forEach((r,i)=>{
@@ -1173,6 +1177,7 @@ window.svRingside=function(valid,onXP,training){
      const img=new Image();img.referrerPolicy='no-referrer';img.src=new URL('project696/media/696-w'+i+'.webp',window.Capacitor?.isNativePlatform?.()||!/^https?:$/.test(location.protocol)||location.hostname==='localhost'?'https://svbsc.kaderwerk.pro/':document.baseURI).href;img.alt=names[i];img.onerror=()=>img.replaceWith(document.createTextNode(names[i]));
      const b=button('',()=>{
       if(!current())return;
+      returnToAlbum=focus=>show(focus?i:null);
       grid.classList.add('detail');info.textContent=names[i]+' · 1/1 · '+(r.meins?'In deiner Sammlung':'Im Verein entdeckt');
       const back=button('Zur Übersicht',()=>show(i));grid.replaceChildren(img,back);back.focus();
      });

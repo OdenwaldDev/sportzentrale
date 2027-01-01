@@ -1025,7 +1025,15 @@ function fwAppHinweis(panel,os,uid){
 function fwDaten(h){
   const cap=window.Capacitor, os=cap?.getPlatform?.(), uid=FW.owner;
   const api=cap?.isPluginAvailable?.('SVSteps') && cap.Plugins?.SVSteps;
-  if(!uid||uid!==SVU?.id||FW.wahl?.art!=='coach'||FW.demo||SVU.jugend_spieler||!['ios','android'].includes(os))return;
+  // During account changes the native profile may change before SVU and FW.
+  const auth=window.SVBC?.user?.id,profile=window.SVBC?.profile?.id;
+  const allowed=()=>!!uid&&uid===SVU?.id&&uid===FW.owner&&!window.__svbcOut&&
+    (!auth||window.SVBC?.user?.id===auth)&&(!window.SVBC?.user?.id||window.SVBC.user.id===uid)&&
+    (!profile||window.SVBC?.profile?.id===profile)&&(!window.SVBC?.profile?.id||window.SVBC.profile.id===uid)&&
+    !window.SVBC?.profile?.jugend_spieler&&FW.wahl?.art==='coach'&&!FW.demo&&!SVU.jugend_spieler&&!window.__SVBC_USER?.jugend_spieler&&
+    (!window.__SVBC_USER?.id||window.__SVBC_USER.id===uid)&&
+    !(typeof fiJugend==='function'&&fiJugend())&&!(typeof jkIstKind==='function'&&jkIstKind());
+  if(!allowed()||!['ios','android'].includes(os))return;
   const panel=h.querySelector('.fw-geraet');
   if(!panel)return;
   panel.hidden=false;
@@ -1045,6 +1053,11 @@ function fwDaten(h){
   let seq=0;
   let cancel;
   function reset(){seq++;cancel?.();status.replaceChildren();buttons.forEach(b=>b.setAttribute('aria-pressed','false'))}
+  function validRead(id){
+    if(id!==seq||!panel.isConnected)return false;
+    if(!allowed()||!panel.open||document.hidden){reset();return false}
+    return true;
+  }
   const methods=cap.PluginHeaders?.find?.(h=>h.name==='SVSteps')?.methods;
   if(!FW.demo&&typeof api.fitnessWeek==='function'&&(!Array.isArray(methods)||methods.some(m=>m.name==='fitnessWeek'))){
     const probe=document.createElement('button'),result=document.createElement('output');
@@ -1055,7 +1068,7 @@ function fwDaten(h){
     probe.onclick=async()=>{
       if(probe.disabled)return;
       reset();
-      const id=seq,valid=()=>id===seq&&panel.isConnected&&panel.open&&!window.__svbcOut&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach'&&!FW.demo&&!document.hidden;
+      const id=seq,valid=()=>validRead(id);
       if(!valid())return;
       probe.disabled=true;result.hidden=false;result.textContent='Puls wird geprüft …';
       let timer=setTimeout(()=>{if(valid()){reset();result.hidden=false;result.textContent='Keine Antwort. Prüfe die Synchronisierung deiner Uhr.'}},20000);
@@ -1083,8 +1096,7 @@ function fwDaten(h){
       if(check.disabled)return;
       reset();
       const id=seq,start=new Date();
-      const valid=()=>id===seq&&panel.isConnected&&panel.open&&uid===SVU?.id&&uid===FW.owner&&
-        FW.wahl?.art==='coach'&&!FW.demo&&!window.__svbcOut&&!document.hidden;
+      const valid=()=>validRead(id);
       if(!valid())return;
       check.disabled=true;result.hidden=false;result.textContent='Prüfe die letzten sieben Tage …';
       let timer=setTimeout(()=>{if(valid()){reset();result.hidden=false;result.textContent='Keine Antwort. Versuch es nach der Synchronisierung erneut.'}},30000);
@@ -1131,7 +1143,7 @@ function fwDaten(h){
   panel.ontoggle=()=>{if(!panel.open)reset()};
   buttons.forEach(b=>b.onclick=async()=>{
     reset();const id=seq,k=b.dataset.mess,[name,unit]=fwMessarten[k];
-    const current=()=>id===seq&&panel.isConnected&&panel.open&&!window.__svbcOut&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach'&&!document.hidden;
+    const current=()=>validRead(id);
     if(!current())return;
     b.closest('[role=group]').after(status);
     b.setAttribute('aria-pressed','true');status.textContent='Werte werden geladen';

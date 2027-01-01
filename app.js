@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1147', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1148', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20932,6 +20932,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1148',v:'0.99.1148',datum:'2027-01-01',titel:'Health und Sport',kurz:'Sicherer Kontowechsel und kürzere Wege im Album.',punkte:[{t:'Beim Kontowechsel verwirft die App verspätete Pulswerte und Reaktionen. Von der Einzelkarte kommst du direkt ins Album zurück.',r:'team'}]},
   {id:'0.99.1147',v:'0.99.1147',datum:'2027-01-01',titel:'Spielerfreigabe',kurz:'Kader und Mannschaft',punkte:[{t:'Die Freigabe zeigt die Mannschaft aus dem Kader. Bei einem möglichen Doppelkonto sind die Kontaktdaten direkt sichtbar.',r:'admin'}]},
   {id:'0.99.1146',v:'0.99.1146',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Dein Kursplatz',punkte:[{t:'Orange zeigt deinen Platz auf der Warteliste. Sobald dein Platz im Athletikkurs feststeht, kannst du den Termin im Kalender speichern.',r:'team'}]},
   {id:'0.99.1145',v:'0.99.1145',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Genauere Wochenwerte',punkte:[{t:'Kurze Strecken siehst du in Metern, Schlaf in Stunden und Minuten. Ein Strich steht für einen fehlenden Messwert.',r:'team'}]},
@@ -48450,8 +48451,10 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null,onWatchSample=n
  const profileId=()=>typeof SVU==='undefined'?null:SVU?.id;
  const sessionId=()=>window.__SVBC_USER?.id;
  const bootId=()=>window.SVBC?.profile?.id;
- const profile=profileId(),session=sessionId(),boot=bootId(),account=profile||session||boot;
+ const authId=()=>window.SVBC?.user?.id;
+ const auth=authId(),profile=profileId(),session=sessionId(),boot=bootId(),account=profile||session||boot;
  const active=()=>!window.__svbcOut&&(!profile||profileId()===profile)&&(!session||sessionId()===session)&&
+  (!auth||authId()===auth)&&(!authId()||authId()===account)&&
   (!boot||bootId()===boot)&&(!bootId()||bootId()===account)&&
   (!profileId()||profileId()===account)&&(!sessionId()||sessionId()===account)&&menuActive();
  const root=document.createElement('details');
@@ -48473,7 +48476,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null,onWatchSample=n
  }
  const watchOwner=()=>{
   if(typeof SVU==='undefined'||!SVU?.id||SVU.jugend_spieler||window.__svbcOut||
-    window.__SVBC_USER?.jugend_spieler||(window.__SVBC_USER?.id&&window.__SVBC_USER.id!==SVU.id)||
+    window.SVBC?.profile?.jugend_spieler||window.__SVBC_USER?.jugend_spieler||(window.__SVBC_USER?.id&&window.__SVBC_USER.id!==SVU.id)||
     (typeof jkIstKind==='function'&&jkIstKind())||(typeof fiJugend==='function'&&fiJugend()))return null;
   return SVU.id;
  };
@@ -72836,9 +72839,10 @@ window.svRingside=function(valid,onXP,training){
  dlg.onclose=()=>{clearInterval(watch);dlg.remove()};
  const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;return b};
  const gear=dlg.querySelector('.fi-gear'),face=gear.querySelector('.fi-watch b'),bench=dlg.querySelector('.fi-bench');
- let origin=null;
+ let origin=null,returnToAlbum=null;
  const toBank=()=>{
   if(!valid()||!dlg.open)return;
+  returnToAlbum?.(false);
   const target=origin&&gear.contains(origin)?origin:gear.querySelector('.fi-book');
   origin=null;
   dlg.scrollTo({top:0,behavior:'instant'});
@@ -72849,6 +72853,7 @@ window.svRingside=function(valid,onXP,training){
  };
  const back=button('‹ Bank',toBank);
  dlg.addEventListener('cancel',e=>{
+  if(e.target===dlg&&valid()&&returnToAlbum){e.preventDefault();returnToAlbum(true);return}
   if(e.target!==dlg||!valid()||(!origin&&back.hidden))return;
   e.preventDefault();toBank();
  });
@@ -72882,6 +72887,7 @@ window.svRingside=function(valid,onXP,training){
  let revision=0;
  async function load(key=null){
   if(!dlg.open||!valid())return;
+  returnToAlbum=null;grid.classList.remove('detail');
   gear.querySelector('.fi-foil')?.remove();gear.querySelector('.fi-held')?.remove();face.textContent='';
   const request=++revision,current=()=>request===revision&&dlg.open&&valid();
   bonus.replaceChildren();info.textContent='Album wird geöffnet …';grid.replaceChildren();
@@ -72915,7 +72921,7 @@ window.svRingside=function(valid,onXP,training){
     bonus.append(start);
    }
    if(!jugend&&pack.boost&&!pack.rest){
-    const held=button('2× XP',()=>{if(current())reveal(bonus)});
+    const held=button('2× XP',()=>{if(current())reveal(bonus,held)});
     held.className='fi-held';held.setAttribute('aria-label','XP-Booster ansehen');gear.append(held);
    }
    if(pack.gewinn){
@@ -72951,6 +72957,7 @@ window.svRingside=function(valid,onXP,training){
    const rows=ids.map(id=>data.find(r=>r.motiv===id));
    function show(focus){
     if(!current())return;
+    returnToAlbum=null;
     grid.replaceChildren();grid.classList.remove('detail');
     info.textContent=rows.filter(r=>r.meins).length+' von 10 gesammelt · '+rows.filter(r=>r.gezogen).length+' entdeckt';
     rows.forEach((r,i)=>{
@@ -72959,6 +72966,7 @@ window.svRingside=function(valid,onXP,training){
      const img=new Image();img.referrerPolicy='no-referrer';img.src=new URL('project696/media/696-w'+i+'.webp',window.Capacitor?.isNativePlatform?.()||!/^https?:$/.test(location.protocol)||location.hostname==='localhost'?'https://svbsc.kaderwerk.pro/':document.baseURI).href;img.alt=names[i];img.onerror=()=>img.replaceWith(document.createTextNode(names[i]));
      const b=button('',()=>{
       if(!current())return;
+      returnToAlbum=focus=>show(focus?i:null);
       grid.classList.add('detail');info.textContent=names[i]+' · 1/1 · '+(r.meins?'In deiner Sammlung':'Im Verein entdeckt');
       const back=button('Zur Übersicht',()=>show(i));grid.replaceChildren(img,back);back.focus();
      });
@@ -74143,7 +74151,15 @@ function fwAppHinweis(panel,os,uid){
 function fwDaten(h){
   const cap=window.Capacitor, os=cap?.getPlatform?.(), uid=FW.owner;
   const api=cap?.isPluginAvailable?.('SVSteps') && cap.Plugins?.SVSteps;
-  if(!uid||uid!==SVU?.id||FW.wahl?.art!=='coach'||FW.demo||SVU.jugend_spieler||!['ios','android'].includes(os))return;
+  // During account changes the native profile may change before SVU and FW.
+  const auth=window.SVBC?.user?.id,profile=window.SVBC?.profile?.id;
+  const allowed=()=>!!uid&&uid===SVU?.id&&uid===FW.owner&&!window.__svbcOut&&
+    (!auth||window.SVBC?.user?.id===auth)&&(!window.SVBC?.user?.id||window.SVBC.user.id===uid)&&
+    (!profile||window.SVBC?.profile?.id===profile)&&(!window.SVBC?.profile?.id||window.SVBC.profile.id===uid)&&
+    !window.SVBC?.profile?.jugend_spieler&&FW.wahl?.art==='coach'&&!FW.demo&&!SVU.jugend_spieler&&!window.__SVBC_USER?.jugend_spieler&&
+    (!window.__SVBC_USER?.id||window.__SVBC_USER.id===uid)&&
+    !(typeof fiJugend==='function'&&fiJugend())&&!(typeof jkIstKind==='function'&&jkIstKind());
+  if(!allowed()||!['ios','android'].includes(os))return;
   const panel=h.querySelector('.fw-geraet');
   if(!panel)return;
   panel.hidden=false;
@@ -74163,6 +74179,11 @@ function fwDaten(h){
   let seq=0;
   let cancel;
   function reset(){seq++;cancel?.();status.replaceChildren();buttons.forEach(b=>b.setAttribute('aria-pressed','false'))}
+  function validRead(id){
+    if(id!==seq||!panel.isConnected)return false;
+    if(!allowed()||!panel.open||document.hidden){reset();return false}
+    return true;
+  }
   const methods=cap.PluginHeaders?.find?.(h=>h.name==='SVSteps')?.methods;
   if(!FW.demo&&typeof api.fitnessWeek==='function'&&(!Array.isArray(methods)||methods.some(m=>m.name==='fitnessWeek'))){
     const probe=document.createElement('button'),result=document.createElement('output');
@@ -74173,7 +74194,7 @@ function fwDaten(h){
     probe.onclick=async()=>{
       if(probe.disabled)return;
       reset();
-      const id=seq,valid=()=>id===seq&&panel.isConnected&&panel.open&&!window.__svbcOut&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach'&&!FW.demo&&!document.hidden;
+      const id=seq,valid=()=>validRead(id);
       if(!valid())return;
       probe.disabled=true;result.hidden=false;result.textContent='Puls wird geprüft …';
       let timer=setTimeout(()=>{if(valid()){reset();result.hidden=false;result.textContent='Keine Antwort. Prüfe die Synchronisierung deiner Uhr.'}},20000);
@@ -74201,8 +74222,7 @@ function fwDaten(h){
       if(check.disabled)return;
       reset();
       const id=seq,start=new Date();
-      const valid=()=>id===seq&&panel.isConnected&&panel.open&&uid===SVU?.id&&uid===FW.owner&&
-        FW.wahl?.art==='coach'&&!FW.demo&&!window.__svbcOut&&!document.hidden;
+      const valid=()=>validRead(id);
       if(!valid())return;
       check.disabled=true;result.hidden=false;result.textContent='Prüfe die letzten sieben Tage …';
       let timer=setTimeout(()=>{if(valid()){reset();result.hidden=false;result.textContent='Keine Antwort. Versuch es nach der Synchronisierung erneut.'}},30000);
@@ -74249,7 +74269,7 @@ function fwDaten(h){
   panel.ontoggle=()=>{if(!panel.open)reset()};
   buttons.forEach(b=>b.onclick=async()=>{
     reset();const id=seq,k=b.dataset.mess,[name,unit]=fwMessarten[k];
-    const current=()=>id===seq&&panel.isConnected&&panel.open&&!window.__svbcOut&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach'&&!document.hidden;
+    const current=()=>validRead(id);
     if(!current())return;
     b.closest('[role=group]').after(status);
     b.setAttribute('aria-pressed','true');status.textContent='Werte werden geladen';
@@ -83548,6 +83568,7 @@ const P696Gemeinsam=(()=>{
       const opt=document.createElement('button');
       opt.type='button';opt.innerHTML=reactionArt(icon);opt.setAttribute('aria-label',label);
       opt.setAttribute('aria-pressed',String(b.dataset.mine===icon));
+      if(pointer==null&&b.dataset.mine===icon)opt.autofocus=true;
       opt.onclick=()=>{
         if(!picker.open||!picker.isConnected)return;
         const from=opt.getBoundingClientRect();
@@ -83659,14 +83680,15 @@ const P696Gemeinsam=(()=>{
   }
   if(typeof document!=='undefined'&&document.addEventListener){
     const target=e=>e.target.closest?.('[data-pump-reaction],[data-jubel],[data-spiel="daumen"],[data-go^="reagiere/"],[data-ff="like"],[data-ff="unlike"]');
-    let hold,blocked;
+    let hold,blocked,press;
     const cancel=()=>{clearTimeout(hold?.timer);hold=null};
     document.addEventListener('pointerdown',e=>{
-      cancel();blocked=null;
+      cancel();blocked=null;press=null;
       const b=target(e);if(!b||b.disabled||e.button!==0||!e.isPrimary)return;
       const account=T.owner();
+      press={button:b,account};
       hold={button:b,id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
-        hold=null;if(!account||account!==T.owner())return;blocked=b;reactionPicker(b,e.pointerId);
+        hold=null;blocked=b;if(!account||account!==T.owner())return;reactionPicker(b,e.pointerId);
       },430)};
     },true);
     // Nach einer abgebrochenen Ziehgeste erzeugen Browser beim Loslassen
@@ -83678,16 +83700,25 @@ const P696Gemeinsam=(()=>{
     document.addEventListener('pointerup',cancel,true);
     for(const type of ['pointercancel','scroll','visibilitychange'])document.addEventListener(type,abandon,true);
     window.addEventListener('pagehide',cancel,true);
-    document.addEventListener('click',e=>{if(blocked&&target(e)===blocked&&e.detail){
-      e.preventDefault();e.stopImmediatePropagation();blocked=null;
-    }},true);
+    document.addEventListener('click',e=>{
+      if(!e.detail)return; // Tastatur und die bestätigte Auswahl im Fächer.
+      const b=target(e);
+      if(!b)return;
+      // Das Konto kann sich zwischen Berührung und Browser-Klick ändern.
+      if(b===blocked||(press?.button===b&&(!press.account||press.account!==T.owner()))){
+        e.preventDefault();e.stopImmediatePropagation();blocked=null;
+      }
+      press=null;
+    },true);
     document.addEventListener('contextmenu',e=>{
       const b=target(e);if(!b)return;
       e.preventDefault();
       // Manche WebViews schicken das Kontextmenü vor dem Halte-Timer.
       const pointer=hold?.button===b?hold.id:null;
       if(pointer!=null)blocked=b;
-      cancel();reactionPicker(b,pointer);
+      cancel();
+      if(pointer!=null&&press?.account!==T.owner())return;
+      reactionPicker(b,pointer);
     },true);
     document.addEventListener('keydown',e=>{const b=target(e);if(b&&e.key==='ArrowDown'){e.preventDefault();reactionPicker(b)}},true);
   }
