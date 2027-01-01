@@ -177,7 +177,9 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
      }
      check.children[1].onclick=()=>refresh(a.id,ziel,a.vorab,a.name);
      check.children[2].onclick=()=>{check.replaceChildren();andere.forEach(el=>el.disabled=false);sel.disabled=no.disabled=false;sel.onchange();(positiv?yes:no).focus()};
-     check.children[1].focus();
+     // Enter vom ersten Schritt darf die Entscheidung nicht gleich auslösen.
+     check.firstChild.tabIndex=-1;
+     check.firstChild.focus();
     }
     yes.onclick=()=>fragen(true);no.onclick=()=>fragen(false);
     box.append(row);

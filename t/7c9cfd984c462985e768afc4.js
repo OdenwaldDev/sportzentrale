@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1165',v:'0.99.1165',datum:'2027-01-01',titel:'B-Jugend',kurz:'Anfragen prüfen',punkte:[{t:'Die Rückfrage zur Freigabe lässt mehr Platz für lange Namen.',r:'team'}]},
   {id:'0.99.1164',v:'0.99.1164',datum:'2027-01-01',titel:'Mitteilungen',kurz:'Direkt zur Anfrage',punkte:[{t:'Die App spart beim Start aus einer Mitteilung eine zweite Zielabfrage.',r:'team'}]},
   {id:'0.99.1163',v:'0.99.1163',datum:'2027-01-01',titel:'Kabine',kurz:'Kabinenlink erneuern',punkte:[{t:'Ein Doppeltipp erzeugt nur einen neuen Link.',r:'team'}]},
   {id:'0.99.1162',v:'0.99.1162',datum:'2027-01-01',titel:'Kabine',kurz:'Persönliche Teamlinks',punkte:[{t:'Mehr Platz für Handynummern und Schutz vor veralteten Antworten beim Dialogwechsel.',r:'team'}]},
