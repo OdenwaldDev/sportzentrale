@@ -1448,9 +1448,26 @@ function svzParse(h){ h=String(h||'').replace(/^#/,''); const m=/^meldung=(\d{1,
     return {ids:[...new Set(ids)]};
   }
   return /^[a-z]+$/.test(h)?{tab:h}:null; }
-async function svzMerkzettel(){ // vom Service Worker abgelegt (max. 10 Minuten alt), einmal abholen
-  try{ if(!('caches' in window))return null; const c=await caches.open(SVZ.cache); const r=await c.match(SVZ.key); if(!r)return null; await c.delete(SVZ.key);
-    const j=await r.json(),age=Date.now()-Number(j?.t); return j?.ziel&&age>=0&&age<600000?j.ziel:null; }catch(e){ return null; } }
+async function svzMerkzettel(erwartet){ // vom Service Worker abgelegt (max. 10 Minuten alt), einmal abholen
+  try{
+    if(!('caches' in window))return null;
+    const c=await caches.open(SVZ.cache),r=await c.match(SVZ.key);
+    if(!r)return null;
+    const j=await r.json(),age=Date.now()-Number(j?.t);
+    if(!j?.ziel||!(age>=0&&age<600000))return null;
+    // Start und Sichtbarkeitswechsel können denselben Eintrag gleichzeitig lesen.
+    // Ein verspäteter Abruf darf einen neueren Tipp nicht entfernen.
+    if(erwartet&&j.ziel!==String(erwartet).replace(/^#/,''))return null;
+    if(Number(j.t)<SVZ.abgeholtAm)return null;
+    SVZ.abgeholtAm=Number(j.t);
+    const stamp=JSON.stringify([j.t,j.ziel]);
+    if(SVZ.abgeholt===stamp)return null;
+    SVZ.abgeholt=stamp;
+    // Das Aufräumen darf die Navigation weder blockieren noch verwerfen.
+    try{Promise.resolve(c.delete(SVZ.key)).catch(()=>{})}catch{}
+    return j.ziel;
+  }catch{return null}
+}
 function svzKontoBereit(){ return typeof SVB!=='undefined'&&SVB.sb&&typeof SVU!=='undefined'&&SVU&&SVU.id; }
 function svzBereit(){ return svzKontoBereit()&&typeof _remoteDone!=='undefined'&&_remoteDone; }
 async function svZiel(h,quelle){
@@ -1572,12 +1589,12 @@ async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
   if(start){
     pending?.discard();
     delete window.SVBC.startMitteilung;
-    void svzMerkzettel();
+    void svzMerkzettel(start);
     if(location.hash===start)history.replaceState(history.state,'',location.pathname+location.search);
     return svZiel(start,'start');
   }
   let h=(location.hash||'').slice(1);
-  if(/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ pending?.discard();try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(e){} void svzMerkzettel(); return svZiel(h,'adresse'); }
+  if(/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ pending?.discard();try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(e){} void svzMerkzettel(h); return svZiel(h,'adresse'); }
   // A slow cache lookup must never displace a newer tap or cross accounts.
   const choice=SVZ.wahl,owner=typeof SVU!=='undefined'&&SVU?.id;
   const m=await svzMerkzettel();
@@ -1802,7 +1819,7 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
     try{ if(typeof SC2!=='undefined'&&SC2.meld)SC2.meld.forEach(m=>{ if(neu.includes(m.id))m.gelesen_at=new Date().toISOString(); }); if(typeof sc2After==='function')sc2After(); }catch(e){} try{ svBadges(); }catch(e){} } }
 
 // Anschluss: Service Worker schickt das Ziel an die offene App; beim Start und beim Zurückkehren Merkzettel abholen
-if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{ const t=e.data&&e.data.svbcZiel; if(typeof t==='string'&&/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(t)){ svzMerkzettel(); svZiel(t,'sw'); } });
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{ const t=e.data&&e.data.svbcZiel; if(typeof t==='string'&&/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(t)){ svzMerkzettel(t); svZiel(t,'sw'); } });
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible')setTimeout(svzPruefen,150); });
 // Ziel per Adresse, während die App offen ist (z. B. Link): vor der Zurück-Logik abfangen, damit sie nicht als „Zurück“ zählt
 window.addEventListener('popstate',e=>{ if(e.state)return; const h=location.hash;   // nur fremde Adresswechsel, nicht die eigenen Verlaufseinträge

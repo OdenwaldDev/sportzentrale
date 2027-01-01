@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1141', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1142', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -15000,9 +15000,26 @@ function svzParse(h){ h=String(h||'').replace(/^#/,''); const m=/^meldung=(\d{1,
     return {ids:[...new Set(ids)]};
   }
   return /^[a-z]+$/.test(h)?{tab:h}:null; }
-async function svzMerkzettel(){ // vom Service Worker abgelegt (max. 10 Minuten alt), einmal abholen
-  try{ if(!('caches' in window))return null; const c=await caches.open(SVZ.cache); const r=await c.match(SVZ.key); if(!r)return null; await c.delete(SVZ.key);
-    const j=await r.json(),age=Date.now()-Number(j?.t); return j?.ziel&&age>=0&&age<600000?j.ziel:null; }catch(e){ return null; } }
+async function svzMerkzettel(erwartet){ // vom Service Worker abgelegt (max. 10 Minuten alt), einmal abholen
+  try{
+    if(!('caches' in window))return null;
+    const c=await caches.open(SVZ.cache),r=await c.match(SVZ.key);
+    if(!r)return null;
+    const j=await r.json(),age=Date.now()-Number(j?.t);
+    if(!j?.ziel||!(age>=0&&age<600000))return null;
+    // Start und Sichtbarkeitswechsel können denselben Eintrag gleichzeitig lesen.
+    // Ein verspäteter Abruf darf einen neueren Tipp nicht entfernen.
+    if(erwartet&&j.ziel!==String(erwartet).replace(/^#/,''))return null;
+    if(Number(j.t)<SVZ.abgeholtAm)return null;
+    SVZ.abgeholtAm=Number(j.t);
+    const stamp=JSON.stringify([j.t,j.ziel]);
+    if(SVZ.abgeholt===stamp)return null;
+    SVZ.abgeholt=stamp;
+    // Das Aufräumen darf die Navigation weder blockieren noch verwerfen.
+    try{Promise.resolve(c.delete(SVZ.key)).catch(()=>{})}catch{}
+    return j.ziel;
+  }catch{return null}
+}
 function svzKontoBereit(){ return typeof SVB!=='undefined'&&SVB.sb&&typeof SVU!=='undefined'&&SVU&&SVU.id; }
 function svzBereit(){ return svzKontoBereit()&&typeof _remoteDone!=='undefined'&&_remoteDone; }
 async function svZiel(h,quelle){
@@ -15124,12 +15141,12 @@ async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
   if(start){
     pending?.discard();
     delete window.SVBC.startMitteilung;
-    void svzMerkzettel();
+    void svzMerkzettel(start);
     if(location.hash===start)history.replaceState(history.state,'',location.pathname+location.search);
     return svZiel(start,'start');
   }
   let h=(location.hash||'').slice(1);
-  if(/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ pending?.discard();try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(e){} void svzMerkzettel(); return svZiel(h,'adresse'); }
+  if(/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ pending?.discard();try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(e){} void svzMerkzettel(h); return svZiel(h,'adresse'); }
   // A slow cache lookup must never displace a newer tap or cross accounts.
   const choice=SVZ.wahl,owner=typeof SVU!=='undefined'&&SVU?.id;
   const m=await svzMerkzettel();
@@ -15354,7 +15371,7 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
     try{ if(typeof SC2!=='undefined'&&SC2.meld)SC2.meld.forEach(m=>{ if(neu.includes(m.id))m.gelesen_at=new Date().toISOString(); }); if(typeof sc2After==='function')sc2After(); }catch(e){} try{ svBadges(); }catch(e){} } }
 
 // Anschluss: Service Worker schickt das Ziel an die offene App; beim Start und beim Zurückkehren Merkzettel abholen
-if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{ const t=e.data&&e.data.svbcZiel; if(typeof t==='string'&&/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(t)){ svzMerkzettel(); svZiel(t,'sw'); } });
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{ const t=e.data&&e.data.svbcZiel; if(typeof t==='string'&&/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(t)){ svzMerkzettel(t); svZiel(t,'sw'); } });
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible')setTimeout(svzPruefen,150); });
 // Ziel per Adresse, während die App offen ist (z. B. Link): vor der Zurück-Logik abfangen, damit sie nicht als „Zurück“ zählt
 window.addEventListener('popstate',e=>{ if(e.state)return; const h=location.hash;   // nur fremde Adresswechsel, nicht die eigenen Verlaufseinträge
@@ -20915,6 +20932,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1142',v:'0.99.1142',datum:'2027-01-01',titel:'Mitteilungen',kurz:'Direkt zur Anfrage',punkte:[{t:'Ein Tipp auf eine Mitteilung öffnet die Anfrage auch dann, wenn der Zwischenspeicher hängt.',r:'team'}]},
   {id:'0.99.1141',v:'0.99.1141',datum:'2027-01-01',titel:'Run Club und Pump Club',kurz:'Laufstart und Feed',punkte:[{t:'Neue 3D-Reaktionen im Run Club und Pump Club. Halte den Daumen gedrückt und wähle dein Emoji.',r:'team'},{t:'Die GPS-Messung startet auch nach schnellem App-Wechsel. Bei älteren Beiträgen bleiben die Reaktionen sichtbar.',r:'team'}]},
   {id:'0.99.1140',v:'0.99.1140',datum:'2026-12-31',titel:'Pump Club',kurz:'Reaktionen',punkte:[{t:'Halte den Daumen gedrückt, um dein Emoji zu ändern. Die Zahl zeigt dir, wer reagiert hat.',r:'team'}]},
   {id:'0.99.1139',v:'0.99.1139',datum:'2026-12-31',titel:'Lauffeed',kurz:'Deine Reaktion',punkte:[{t:'Halte den Daumen gedrückt und ziehe auf dein Emoji. Tippe auf die Zahl, um die Reaktionen zu sehen.',r:'team'},{t:'Aus Uhr und Album kommst du mit Zurück direkt zur Trainingsbank.',r:'team'}]},
@@ -83518,7 +83536,8 @@ const P696Gemeinsam=(()=>{
     picker.onclose=()=>{
       const restore=!life.signal.aborted&&owner===T.owner()&&b.isConnected&&!document.hidden;
       life.abort();picker.remove();
-      if(restore)b.focus({preventScroll:true});
+      // Das close-Ereignis kann erst nach dem nächsten Tastaturfokus eintreffen.
+      if(restore&&(!document.activeElement||document.activeElement===document.body||document.activeElement===parent))b.focus({preventScroll:true});
     };
     (parent||document.body).append(picker);
     observe.observe(document.body,{childList:true,subtree:true});

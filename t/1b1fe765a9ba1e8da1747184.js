@@ -56,7 +56,8 @@
     picker.onclose=()=>{
       const restore=!life.signal.aborted&&owner===T.owner()&&b.isConnected&&!document.hidden;
       life.abort();picker.remove();
-      if(restore)b.focus({preventScroll:true});
+      // Das close-Ereignis kann erst nach dem nächsten Tastaturfokus eintreffen.
+      if(restore&&(!document.activeElement||document.activeElement===document.body||document.activeElement===parent))b.focus({preventScroll:true});
     };
     (parent||document.body).append(picker);
     observe.observe(document.body,{childList:true,subtree:true});
