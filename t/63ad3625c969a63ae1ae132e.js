@@ -6,10 +6,22 @@
       daten=fiEigeneTermine(d.teilnahme,w);
       feedback.textContent=art==='athletik'&&daten[art].stand==='warteliste'?'':('Gespeichert. '+fiAntwortText(daten[art],art));
     }catch{
-      if(aktuell()&&!fiJugend())feedback.textContent='Antwort nicht bestätigt. Bitte prüfe deine Auswahl erneut.';
+      if(aktuell()&&!fiJugend()){
+        feedback.textContent='Antwort nicht bestätigt. Bitte prüfe deine Auswahl erneut.';
+        if(leseFehler){
+          const b=document.createElement('button');
+          b.type='button';
+          b.className='btn ghost';
+          b.dataset.fiPruefen='';
+          b.textContent='Antwort prüfen';
+          b.onclick=()=>{if(b.isConnected&&pruefen===b)void senden(art,dabei,slot,fokus,true);};
+          pruefen=b;
+          feedback.after(b);
+        }
+      }
     }finally{
       speichert=false;
-      if(aktuell()&&!fiJugend()){FI.am=0;zeichnen(fokus);}
+      if(aktuell()&&!fiJugend()){FI.am=0;zeichnen(fokus);pruefen?.focus();}
     }
   }
   box.onclick=ev=>{

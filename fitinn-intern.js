@@ -457,26 +457,33 @@ function fiUmfrage(d,kopf){
       return antwort.data;
     }finally{clearTimeout(uhr);}
   }
-  async function senden(art,dabei,slot,fokus){
+  let pruefen=null;
+  async function senden(art,dabei,slot,fokus,nurLesen=false){
     if(!aktuell()||speichert||fiJugend())return;
     speichert=true;
+    pruefen?.remove();
+    pruefen=null;
+    let leseFehler=false;
     FI.am=0;
     const beginn=Date.parse(daten[art]?.beginn);
     const passt=w=>Number.isFinite(beginn)&&Date.parse(w?.[art]?.beginn)===beginn&&w[art].dabei===dabei&&
       (!slot||w[art].slot===slot)&&w[art].status!=='abgesagt'&&!(art==='athletik'&&dabei&&w[art].verstanden===false);
     box.querySelectorAll('button').forEach(x=>x.disabled=true);
-    feedback.textContent='Wird gespeichert …';
+    feedback.textContent=nurLesen?'Antwort wird geprüft …':'Wird gespeichert …';
     try{
       let w;
-      try{
+      if(!nurLesen)try{
         if(!Number.isFinite(beginn)||!d.teilnahme?.id)throw Error('Termin prüfen');
         w=await terminRpc('fitinn_termin_gebunden',{p_art:art,p_dabei:dabei,p_slot:slot||null,
           p_beginn:daten[art].beginn,p_teilnahme:d.teilnahme.id},10000);
-        if(!passt(w))throw Error('Auswahl prüfen');
-      }catch{
+        if(!passt(w))w=null;
+      }catch{w=null;}
+      if(!w){
         if(!aktuell()||fiJugend())return;
         feedback.textContent='Antwort wird geprüft …';
+        leseFehler=true;
         const stand=await terminRpc('fitinn_stand',{},5000);
+        leseFehler=false;
         if(!aktuell()||fiJugend())return;
         if(!stand?.ok||!stand.darf||!stand.teilnahme?.id||stand.teilnahme.id!==d.teilnahme?.id||!stand.terminwahl)throw Error('Teilnahme prüfen');
         w=stand.terminwahl;
@@ -492,10 +499,22 @@ function fiUmfrage(d,kopf){
       daten=fiEigeneTermine(d.teilnahme,w);
       feedback.textContent=art==='athletik'&&daten[art].stand==='warteliste'?'':('Gespeichert. '+fiAntwortText(daten[art],art));
     }catch{
-      if(aktuell()&&!fiJugend())feedback.textContent='Antwort nicht bestätigt. Bitte prüfe deine Auswahl erneut.';
+      if(aktuell()&&!fiJugend()){
+        feedback.textContent='Antwort nicht bestätigt. Bitte prüfe deine Auswahl erneut.';
+        if(leseFehler){
+          const b=document.createElement('button');
+          b.type='button';
+          b.className='btn ghost';
+          b.dataset.fiPruefen='';
+          b.textContent='Antwort prüfen';
+          b.onclick=()=>{if(b.isConnected&&pruefen===b)void senden(art,dabei,slot,fokus,true);};
+          pruefen=b;
+          feedback.after(b);
+        }
+      }
     }finally{
       speichert=false;
-      if(aktuell()&&!fiJugend()){FI.am=0;zeichnen(fokus);}
+      if(aktuell()&&!fiJugend()){FI.am=0;zeichnen(fokus);pruefen?.focus();}
     }
   }
   box.onclick=ev=>{
