@@ -66,7 +66,10 @@
     document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelPicker()},watch);
     parent?.addEventListener('close',cancelPicker,watch);
     picker.showModal();
+    // Feste Treffpunkte statt Layoutmessungen bei jeder Fingerbewegung.
+    const centers=new Map();
     const layout=()=>{
+      centers.clear();
       const r=b.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
       const up=y>=innerHeight/2?-1:1;
       const side=Math.min(x,innerWidth-x),edge=side<114;
@@ -83,7 +86,8 @@
         const dist=inner?(edge?Math.ceil(45/(2*Math.sin(span/4))):46):radius;
         const dx=sign*Math.cos(angle)*dist,dy=up*Math.sin(angle)*dist;
         el.style.setProperty('--dx',-dx+'px');el.style.setProperty('--dy',-dy+'px');
-        el.style.setProperty('--delay',k*14+'ms');
+        centers.set(el,[x+dx,y+dy]);
+        el.style.setProperty('--delay',k*8+'ms');
         el.style.left=(x+dx-22)+'px';el.style.top=(y+dy-22)+'px';
       });
     };
@@ -100,11 +104,17 @@
         for(const el of picker.children){
           // Das kompakte Raster liegt mittig im Fenster. Im Fächer zählt das
           // Ziel der Animation, damit ein schneller Wisch sofort funktioniert.
-          const rect=compact?el.getBoundingClientRect():null;
-          const dx=e.clientX-(rect?rect.left+rect.width/2:el.offsetLeft+el.offsetWidth/2);
-          const dy=e.clientY-(rect?rect.top+rect.height/2:el.offsetTop+el.offsetHeight/2);
+          const center=compact?null:centers.get(el);
+          const rect=center?null:el.getBoundingClientRect();
+          const dx=e.clientX-(center?center[0]:rect.left+rect.width/2);
+          const dy=e.clientY-(center?center[1]:rect.top+rect.height/2);
           const distance=Math.hypot(dx,dy);
           if(distance<min){min=distance;next=el}
+        }
+        // Beim Streichen nicht an der Grenze zwischen zwei Motiven flackern.
+        if(e.type==='pointermove'&&over&&next&&next!==over&&centers.has(over)&&!compact){
+          const [x,y]=centers.get(over);
+          if(Math.hypot(e.clientX-x,e.clientY-y)<min+4)return;
         }
         if(next===over)return;
         over?.classList.remove('aim');over=next;

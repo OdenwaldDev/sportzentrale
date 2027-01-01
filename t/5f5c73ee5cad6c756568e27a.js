@@ -1036,11 +1036,50 @@ window.svLadeRing=function(anchor,seconds,active,done=false){
  if(el.lastChild.lastChild.textContent!==sub)el.lastChild.lastChild.textContent=sub;
 };
 
+const fiWrestling=(()=>{
+ const ids=['donner','nachtwache','el_bomba','disco','eisenherz','koenig','orkan','atlas','kobra','finale'];
+ const names=['Hulk Hogan','The Undertaker','The Rock','Macho Man','Bret Hart','John Cena','Stone Cold','Rey Mysterio','Ric Flair','Ultimate Warrior'];
+ function slots(rows){
+  if(!Array.isArray(rows)||rows.length!==ids.length)return null;
+  rows=ids.map(id=>rows.find(r=>r?.motiv===id));
+  if(rows.some(r=>typeof r?.gezogen!=='boolean'||typeof r.meins!=='boolean'||r.meins&&!r.gezogen))return null;
+  return rows.map((r,i)=>{
+   if(!r.gezogen)return '<span class="ml-missing" aria-label="Unentdeckt">?</span>';
+   const image=document.createElement('img');
+   image.className='ml-null ml-wrestling';image.referrerPolicy='no-referrer';
+   image.dataset.owned=String(r.meins);
+   image.setAttribute('src',(window.Capacitor?.isNativePlatform?.()?'https://svbsc.kaderwerk.pro/':'')+'project696/media/696-w'+i+'.webp');
+   image.alt=names[i]+' · 1/1 · '+(r.meins?'In deiner Sammlung':'Im Verein entdeckt');
+   image.setAttribute('aria-label',image.alt);
+   return image.outerHTML;
+  });
+ }
+ return {ids,names,slots};
+})();
+window.svWrestlingSlots=async function(valid,uid,confirmed){
+ const account=()=>[typeof SVU!=='undefined'?SVU:null,window.__SVBC_USER,window.SVBC?.user,window.SVBC?.profile].filter(u=>u?.id);
+ const youth=()=>account().some(u=>u.jugend_spieler);
+ const junior=youth();
+ const current=()=>!!uid&&valid()&&!window.__svbcOut&&account().some(u=>u.id===uid)&&account().every(u=>u.id===uid)&&junior===youth();
+ if(!current())return null;
+ if(confirmed!==undefined)return fiWrestling.slots(confirmed);
+ // jugend_pump_pack(null) legt verdiente Packs an. Im Buch niemals ausführen.
+ if(junior)return null;
+ let timeout;
+ try{
+  const {data,error}=await Promise.race([
+   SVB.sb.rpc('ml_konto',{}),
+   new Promise((_,reject)=>{timeout=setTimeout(reject,8000)})
+  ]);
+  if(error||!current())return null;
+  return fiWrestling.slots(data?.wrestling);
+ }catch{return null}finally{clearTimeout(timeout)}
+};
+
 window.svRingside=function(valid,onXP,training){
  if(!valid()||document.querySelector('dialog.ringbuch[open]'))return;
  const jugend=training?.jugend===true;
- const ids=['donner','nachtwache','el_bomba','disco','eisenherz','koenig','orkan','atlas','kobra','finale'];
- const names=['Hulk Hogan','The Undertaker','The Rock','Macho Man','Bret Hart','John Cena','Stone Cold','Rey Mysterio','Ric Flair','Ultimate Warrior'];
+ const {ids,names}=fiWrestling;
  const dlg=document.createElement('dialog');dlg.className='ringbuch fi-locker';dlg.setAttribute('aria-label','Mörlini · Fit-Inn');
  dlg.innerHTML='<header><b>Mörlini</b><button type="button" aria-label="Schließen">×</button></header><div class="fi-bench"><div class="fi-gear"><span class="ml-rest" role="img" aria-label="Leere Kartenablage">Karten</span><button class="fi-book" aria-label="Mörlini öffnen"><img alt="" src="project696/media/696-moerlini.webp"></button><button class="fi-watch" aria-label="Meine Fit-Inn-Werte"><img alt="" src="project696/media/696-pump-clock.webp"><b></b></button></div></div><main><h2 tabindex="-1">Wrestling Legends</h2><div class="fi-bonus" aria-live="polite"></div><output aria-live="polite"></output><section></section></main>';
  const grid=dlg.querySelector('section'),info=dlg.querySelector('output');
@@ -1075,7 +1114,21 @@ window.svRingside=function(valid,onXP,training){
   target.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   target.focus({preventScroll:true});
  };
- gear.querySelector('.fi-book').onclick=e=>reveal(dlg.querySelector('h2'),e.currentTarget);
+ const book=gear.querySelector('.fi-book'),heading=dlg.querySelector('h2');
+ const shared=typeof window.sv696AlbumStart==='function';
+ let wrestling=null,pendingBook=false,loadingBook=false;
+ if(shared)heading.textContent='696 Pump Club';
+ book.onclick=()=>{
+  if(!valid()||!dlg.open)return;
+  if(!shared){reveal(heading,book);return}
+  if(!wrestling){
+   if(loadingBook){pendingBook=true;book.setAttribute('aria-busy','true')}
+   else reveal(info,book);
+   return;
+  }
+  const seq=revision;
+  window.svKontoAlbum(()=>valid()&&dlg.open&&seq===revision,wrestling);
+ };
  gear.querySelector('.fi-watch').onclick=e=>reveal(bonus,e.currentTarget);
  dlg.onscroll=()=>{back.hidden=dlg.scrollTop<bench.clientHeight/2;if(!dlg.scrollTop)origin=null};back.hidden=true;
  if(!jugend&&training?.feed){
@@ -1098,7 +1151,7 @@ window.svRingside=function(valid,onXP,training){
  let revision=0;
  function sperre(){
   // Auch eine nachgelagerte Album- oder Booster-Abfrage kann den Zugriff verneinen.
-  ++revision;
+  ++revision;loadingBook=false;wrestling=null;pendingBook=false;book.removeAttribute('aria-busy');
   returnToAlbum=null;grid.classList.remove('detail');
   gear.querySelectorAll('.fi-foil,.fi-held').forEach(el=>el.remove());
   face.textContent='';bonus.replaceChildren();grid.replaceChildren();
@@ -1109,8 +1162,9 @@ window.svRingside=function(valid,onXP,training){
   if(!dlg.open||!valid())return;
   returnToAlbum=null;grid.classList.remove('detail');
   gear.querySelector('.fi-foil')?.remove();gear.querySelector('.fi-held')?.remove();face.textContent='';
+  loadingBook=true;wrestling=null;pendingBook=false;book.removeAttribute('aria-busy');
   const request=++revision,current=()=>request===revision&&dlg.open&&valid();
-  bonus.replaceChildren();info.textContent='Album wird geöffnet …';grid.replaceChildren();
+  bonus.replaceChildren();info.textContent='Album wird geöffnet …';grid.replaceChildren();grid.style.removeProperty('display');
   let timer,packReceived=false;
   try{
    const timeout=new Promise((_,reject)=>{timer=setTimeout(reject,10000)});
@@ -1179,6 +1233,17 @@ window.svRingside=function(valid,onXP,training){
    if(!current())return;
    if(error||!Array.isArray(data)||!ids.every(id=>data.some(r=>r.motiv===id)))throw error;
    const rows=ids.map(id=>data.find(r=>r.motiv===id));
+   loadingBook=false;
+   if(shared){
+    // Die Bank behält die spielbaren Karten. Im Heft landen nur die zehn
+    // Wrestling-Unikate aus der bereits geprüften Antwort des eigenen Teams.
+    wrestling=fiWrestling.slots(rows);
+    if(!wrestling)throw Error('Unvollständiges Album');
+    grid.style.display='none';info.textContent='';
+    book.removeAttribute('aria-busy');
+    if(pendingBook){pendingBook=false;book.click()}
+    return;
+   }
    function show(focus){
     if(!current())return;
     returnToAlbum=null;
@@ -1202,12 +1267,14 @@ window.svRingside=function(valid,onXP,training){
   }catch(e){
    if(!current())return;
    if(e?.code==='42501'){sperre();return}
+   loadingBook=false;book.removeAttribute('aria-busy');
    const unclear=key&&!packReceived;
    info.textContent=unclear?'Pack noch nicht bestätigt.':'Album gerade nicht verfügbar.';
    grid.append(button(unclear?'Dasselbe Pack erneut öffnen':'Erneut versuchen',()=>{
     if(current())load(unclear?key:null);
    }));
-   if(!bonus.childElementCount)reveal(info);
+   if(pendingBook||!bonus.childElementCount)reveal(info);
+   pendingBook=false;
   }finally{clearTimeout(timer)}
  }
  load();
@@ -1247,9 +1314,9 @@ window.svPackIntro=function(mode,uid,valid){
  next.onclick=()=>{if(current()===steps.length-1)return done();rail.scrollTo({left:rail.clientWidth*(current()+1),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})};
 };
 
-window.svKontoAlbum=async function(valid){
+window.svKontoAlbum=async function(valid,wrestling){
  if(!valid()||document.querySelector('.ml-konto[open]'))return;
- if(window.sv696AlbumStart)return window.sv696AlbumStart(valid,window.__SVBC_USER?.id||window.SVBC?.user?.id||'verein');
+ if(window.sv696AlbumStart)return window.sv696AlbumStart(valid,window.__SVBC_USER?.id||window.SVBC?.user?.id||(typeof SVU!=='undefined'&&SVU?.id)||'verein',wrestling);
  const dlg=document.createElement('dialog');dlg.className='ringbuch ml-konto';dlg.setAttribute('aria-label','Mörlini');
  dlg.innerHTML='<header><b>Mörlini</b><button type="button" aria-label="Schließen">×</button></header><output>Album wird geöffnet …</output>';
  dlg.querySelector('button').onclick=()=>dlg.close();document.body.append(dlg);dlg.showModal();
@@ -1265,28 +1332,33 @@ window.svKontoAlbum=async function(valid){
   if(!dlg.open||!valid())return;
   if(error||!data)throw error;
   const ids=['fussballgott','fallrueckzieher','flutlicht','panenka','libero','kanone','zauberer','titelheld','regentanz','koenig'];
-  const normal=['joker','doppelpack','elfmeter','doppelpass','videobeweis','vorlage','schienbeinschoner','blutgraetsche','abwerbung'];
   dlg.querySelector('output').textContent='Bomber · '+data.unikate.filter(x=>x.meins).length+' von '+ids.length+' Unikaten';
   const page=document.createElement('section');dlg.append(page);
   function slot(id,index,seen,own){
    const el=document.createElement(seen?'button':'span');page.append(el);
-   if(!seen){el.textContent=String(index+1).padStart(2,'0');return}
-   const special=id==='neujahr2027';
-   const im=new Image();im.src=special?'https://svbsc.kaderwerk.pro/project696/media/696-null.webp?v=1134':'project696/media/696-'+id+'.webp';const title=special?'Fresh New Start':id.startsWith('u')?['Frankreich 98','Brasilien 02','Holland 88 · Volley','Deutschland 90','Kolumbien 90','Italien 94','England 02','Argentinien 86','Holland 88 · Kopfball','Portugal 04'][index]:['Joker','Doppelpack','Elfmeter','Doppelpass','Videobeweis','Vorlage','Schienbeinschoner','Blutgrätsche','Abwerbung'][index];
+   if(!seen){el.textContent=String(index+1).padStart(2,'0');el.setAttribute('role','img');el.setAttribute('aria-label','Noch nicht gesammelt');return}
+   const special=id==='neujahr2027',ny=id==='silvester',ring=id.startsWith('w');
+   const im=new Image();
+   im.src=special?'https://svbsc.kaderwerk.pro/project696/media/696-null.webp?v=1134':'project696/media/696-'+(ny?'silvester-26':id)+'.webp';
+   if(ny){im.style.objectFit='cover';im.style.objectPosition=index*50+'% center';im.style.aspectRatio='2 / 3'}
+   const title=special?'Fresh New Start':ny?['Raketenstart','Bleifüße','Katerlauf'][index]:ring?fiWrestling.names[index]:['Frankreich 98','Brasilien 02','Holland 88 · Volley','Deutschland 90','Kolumbien 90','Italien 94','England 02','Argentinien 86','Holland 88 · Kopfball','Portugal 04'][index];
    im.alt=title+' · '+(own?'In deiner Sammlung':'Im Verein entdeckt');el.append(im);
    if(own)el.className='besitz';
    el.onclick=()=>{const view=document.createElement('dialog');view.className='ringbuch';view.innerHTML='<section class="detail"><button type="button">Zurück</button></section>';
     view.querySelector('section').prepend(im.cloneNode(),document.createTextNode(im.alt));view.querySelector('button').onclick=()=>view.close();view.onclose=()=>view.remove();dlg.append(view);view.showModal();if(special)window.sv696Folie?.(view.querySelector('img'))};
   }
   ids.forEach((id,i)=>{const a=data.unikate.find(x=>x.motiv===id);slot('u'+i,i,a?.entdeckt,a?.meins)});
-  if(data.neujahr2027===true){
-   const heading=document.createElement('h2');heading.textContent='Sonderkarten';heading.style.gridColumn='1/-1';page.append(heading);
-   slot('neujahr2027',0,true,true);
+  function chapter(title){
+   const heading=document.createElement('h2');heading.textContent=title;heading.style.gridColumn='1/-1';page.append(heading);
   }
-  if(data.motive.length){
-   const title=document.createElement('h2');title.textContent='Meine Motive';page.append(title);title.style.gridColumn='1/-1';
-
-   normal.forEach((id,i)=>slot(id,i,data.motive.includes(i+1),data.motive.includes(i+1)));
+  chapter('Sonderkarten');
+  slot('neujahr2027',0,data.neujahr2027===true,data.neujahr2027===true);
+  chapter('Silvester');
+  for(let i=0;i<3;i++)slot('silvester',i,data.silvester2026===true,data.silvester2026===true);
+  chapter('Wrestling');
+  for(let i=0;i<10;i++){
+   const found=Array.isArray(data.wrestling)&&data.wrestling.find(r=>r?.motiv===fiWrestling.ids[i]);
+   slot('w'+i,i,found?.gezogen===true,found?.meins===true);
   }
  }catch{
   if(!dlg.open||!valid())return;

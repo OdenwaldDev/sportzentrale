@@ -630,9 +630,12 @@
   function uhrEinstieg(){return '<button type="button" data-go="uhrblatt" aria-label="Sportuhr und Health"><svg width="23" height="23" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="5" width="14" height="14" rx="5"/><path d="M8 5l1-4h6l1 4M8 19l1 4h6l1-4M8 12h2l1-2 2 4 1-2h2"/></svg>Uhr verbinden</button>';}
   function laufEinstieg(d,s){
     const nachtrag='<button type="button" class="p696sp-gross-knopf" data-spiel="eintragen">'+ikon('plus',3)+'Einheit eintragen</button>';
-    if(!d.darf||!d.teilnahme||s.vorschau||d.jugendschutz||P696Tracker.state?.()?.run||Date.now()<Date.parse(d.start)||Date.now()>=Date.parse(d.ende))return nachtrag;
-    return '<div class="rc-schnellstart"><button type="button" data-go="clubstart" class="p696sp-gross-knopf"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4a1 1 0 0 1 1.5-.86l13 8a1 1 0 0 1 0 1.72l-13 8A1 1 0 0 1 6 20z"/></svg>Lauf starten</button>'+
-      uhrEinstieg()+
+    const ghost=spielerBlick(d,s),run=P696Tracker.state?.()?.run;
+    if(!ghost&&(!d.darf||!d.teilnahme||s.vorschau||d.jugendschutz||run||!(Date.now()>=Date.parse(d.start)&&Date.now()<Date.parse(d.ende))))return nachtrag;
+    // Die Spielleitung ohne Teilnahme zeichnet ausschließlich außerhalb der Wertung auf.
+    const label=ghost?(run?.free?'Zum Free Run':'Free Run starten'):'Lauf starten';
+    return '<div class="rc-schnellstart'+(ghost?' rc-uhr-solo':'')+'"><button type="button" data-go="clubstart" '+(ghost?'data-frei ':'')+'class="p696sp-gross-knopf"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4a1 1 0 0 1 1.5-.86l13 8a1 1 0 0 1 0 1.72l-13 8A1 1 0 0 1 6 20z"/></svg>'+label+'</button>'+
+      (ghost?'':uhrEinstieg())+
       '<button type="button" data-spiel="eintragen">Einheit eintragen</button></div>';
   }
   function laufZurueck(d){

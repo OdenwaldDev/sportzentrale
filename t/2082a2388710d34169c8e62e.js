@@ -681,6 +681,11 @@
       }
       if(cmd==='spieleransicht'&&d?.admin){showFeed(d.id);return;}
       if(cmd==='clubstart'){
+        if(btn.hasAttribute('data-frei')){
+          if(runCurrent()&&spielRunde()&&d.admin&&!d.teilnahme&&d.jugendschutz===false&&P696Spiel.state?.(d)?.vorschau)
+            await freeOpen(false,btn);
+          return;
+        }
         if(!spielRunde()||!activePeriod(d)||!runCurrent()||d.jugendschutz||P696Spiel.state?.(d)?.spiel?.pause)return;
         rememberRunPage('lauf');
         tab='lauf';notice='';render();live();
