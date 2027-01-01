@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1225', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1226', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21297,6 +21297,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1226',v:'0.99.1226',datum:'2027-01-01',titel:'Spielerfreigaben',kurz:'Kontowechsel',punkte:[{t:'Beim Wechsel der Anmeldung schließen sich offene Freigaben. Verspätete Antworten bleiben im alten Konto.'}]},
   {id:'0.99.1225',v:'0.99.1225',datum:'2027-01-01',titel:'Run Club',kurz:'GPS-Verlauf',punkte:[{t:'Die Karte lässt Punkte mit ungültiger GPS-Genauigkeit auch nach dem Wiederöffnen aus.'}]},
   {id:'0.99.1224',v:'0.99.1224',datum:'2027-01-01',titel:'Health',kurz:'Schlafverlauf',punkte:[{t:'Du siehst, wie viele Nächte in deinen Vergleich einfließen. Widersprüchliche Tageswerte bleiben offen.'}]},
   {id:'0.99.1223',v:'0.99.1223',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Terminwahl',punkte:[{t:'Bei einer unterbrochenen Verbindung kannst du deine Antwort prüfen, ohne sie erneut abzusenden.'}]},
@@ -40374,7 +40375,10 @@ function zgFehler(id,e){
 async function zgKarte(nurNeue=false,session=null){
   const P=document.getElementById('panel-admin'),owner=SVU?.id;
   if(!P)return;
-  const erlaubt=()=>owner&&owner===SVU?.id&&!window.__svbcOut&&P.isConnected&&typeof canManage==='function'&&canManage();
+  const erlaubt=()=>owner&&owner===SVU?.id&&!window.__svbcOut&&P.isConnected&&
+    (!window.SVBC?.user?.id||window.SVBC.user.id===owner)&&
+    (!window.SVBC?.profile?.id||window.SVBC.profile.id===owner)&&
+    (!window.__SVBC_USER?.id||window.__SVBC_USER.id===owner)&&typeof canManage==='function'&&canManage();
   const leeren=()=>{
     P.zgAbruf=null;
     P.zgOwner=null;
@@ -40476,6 +40480,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswa
   if(!nachpflege && zgErledigt.has(id)){kToast(zgEntschiedenText);return;}
   const folge=++zgLadenFolge, konto=SVU?.id;
   const berechtigt=()=>konto&&SVU?.id===konto&&!window.__svbcOut&&canManage()&&
+    (!window.SVBC?.user?.id||window.SVBC.user.id===konto)&&
     (!window.__SVBC_USER?.id||window.__SVBC_USER.id===konto)&&(!window.SVBC?.profile?.id||window.SVBC.profile.id===konto);
   const aktuell=()=>berechtigt()&&folge===zgLadenFolge&&zielAktuell();
   // Nur während des Ladens prüfen. Der Korb selbst ersetzt den Dialog.
@@ -40501,6 +40506,10 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswa
   let K; try{ const { data, error } = await laden(SVB.sb.rpc('zugang_korb', { p_id:id })); if(error) throw error; K = data; }
   catch(e){if(aktuell()&&auswahlOffen())zgFehler(id,e);return;}
   if(!aktuell()||!auswahlOffen())return;
+  if(!K||typeof K!=='object'||Array.isArray(K)){
+    kToast('Anfrage konnte nicht geladen werden. Bitte erneut öffnen.');
+    return;
+  }
   if(!nachpflege && K?.frei){if(!zgEntschieden(id))kToast(zgEntschiedenText);return;}
   const P = K.person || {}, rollen = K.rollen || ['viewer'], plus = {}; (K.plus || []).forEach(x => { plus[x.key] = x.grund; });
   // Auch ohne Klick schließen. Ein inzwischen geöffnetes anderes Fenster bleibt erhalten.

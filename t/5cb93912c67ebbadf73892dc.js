@@ -1229,7 +1229,10 @@ function zgFehler(id,e){
 async function zgKarte(nurNeue=false,session=null){
   const P=document.getElementById('panel-admin'),owner=SVU?.id;
   if(!P)return;
-  const erlaubt=()=>owner&&owner===SVU?.id&&!window.__svbcOut&&P.isConnected&&typeof canManage==='function'&&canManage();
+  const erlaubt=()=>owner&&owner===SVU?.id&&!window.__svbcOut&&P.isConnected&&
+    (!window.SVBC?.user?.id||window.SVBC.user.id===owner)&&
+    (!window.SVBC?.profile?.id||window.SVBC.profile.id===owner)&&
+    (!window.__SVBC_USER?.id||window.__SVBC_USER.id===owner)&&typeof canManage==='function'&&canManage();
   const leeren=()=>{
     P.zgAbruf=null;
     P.zgOwner=null;
@@ -1331,6 +1334,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswa
   if(!nachpflege && zgErledigt.has(id)){kToast(zgEntschiedenText);return;}
   const folge=++zgLadenFolge, konto=SVU?.id;
   const berechtigt=()=>konto&&SVU?.id===konto&&!window.__svbcOut&&canManage()&&
+    (!window.SVBC?.user?.id||window.SVBC.user.id===konto)&&
     (!window.__SVBC_USER?.id||window.__SVBC_USER.id===konto)&&(!window.SVBC?.profile?.id||window.SVBC.profile.id===konto);
   const aktuell=()=>berechtigt()&&folge===zgLadenFolge&&zielAktuell();
   // Nur während des Ladens prüfen. Der Korb selbst ersetzt den Dialog.
@@ -1356,6 +1360,10 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswa
   let K; try{ const { data, error } = await laden(SVB.sb.rpc('zugang_korb', { p_id:id })); if(error) throw error; K = data; }
   catch(e){if(aktuell()&&auswahlOffen())zgFehler(id,e);return;}
   if(!aktuell()||!auswahlOffen())return;
+  if(!K||typeof K!=='object'||Array.isArray(K)){
+    kToast('Anfrage konnte nicht geladen werden. Bitte erneut öffnen.');
+    return;
+  }
   if(!nachpflege && K?.frei){if(!zgEntschieden(id))kToast(zgEntschiedenText);return;}
   const P = K.person || {}, rollen = K.rollen || ['viewer'], plus = {}; (K.plus || []).forEach(x => { plus[x.key] = x.grund; });
   // Auch ohne Klick schließen. Ein inzwischen geöffnetes anderes Fenster bleibt erhalten.
