@@ -1,3 +1,229 @@
+    SC2.owner=owner;
+    SC2.follow=new Set((f.data||[]).map(x=>x.player_id)); SC2.bedarf=b.data||[]; SC2.plan=pl.data||[]; SC2.jobs=j.data||[]; SC2.meld=(m.data||[]).filter(x=>x.data?.typ!=='zugang' || (!x.data.erledigt && !(typeof zgErledigt!=='undefined' && zgErledigt.has(x.data.anfrage))));
+    SC2.loaded=true;
+  }catch(e){ if(!current())return;console.warn('Scouting',e);SC2.loaded=false; }
+  finally{if(SC2.pending===pending){SC2.pending=null;SC2.loading=false}}
+  sc2After();
+  // 0.99.55: Briefing nach dem ersten vollständigen Laden anbieten, nicht nur wenn der Zufall der Ladezeiten es erlaubt (einmal je Seitenaufruf)
+  if(!window.__sc2PopTry){ window.__sc2PopTry=1; setTimeout(()=>{ try{ svScoutPopup(); }catch(e){} },1200); }
+}
+function sc2After(){
+  try{ if(document.querySelector('#panel-scout.active'))sc2ScoutBox(); }catch(e){ console.warn(e); }
+  try{ if(document.querySelector('#panel-kaderplan.active'))sc2PlanBox(); }catch(e){ console.warn(e); }
+  try{ if(document.querySelector('#panel-radar.active'))rdRender(); }catch(e){}
+  try{ sc2HomeCard(); }catch(e){}
+  try{ if(typeof vrHomeCard==='function')vrHomeCard(); }catch(e){}   // Übersicht: weggeklickte Spieler verschwinden sofort
+  try{ sc2JobPopup(); }catch(e){ console.warn(e); }
+}
+function sc2Realtime(){
+  if(SC2.rt||!SVB.sb.channel)return; SC2.rt=true;
+  try{ SVB.sb.channel('sc2').on('postgres_changes',{event:'INSERT',schema:'public',table:'meldungen'},()=>sc2Load(true))
+      .on('postgres_changes',{event:'UPDATE',schema:'public',table:'scout_jobs'},()=>sc2Load(true)).subscribe(); }catch(e){}
+}
+
+/* ---------- Bedarf & Relevanz ---------- */
+function sc2Bedarf(pos){ return SC2.bedarf.find(b=>b.pos===pos)||null; }
+function sc2Vorschlag(pos){
+  const own=sc2Own().filter(p=>sc2Pos(p)===pos), soll=(sc2Bedarf(pos)||{}).soll??SC2_SOLL[pos], ist=own.length, alt=own.filter(p=>(sc2Age(p)||0)>=31).length;
+  if(ist<soll-1)return {prio:'hoch',horizont:'sofort',why:`${ist} von ${soll} · es fehlen Spieler`};
+  if(ist<soll)return {prio:'mittel',horizont:'sommer',why:`${ist} von ${soll} · eine Lücke`};
+  if(alt&&ist-alt<soll)return {prio:'mittel',horizont:'langfristig',why:`${alt} Spieler 31+ · Nachfolge planen`};
+  if(ist>soll)return {prio:'kein',horizont:'sommer',why:`${ist} im Kader: mehr als genug`};
+  return {prio:'niedrig',horizont:'langfristig',why:`${ist} von ${soll} · besetzt`};
+}
+function sc2Need(pos){ if(!pos)return 1.5; const b=sc2Bedarf(pos); const w={hoch:3,mittel:2,niedrig:1,kein:0}; return b?w[b.prio]:{hoch:3,mittel:2,niedrig:1,kein:0.4}[sc2Vorschlag(pos).prio]; }
+function sc2NeedOf(p){ const pos=sc2Pos(p); if(!pos)return 1.5; let n=sc2Need(pos); if(p.pos2&&SC2_PN[p.pos2])n=Math.max(n,sc2Need(p.pos2)); const b=sc2Bedarf(pos); if(!(b&&b.prio==='kein'))(SC2_NAH[pos]||[]).forEach(x=>n=Math.max(n,sc2Need(x)*0.6)); return n; }  // „Kein Bedarf“ gilt – verwandte Positionen retten es nicht
+function sc2Score(r){
+  const p=r.player_id&&trP(r.player_id); if(!p||p.own)return r.typ==='team'?-1:0;
+  const need=sc2NeedOf(p); if(need<=0)return 0;
+  const w=(r.data&&r.data.w)||50, ai=r.ai&&r.ai.score!=null?r.ai.score:null, lvl={hoch:1.2,mittel:1,info:0.5}[r.lvl]||1;
+  let s=need*(0.6+w/100)*lvl*(ai!=null?0.5+ai/100:1)*20;
+  if(SC2.follow.has(p.id))s+=10; if(p.star)s+=6;
+  return Math.round(s);
+}
+function sc2Relevant(rows,n){ return rows.filter(r=>r.player_id&&!sc2No(r.player_id)&&!(trP(r.player_id)||{}).own).map(r=>({r,s:sc2Score(r)})).filter(x=>x.s>0)
+  .sort((a,b)=>b.s-a.s).filter((x,i,a)=>a.findIndex(y=>y.r.player_id===x.r.player_id)===i).slice(0,n||5); }
+
+/* ---------- Entscheidungen je Spieler ---------- */
+function sc2Btns(p,compact){
+  if(!p||p.own)return ''; const C=crmOf(p), f=SC2.follow.has(p.id), no=C.s==='no';
+  if(no)return `<div class="sc2b${compact?' sm':''}" data-sc2p="${svEsc(p.id)}"><span class="sc2no">🚫 Kein Interesse, wird nicht mehr gemeldet</span><button type="button" data-sc2="undo">Rückgängig</button></div>`;
+  return `<div class="sc2b${compact?' sm':''}" data-sc2p="${svEsc(p.id)}">
+    <button type="button" class="${p.star?'on':''}" data-sc2="star" title="Merkliste">⭐${compact?'':' Merkliste'}</button>
+    <button type="button" class="${f?'on':''}" data-sc2="follow" title="Spieltag für Spieltag auf dem Laufenden">🔔${compact?'':f?' Beobachtet':' Beobachten'}</button>
+    <button type="button" data-sc2="no" title="Kein Interesse, nie wieder melden">🚫${compact?'':' Kein Interesse'}</button>
+    <button type="button" data-sc2="job" title="Großen Scouting-Bericht erstellen">🔎${compact?'':' KI-Bericht'}</button></div>`;
+}
+function sc2Wire(root,after){
+  (root||document).querySelectorAll('[data-sc2p] [data-sc2]').forEach(b=>b.onclick=async e=>{ e.stopPropagation(); const pid=b.closest('[data-sc2p]').dataset.sc2p, p=trP(pid); if(!p)return; const k=b.dataset.sc2;
+    try{
+      if(k==='star'){ const on=!p.star; crmSet(p.id,{f:on?1:undefined}); try{crmApply();}catch(x){} kToast(on?'⭐ '+p.name+' auf der Merkliste':'Von der Merkliste genommen'); }
+      if(k==='follow'){ if(SC2.follow.has(p.id)){ const {error}=await SVB.sb.from('scout_follow').delete().eq('player_id',p.id); if(error)throw error; SC2.follow.delete(p.id); kToast('🔕 '+p.name+' nicht mehr beobachtet'); }
+        else { const {error}=await SVB.sb.from('scout_follow').insert({player_id:p.id}); if(error)throw error; SC2.follow.add(p.id); kToast('👁 '+p.name+' ist in deinem Blickfeld. Montags kommt dein Wochenbericht.'); } }
+      if(k==='no'){ crmSet(p.id,{s:'no'}); try{crmApply();}catch(x){} if(SC2.follow.has(p.id)){ await SVB.sb.from('scout_follow').delete().eq('player_id',p.id); SC2.follow.delete(p.id); } kToast('🚫 '+p.name+' · keine Meldungen mehr'); }
+      if(k==='undo'){ crmSet(p.id,{s:undefined}); try{crmApply();}catch(x){} kToast('↩️ '+p.name+' wird wieder gemeldet'); }
+      if(k==='job'){ await sc2JobStart({art:'spieler',player_id:p.id}); }
+    }catch(x){ kToast('⚠️ '+(x.message||x)); }
+    if(after)after(); else sc2After(); });
+}
+// Radar: jede Meldung bekommt die Entscheidungsknöpfe, „Kein Interesse“ verschwindet
+{ const _ri=rdItem; rdItem=function(r){ const p0=r&&r.player_id&&trP(r.player_id); if(p0&&!p0.own&&sc2No(p0.id))return '';   // Kein Interesse: Meldung verschwindet überall
+  const h=_ri.apply(this,arguments); const p=r.player_id&&trP(r.player_id); return p&&!p.own?h.replace(/<\/div>\s*$/,'')+sc2Btns(p,true)+'</div>':h; }; }
+{ const _rr=rdRender; rdRender=function(){ const all=VR.radar, hid=all.filter(r=>sc2No(r.player_id)).length; VR.radar=all.filter(r=>!sc2No(r.player_id));
+  try{ _rr.apply(this,arguments); } finally{ VR.radar=all; }
+  const P=document.getElementById('panel-radar'); if(!P)return; sc2Wire(P,()=>rdRender());
+  if(!P.querySelector('#sc2Rel')&&VR.rf==='alle'){ const R=sc2Relevant(VR.radar.filter(r=>r.lvl!=='info'),5); const tabs=P.querySelector('.rdf');
+    if(R.length&&tabs)tabs.insertAdjacentHTML('afterend',`<div class="card sc2rel" id="sc2Rel"><h3 class="trh">${SVI('target')} Für euch am wichtigsten <small>nach Bedarf & Einschätzung</small></h3>${R.map(x=>rdItem(x.r)).join('')}</div>`); sc2Wire(P,()=>rdRender());
+    P.querySelectorAll('#sc2Rel [data-svp]').forEach(x=>x.onclick=()=>openModal(x.dataset.svp)); }
+  if(hid)P.insertAdjacentHTML('beforeend',`<div class="note">${hid} Meldung${hid>1?'en':''} ausgeblendet (Kein Interesse).</div>`); }; }
+// Spielerprofil: Entscheidungsleiste
+{ const _om=openModal; openModal=function(id){ const r=_om.apply(this,arguments); try{ const p=trP(id); const M=document.getElementById('modal'); if(p&&!p.own&&M&&canScout()&&!M.querySelector('.sc2prof')){
+    const d=document.createElement('div'); d.className='sc2prof'; d.innerHTML=sc2Btns(p,false); const bar=M.querySelector('#crmbar'); if(bar)bar.before(d); else { const h=M.querySelector('.mhead'); if(h)h.after(d); else M.prepend(d); }
+    const redraw=()=>{ d.innerHTML=sc2Btns(trP(id),false); sc2Wire(d,redraw); }; sc2Wire(d,redraw); } }catch(e){ console.warn(e); } return r; }; }
+
+/* ---------- Scouting-Seite: Meldungen, Beobachtet, Aufträge ---------- */
+function sc2Offen(){
+  const owner=SVU?.id,cutoff=typeof hzSicht==='function'&&hzSicht()==='leitung'?Date.now()-7*86400000:null;
+  return SC2.meld.filter(m=>owner&&m.user_id===owner&&!m.gelesen_at&&
+    (cutoff===null||Date.parse(m.created_at)>=cutoff)&&
+    !(m.data?.erledigt&&['zugang','spielerstart','jugendfreigabe'].includes(m.data.typ)));
+}
+function sc2Aufgabe(m){
+  return ['spielerstart','zugang','jugendfreigabe','p696_pruefung'].includes(m.data?.typ);
+}
+window.addEventListener('sv-news-read',event=>{
+  if(!event.owner||event.owner!==SVU?.id||!Array.isArray(event.readIds))return;
+  const ids=new Set(event.readIds.map(String));
+  if(SC2.pending?.owner===event.owner)for(const id of ids)SC2.pending.read.add(id);
+  let changed=false;
+  for(const m of SC2.meld)if(m.user_id===event.owner&&!m.gelesen_at&&ids.has(String(m.id))){
+    m.gelesen_at=new Date().toISOString();changed=true;
+  }
+  if(changed){
+    if(document.querySelector('#panel-scout.active'))sc2ScoutBox();
+    sc2HomeCard();
+  }
+});
+async function sc2Quittieren(owner,rows){
+  if(!owner||owner!==SVU?.id||!canScout()||!rows.length)return;
+  const readIds=rows.map(m=>m.id);
+  try{
+    const result=await SVB.sb.rpc('meldungen_gelesen',{p_ids:readIds});
+    if(result?.error||!Number.isInteger(result?.data))throw Error();
+  }catch{
+    if(owner===SVU?.id&&typeof kToast==='function')kToast('Lesestatus konnte nicht gespeichert werden.');
+    return;
+  }
+  if(owner===SVU?.id&&canScout())window.dispatchEvent(Object.assign(new Event('sv-news-read'),{owner,readIds}));
+}
+function sc2ScoutBox(){
+  const P=document.getElementById('panel-scout'); if(!P||!canScout())return;
+  let el=document.getElementById('sc2Box'); if(!el){ el=document.createElement('div'); el.id='sc2Box'; const s=document.getElementById('rdStrip'); if(s)s.after(el); else P.prepend(el); }
+  const unread=sc2Offen(),visible=unread.slice(0,6),owner=SVU.id,F=[...SC2.follow].map(trP).filter(Boolean), J=SC2.jobs.slice(0,6);
+  const last=pid=>SC2.meld.find(m=>m.player_id===pid&&m.art==='scout_update');
+  el.innerHTML=`${unread.length?`<div class="card sc2meld"><div class="svc-h"><h3>${SVI('bell')} Neu für dich <span class="pill on">${unread.length}</span></h3>${visible.some(m=>!sc2Aufgabe(m))?'<button class="btn ghost sm" id="sc2Read" aria-label="Sichtbare Hinweise als gelesen markieren">Hinweise gelesen</button>':''}</div>
+      ${visible.map(m=>`<div class="sc2m" data-m="${m.id}"><b>${svEsc(m.titel)}</b><span>${svEsc(m.text||'')}</span><small>${new Date(m.created_at).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small></div>`).join('')}</div>`:''}
+    <div class="vrgrid"><div class="card"><div class="svc-h"><h3>${SVI('eye')} Beobachtet <small>${F.length}</small></h3></div>
+      ${F.length?F.map(p=>{ const m=last(p.id), c=p.cur||{}; return `<div class="sc2f" data-sc2open="${svEsc(p.id)}"><span class="tra-av">${avaHtml(p)}</span><div><b>${svEsc(p.name)}</b><span>${svEsc(m?m.text:(c.spiele!=null?`${c.tore||0} Tore in ${c.spiele} Spielen · ${c.club||p.club}`:p.club||''))}</span></div></div>`; }).join('')
+        :'<div class="note">Noch niemand. Tipp bei einem Spieler auf 🔔, dann kommt nach jedem Spieltag ein kurzes Update, wie er performt.</div>'}</div>
+    <div class="card"><div class="svc-h"><h3>${SVI('search')} KI-Aufträge</h3><button class="btn sm" id="sc2New">${SVI('plus')} Neuer Auftrag</button></div>
+      ${J.length?J.map(j=>`<div class="sc2j s-${j.status}" data-job="${j.id}"><b>${svEsc(j.titel||'Auftrag')}</b><span>${{wartet:'⏳ wartet',laeuft:'⚙️ läuft …',fertig:'✓ fertig',fehler:'⚠️ '+svEsc(j.fehler||'Fehler')}[j.status]} · ${new Date(j.created_at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}</span></div>`).join('')
+        :'<div class="note">„Scout mir den Spieler X“ oder „Wir brauchen einen Torwart“, die Suche läuft im Hintergrund, du bekommst eine Meldung, sobald sie fertig ist.</div>'}
+      <div class="btnrow" style="margin-top:10px"><button class="btn ghost sm" id="sc2Exp">${SVI('download')} Scouting-Bericht (PDF/Excel)</button></div></div></div>`;
+  const rd=document.getElementById('sc2Read');
+  if(rd)rd.onclick=async()=>{
+    if(rd.disabled||!rd.isConnected)return;
+    rd.disabled=true;
+    try{await sc2Quittieren(owner,visible.filter(m=>!sc2Aufgabe(m)))}
+    finally{rd.disabled=false}
+  };
+  el.querySelectorAll('[data-m]').forEach(x=>x.onclick=()=>{
+    if(!x.isConnected||owner!==SVU.id||!canScout())return;
+    const m=visible.find(y=>String(y.id)===x.dataset.m);
+    if(!m)return;
+    if(m.data?.job)sc2JobView(m.data.job);
+    else if(m.player_id&&m.art==='scout_update')openModal(m.player_id);
+    else return typeof svMeldungZeigen==='function'&&svMeldungZeigen([m.id]);
+    void sc2Quittieren(owner,[m]);
+  });
+  el.querySelectorAll('[data-sc2open]').forEach(x=>x.onclick=()=>openModal(x.dataset.sc2open));
+  el.querySelectorAll('[data-job]').forEach(x=>x.onclick=()=>sc2JobView(x.dataset.job));
+  document.getElementById('sc2New').onclick=()=>sc2JobNew();
+  document.getElementById('sc2Exp').onclick=()=>sxExport('scouting');
+}
+function sc2HomeCard(){
+  const host=document.getElementById('vrHome')||document.getElementById('svAct'); if(!host||!canScout())return;
+  let el=document.getElementById('sc2Home'); const U=sc2Offen();
+  if(!U.length){ if(el)el.remove(); return; }
+  if(!el){ el=document.createElement('div'); el.id='sc2Home'; host.before(el); }
+  el.innerHTML=`<div class="card kbhome" data-sc2h><div><span class="trpill">${SVI('bell')} ${U.every(m=>/^scout_/.test(m.art))?'Scouting':'Meldungen'}</span><b>${U.length===1?svEsc(U[0].titel):U.length+' neue Meldungen'}</b><small>${svEsc(U.length===1?(U[0].text||''):U.slice(0,2).map(m=>m.titel).join(' · '))}</small></div></div>`;
+  el.querySelector('[data-sc2h]').onclick=()=>{ if(U[0].user_id!==SVU?.id||!canScout())return; if(typeof svMeldungZeigen==='function')svMeldungZeigen(U.slice(0,10).map(m=>m.id)); else goTab('scout'); };   // Tipp zeigt genau diese Meldungen
+}
+
+/* ---------- KI-Aufträge ---------- */
+async function sc2JobStart(o){
+  const {data:id,error}=await SVB.sb.rpc('scout_job_neu',{p_art:o.art,p_player:o.player_id||null,p_pos:o.pos||null,p_saison:o.saison||null,p_frage:o.frage||null});
+  if(error)throw new Error(error.message);
+  SVB.sb.functions.invoke('scout-auftrag',{body:{job:id}}).then(()=>setTimeout(()=>sc2Load(true),1500)).catch(()=>{});
+  kToast('🔎 Auftrag läuft: du bekommst eine Meldung, sobald der Bericht fertig ist'); await sc2Load(true); return id;
+}
+function sc2JobNew(pre){
+  const P=pre||{};
+  svModal(`<div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('search')}</div><div><h2 style="margin:0">KI-Scouting-Auftrag</h2><div class="msub">Läuft im Hintergrund: Meldung, sobald fertig</div></div></div>
+    <div class="trtabs" id="sc2Art"><button class="${P.pos?'':'on'}" data-a="spieler">Einen Spieler scouten</button><button class="${P.pos?'on':''}" data-a="position">Position besetzen</button></div>
+    <div id="sc2Form"></div>`);
+  let art=P.pos?'position':'spieler', sel=P.player_id||null;
+  const draw=()=>{ const F=document.getElementById('sc2Form'); if(!F)return;
+    if(art==='spieler'){ F.innerHTML=`<input class="search" id="sc2Q" placeholder="Spieler suchen (Name oder Verein) …" autocomplete="off"><div class="sc2pick" id="sc2Pick"></div>
+      <div class="field"><label>Worauf besonders achten? (optional)</label><input id="sc2Fr" maxlength="300" placeholder="z.B. Passt er als Linksfuß in unsere Viererkette?"></div>
+      <div class="btnrow sbact"><button class="btn" id="sc2Go" disabled>Bericht erstellen</button></div>`;
+      const list=q=>{ const n=TRC.N?TRC.N(q):String(q).toLowerCase(); const L=players.filter(p=>svScoutInScope(p)&&!p.own&&(!n||(TRC.N?TRC.N(p.name+' '+(p.club||'')):(p.name+' '+p.club).toLowerCase()).includes(n))).slice(0,8);
+        document.getElementById('sc2Pick').innerHTML=L.map(p=>`<button type="button" class="${sel===p.id?'on':''}" data-pp="${svEsc(p.id)}"><b>${svEsc(p.name)}</b><small>${svEsc((p.cur&&p.cur.club)||p.club||'')} · ${svEsc(sc2PN(p))}</small></button>`).join('')||'<div class="note">Kein Treffer.</div>';
+        document.querySelectorAll('#sc2Pick [data-pp]').forEach(b=>b.onclick=()=>{ sel=b.dataset.pp; document.getElementById('sc2Go').disabled=false; list(document.getElementById('sc2Q').value); }); };
+      const q=document.getElementById('sc2Q'); if(sel){ const p=trP(sel); q.value=p?p.name:''; document.getElementById('sc2Go').disabled=false; } list(q.value); q.oninput=()=>list(q.value);
+      document.getElementById('sc2Go').onclick=async()=>{ try{ await sc2JobStart({art:'spieler',player_id:sel,frage:document.getElementById('sc2Fr').value.trim()}); closeOverlay(); }catch(e){ kToast('⚠️ '+e.message); } };
+    } else {
+      const S=sc2Seasons();
+      F.innerHTML=`<div class="chips" id="sc2Pos">${SC2_POS.map(([k,t])=>`<button type="button" class="pchip${(P.pos||'TW')===k?' on':''}" data-pos="${k}">${t}</button>`).join('')}</div>
+        <div class="chips" id="sc2Sai">${S.map((s,i)=>`<button type="button" class="pchip${(P.saison||S[1])===s?' on':''}" data-sai="${s}">Saison ${sc2SN(s)}</button>`).join('')}</div>
+        <div class="field"><label>Was brauchen wir genau? (optional)</label><input id="sc2Fr" maxlength="300" placeholder="z.B. jung, Linksfuß, aus der Region"></div>
+        <div class="btnrow sbact"><button class="btn" id="sc2Go">Suche starten</button></div>`;
+      F.querySelectorAll('[data-pos]').forEach(b=>b.onclick=()=>{ F.querySelectorAll('[data-pos]').forEach(x=>x.classList.toggle('on',x===b)); });
+      F.querySelectorAll('[data-sai]').forEach(b=>b.onclick=()=>{ F.querySelectorAll('[data-sai]').forEach(x=>x.classList.toggle('on',x===b)); });
+      document.getElementById('sc2Go').onclick=async()=>{ const pos=F.querySelector('[data-pos].on').dataset.pos, sai=F.querySelector('[data-sai].on').dataset.sai;
+        try{ await sc2JobStart({art:'position',pos,saison:sai,frage:document.getElementById('sc2Fr').value.trim()}); closeOverlay(); }catch(e){ kToast('⚠️ '+e.message); } };
+    } };
+  document.querySelectorAll('#sc2Art [data-a]').forEach(b=>b.onclick=()=>{ art=b.dataset.a; document.querySelectorAll('#sc2Art [data-a]').forEach(x=>x.classList.toggle('on',x===b)); draw(); });
+  draw();
+}
+function sc2PN(p){ const x=sc2Pos(p); return x?SC2_PN[x]:(p.pos||'?'); }
+async function sc2JobView(id){
+  let j=SC2.jobs.find(x=>x.id===id); if(!j){ const {data}=await SVB.sb.from('scout_jobs').select('*').eq('id',id).maybeSingle(); j=data; } if(!j)return kToast('Auftrag nicht gefunden');
+  const e=j.ergebnis;
+  if(j.status!=='fertig'||!e){ svModal(`<div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('search')}</div><div><h2 style="margin:0">${svEsc(j.titel||'Auftrag')}</h2><div class="msub">${{wartet:'Wartet auf den Start',laeuft:'Läuft gerade …',fehler:'Nicht geklappt: '+svEsc(j.fehler||'')}[j.status]||''}</div></div></div>
+    <div class="btnrow sbact">${j.status==='fehler'?'<button class="btn" id="sc2Retry">Nochmal versuchen</button>':''}<button class="btn ghost" id="sc2Cl">Schließen</button></div>`);
+    const rt=document.getElementById('sc2Retry'); if(rt)rt.onclick=()=>{ SVB.sb.functions.invoke('scout-auftrag',{body:{job:j.id}}); closeOverlay(); kToast('🔎 Läuft nochmal'); };
+    document.getElementById('sc2Cl').onclick=()=>closeOverlay(); return; }
+  const ki=e.ki, st=e.saison||{};
+  const sec=(t,h)=>h?`<div class="sbsec"><h4>${t}</h4>${h}</div>`:'';
+  const body=e.art==='spieler'?`
+    ${ki?`<div class="sc2ki u-${svEsc(ki.urteil)}"><b>KI-Urteil: ${svEsc(ki.urteil)} · ${ki.score}/100</b><p>${svEsc(ki.fazit)}</p>${(ki.staerken||[]).length?`<div><b>Stärken:</b> ${ki.staerken.map(svEsc).join(' · ')}</div>`:''}${(ki.risiken||[]).length?`<div><b>Risiken:</b> ${ki.risiken.map(svEsc).join(' · ')}</div>`:''}${ki.ansprache?`<div><b>Ansprache:</b> ${svEsc(ki.ansprache)}</div>`:''}</div>`
+      :`<div class="note">${svEsc(e.ki_hinweis||'Bericht aus unseren Daten.')}</div>`}
+    <div class="trkpi"><div><b>${st.tore??'–'}</b><span>Tore</span></div><div><b>${st.spiele??'–'}</b><span>Spiele</span></div><div><b>${st.platz?st.platz+'.':'–'}</b><span>Tabelle${st.teams?' / '+st.teams:''}</span></div><div><b>${e.realismus?e.realismus.w:'–'}</b><span>Realismus</span></div></div>
+    ${sec('Aus unseren Daten',`${(e.fazit.plus||[]).map(x=>`<div class="sc2plus">＋ ${svEsc(x)}</div>`).join('')}${(e.fazit.minus||[]).map(x=>`<div class="sc2minus">－ ${svEsc(x)}</div>`).join('')}${(e.realismus&&e.realismus.f||[]).map(x=>`<div class="sc2info">• ${svEsc(x)}</div>`).join('')}`)}
+    ${sec('Spieltag für Spieltag',(e.verlauf||[]).filter(v=>v.spiele).length?`<div class="sc2verl">${e.verlauf.filter(v=>v.spiele).map(v=>`<div title="${svEsc(v.stand)}"><i style="height:${Math.min(100,v.tore*34+6)}%"></i><small>${v.tore}</small></div>`).join('')}</div>`:'')}
+    ${sec('Team',e.team?`${svEsc(e.verein||'')} · Platz ${e.team.platz}, ${e.team.punkte} Punkte, ${e.team.tore}:${e.team.gegentore} Tore nach ${e.team.spiele} Spielen`:'')}
+    ${sec('Unsere Notizen',e.crm&&(e.crm.notiz||e.crm.wechselchance||e.crm.kontaktiert)?`${e.crm.wechselchance?'Wechselchance '+e.crm.wechselchance+'/4 · ':''}${e.crm.kontaktiert?'kontaktiert'+(e.crm.letzter_kontakt?' ('+TRC.fmt(e.crm.letzter_kontakt)+')':'')+' · ':''}${svEsc(e.crm.notiz||'')}`:'')}
+    ${sec('Unsere '+svEsc(e.pos_name||''),(e.eigene||[]).length?(e.eigene||[]).map(x=>`${svEsc(x.name)}${x.alter?' ('+x.alter+')':''}`).join(', '):'Niemand: Lücke!')}
+    ${sec('Ähnliche Spieler',(e.aehnliche||[]).map(x=>`<div class="sc2f" data-sc2open="${svEsc(x.id)}"><div><b>${svEsc(x.name)}</b><span>${svEsc(x.verein||'')} · ${svEsc(x.liga||'')} · ${x.tore??'–'} Tore in ${x.spiele??'–'}</span></div></div>`).join(''))}
+    ${ki&&(ki.naechste_schritte||[]).length?sec('Nächste Schritte',ki.naechste_schritte.map(x=>`<div>→ ${svEsc(x)}</div>`).join('')):''}
+    ${ki&&(ki.quellen||[]).length?sec('Quellen',ki.quellen.map(u=>`<a href="${svEsc(u)}" target="_blank" rel="noopener">${svEsc(u.replace(/^https:\/\/(www\.)?/,'').slice(0,60))}</a>`).join('<br>')):''}
+    ${sc2Btns(trP(e.player_id),false)}`
+  :`${ki?`<div class="sc2ki"><b>KI-Einschätzung</b><p>${svEsc(ki.kommentar)}</p>${(ki.top||[]).map(t=>{ const k=(e.kandidaten||[]).find(x=>x.id===t.id); return k?`<div>🥇 <b>${svEsc(k.name)}</b> · ${svEsc(t.begruendung)}</div>`:''; }).join('')}</div>`:`<div class="note">${svEsc(e.ki_hinweis||'Vorschläge aus unseren Daten.')}</div>`}
+    ${sec('Unser Kader auf der Position',(e.eigene||[]).length?(e.eigene||[]).map(x=>`${svEsc(x.name)}${x.alter?' ('+x.alter+')':''}`).join(', '):'Niemand!')}
+    ${sec(`Kandidaten <small>${e.geprueft} geprüft · ohne „Kein Interesse“</small>`,(e.kandidaten||[]).map(k=>`<div class="sc2k"><div class="sc2k-h" data-sc2open="${svEsc(k.id)}"><b>${svEsc(k.name)}</b><em>${k.score}</em></div><span>${svEsc(k.verein||'')} · ${svEsc(k.liga||'')}${k.alter?' · '+k.alter+' J.':''}${k.km!=null?' · '+k.km+' km':''} · ${k.tore} Tore/${k.spiele} Sp.</span><small>${(k.gruende||[]).map(svEsc).join(' · ')}</small>
+      <div class="btnrow">${sc2Btns(trP(k.id),true)}${j.saison?`<button class="btn ghost sm" data-plan="${svEsc(k.id)}">＋ Saison ${sc2SN(j.saison)}</button>`:''}</div></div>`).join('')||'Keine passenden Kandidaten gefunden.')}`;
+  svModal(`<div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('search')}</div><div><h2 style="margin:0">${svEsc(j.titel)}</h2><div class="msub">${e.art==='spieler'?svEsc([e.pos_name,e.alter?e.alter+' J.':'',e.verein,e.liga].filter(Boolean).join(' · ')):'Bedarf: '+svEsc(e.bedarf?e.bedarf.prio+' · '+e.bedarf.horizont:'nicht festgelegt')} · ${new Date(j.done_at||j.created_at).toLocaleDateString('de-DE')}</div></div></div>
     <div class="sc2jv">${body}</div>
     <div class="btnrow sbact"><button class="btn" id="sc2JExp">${SVI('download')} Als PDF/Excel teilen</button>${e.art==='spieler'?`<button class="btn ghost" id="sc2JProf">Spielerprofil</button>`:''}<button class="btn ghost" id="sc2JCl">Schließen</button></div>`);
   const M=document.getElementById('modal'); sc2Wire(M,()=>sc2JobView(id));

@@ -577,6 +577,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1187',v:'0.99.1187',datum:'2027-01-01',titel:'Scouting',kurz:'Hinweise',punkte:[{t:'Die Sammelaktion gilt nur für sichtbare Hinweise. Offene Freigaben bleiben erhalten.',r:'leitung'}]},
+  {id:'0.99.1186',v:'0.99.1186',datum:'2027-01-01',titel:'Run Club',kurz:'Drei Könige',punkte:[{t:'Am 6. Januar wartet eine Überraschung im Mörlini.',r:'team'}]},
   {id:'0.99.1185',v:'0.99.1185',datum:'2027-01-01',titel:'Run Club',kurz:'Mitteilungen',punkte:[{t:'Ein angetippter Hinweis öffnet sich, sobald du das aktuelle Untermenü schließt.',r:'team'}]},
   {id:'0.99.1184',v:'0.99.1184',datum:'2027-01-01',titel:'Run Club',kurz:'Sonderkarten',punkte:[{t:'An Neujahr und am 6. Januar erinnert dich der Run Club an die Sonderkarte, wenn sie dir noch fehlt.',r:'team'}]},
   {id:'0.99.1183',v:'0.99.1183',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Deine Messwerte',punkte:[{t:'Tippe bei Schlaf oder Ruhepuls auf einen Balken. Den Vergleich findest du direkt unter deinem Wert.',r:'team'}]},

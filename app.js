@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1185', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1187', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -7849,15 +7849,23 @@ function sc2Ist(pos){ return sc2Own().filter(p=>sc2Pos(p)===pos).length; }
 
 /* ---------- Laden ---------- */
 async function sc2Load(force){
-  if(!canScout()||(SC2.loading)||(SC2.loaded&&!force))return; SC2.loading=true;
+  const owner=SVU?.id;
+  if(!owner||!canScout()||SC2.pending?.owner===owner||(SC2.loaded&&SC2.owner===owner&&!force))return;
+  const pending=SC2.pending={owner,read:new Set()};
+  SC2.loading=true;
+  const current=()=>SC2.pending===pending&&SVU?.id===owner&&canScout();
   try{
     const since=new Date(Date.now()-60*864e5).toISOString();
     const [f,b,pl,j,m]=await Promise.all([SVB.sb.from('scout_follow').select('player_id,created_at,last_stand'),SVB.sb.from('kader_bedarf').select('*'),SVB.sb.from('saison_plan').select('*'),
-      SVB.sb.from('scout_jobs').select('*').gte('created_at',since).order('created_at',{ascending:false}).limit(40),SVB.sb.from('meldungen').select('*').order('created_at',{ascending:false}).limit(60)]);
+      SVB.sb.from('scout_jobs').select('*').gte('created_at',since).order('created_at',{ascending:false}).limit(40),SVB.sb.from('meldungen').select('*').eq('user_id',owner).order('created_at',{ascending:false}).limit(60)]);
+    if(!current())return;
+    for(const row of m.data||[])if(pending.read.has(String(row.id)))row.gelesen_at ||= new Date().toISOString();
+    SC2.owner=owner;
     SC2.follow=new Set((f.data||[]).map(x=>x.player_id)); SC2.bedarf=b.data||[]; SC2.plan=pl.data||[]; SC2.jobs=j.data||[]; SC2.meld=(m.data||[]).filter(x=>x.data?.typ!=='zugang' || (!x.data.erledigt && !(typeof zgErledigt!=='undefined' && zgErledigt.has(x.data.anfrage))));
     SC2.loaded=true;
-  }catch(e){ console.warn('Scouting',e); SC2.loaded=true; }
-  SC2.loading=false; sc2After();
+  }catch(e){ if(!current())return;console.warn('Scouting',e);SC2.loaded=false; }
+  finally{if(SC2.pending===pending){SC2.pending=null;SC2.loading=false}}
+  sc2After();
   // 0.99.55: Briefing nach dem ersten vollständigen Laden anbieten, nicht nur wenn der Zufall der Ladezeiten es erlaubt (einmal je Seitenaufruf)
   if(!window.__sc2PopTry){ window.__sc2PopTry=1; setTimeout(()=>{ try{ svScoutPopup(); }catch(e){} },1200); }
 }
@@ -7936,13 +7944,47 @@ function sc2Wire(root,after){
     const redraw=()=>{ d.innerHTML=sc2Btns(trP(id),false); sc2Wire(d,redraw); }; sc2Wire(d,redraw); } }catch(e){ console.warn(e); } return r; }; }
 
 /* ---------- Scouting-Seite: Meldungen, Beobachtet, Aufträge ---------- */
+function sc2Offen(){
+  const owner=SVU?.id,cutoff=typeof hzSicht==='function'&&hzSicht()==='leitung'?Date.now()-7*86400000:null;
+  return SC2.meld.filter(m=>owner&&m.user_id===owner&&!m.gelesen_at&&
+    (cutoff===null||Date.parse(m.created_at)>=cutoff)&&
+    !(m.data?.erledigt&&['zugang','spielerstart','jugendfreigabe'].includes(m.data.typ)));
+}
+function sc2Aufgabe(m){
+  return ['spielerstart','zugang','jugendfreigabe','p696_pruefung'].includes(m.data?.typ);
+}
+window.addEventListener('sv-news-read',event=>{
+  if(!event.owner||event.owner!==SVU?.id||!Array.isArray(event.readIds))return;
+  const ids=new Set(event.readIds.map(String));
+  if(SC2.pending?.owner===event.owner)for(const id of ids)SC2.pending.read.add(id);
+  let changed=false;
+  for(const m of SC2.meld)if(m.user_id===event.owner&&!m.gelesen_at&&ids.has(String(m.id))){
+    m.gelesen_at=new Date().toISOString();changed=true;
+  }
+  if(changed){
+    if(document.querySelector('#panel-scout.active'))sc2ScoutBox();
+    sc2HomeCard();
+  }
+});
+async function sc2Quittieren(owner,rows){
+  if(!owner||owner!==SVU?.id||!canScout()||!rows.length)return;
+  const readIds=rows.map(m=>m.id);
+  try{
+    const result=await SVB.sb.rpc('meldungen_gelesen',{p_ids:readIds});
+    if(result?.error||!Number.isInteger(result?.data))throw Error();
+  }catch{
+    if(owner===SVU?.id&&typeof kToast==='function')kToast('Lesestatus konnte nicht gespeichert werden.');
+    return;
+  }
+  if(owner===SVU?.id&&canScout())window.dispatchEvent(Object.assign(new Event('sv-news-read'),{owner,readIds}));
+}
 function sc2ScoutBox(){
   const P=document.getElementById('panel-scout'); if(!P||!canScout())return;
   let el=document.getElementById('sc2Box'); if(!el){ el=document.createElement('div'); el.id='sc2Box'; const s=document.getElementById('rdStrip'); if(s)s.after(el); else P.prepend(el); }
-  const unread=SC2.meld.filter(m=>!m.gelesen_at), F=[...SC2.follow].map(trP).filter(Boolean), J=SC2.jobs.slice(0,6);
+  const unread=sc2Offen(),visible=unread.slice(0,6),owner=SVU.id,F=[...SC2.follow].map(trP).filter(Boolean), J=SC2.jobs.slice(0,6);
   const last=pid=>SC2.meld.find(m=>m.player_id===pid&&m.art==='scout_update');
-  el.innerHTML=`${unread.length?`<div class="card sc2meld"><div class="svc-h"><h3>${SVI('bell')} Neu für dich <span class="pill on">${unread.length}</span></h3><button class="btn ghost sm" id="sc2Read">Alle gelesen</button></div>
-      ${unread.slice(0,6).map(m=>`<div class="sc2m" data-m="${m.id}"><b>${svEsc(m.titel)}</b><span>${svEsc(m.text||'')}</span><small>${new Date(m.created_at).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small></div>`).join('')}</div>`:''}
+  el.innerHTML=`${unread.length?`<div class="card sc2meld"><div class="svc-h"><h3>${SVI('bell')} Neu für dich <span class="pill on">${unread.length}</span></h3>${visible.some(m=>!sc2Aufgabe(m))?'<button class="btn ghost sm" id="sc2Read" aria-label="Sichtbare Hinweise als gelesen markieren">Hinweise gelesen</button>':''}</div>
+      ${visible.map(m=>`<div class="sc2m" data-m="${m.id}"><b>${svEsc(m.titel)}</b><span>${svEsc(m.text||'')}</span><small>${new Date(m.created_at).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small></div>`).join('')}</div>`:''}
     <div class="vrgrid"><div class="card"><div class="svc-h"><h3>${SVI('eye')} Beobachtet <small>${F.length}</small></h3></div>
       ${F.length?F.map(p=>{ const m=last(p.id), c=p.cur||{}; return `<div class="sc2f" data-sc2open="${svEsc(p.id)}"><span class="tra-av">${avaHtml(p)}</span><div><b>${svEsc(p.name)}</b><span>${svEsc(m?m.text:(c.spiele!=null?`${c.tore||0} Tore in ${c.spiele} Spielen · ${c.club||p.club}`:p.club||''))}</span></div></div>`; }).join('')
         :'<div class="note">Noch niemand. Tipp bei einem Spieler auf 🔔, dann kommt nach jedem Spieltag ein kurzes Update, wie er performt.</div>'}</div>
@@ -7950,9 +7992,22 @@ function sc2ScoutBox(){
       ${J.length?J.map(j=>`<div class="sc2j s-${j.status}" data-job="${j.id}"><b>${svEsc(j.titel||'Auftrag')}</b><span>${{wartet:'⏳ wartet',laeuft:'⚙️ läuft …',fertig:'✓ fertig',fehler:'⚠️ '+svEsc(j.fehler||'Fehler')}[j.status]} · ${new Date(j.created_at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}</span></div>`).join('')
         :'<div class="note">„Scout mir den Spieler X“ oder „Wir brauchen einen Torwart“, die Suche läuft im Hintergrund, du bekommst eine Meldung, sobald sie fertig ist.</div>'}
       <div class="btnrow" style="margin-top:10px"><button class="btn ghost sm" id="sc2Exp">${SVI('download')} Scouting-Bericht (PDF/Excel)</button></div></div></div>`;
-  const rd=document.getElementById('sc2Read'); if(rd)rd.onclick=async()=>{ await SVB.sb.rpc('meldungen_gelesen',{p_ids:null}); SC2.meld.forEach(m=>m.gelesen_at=m.gelesen_at||new Date().toISOString()); sc2After(); };
-  el.querySelectorAll('[data-m]').forEach(x=>x.onclick=async()=>{ const m=SC2.meld.find(y=>y.id==x.dataset.m); await SVB.sb.rpc('meldungen_gelesen',{p_ids:[+x.dataset.m]}); if(m)m.gelesen_at=new Date().toISOString();
-    if(m&&m.data&&m.data.job)sc2JobView(m.data.job); else if(m&&m.player_id&&m.art==='scout_update')openModal(m.player_id); else if(m&&typeof svMeldungZeigen==='function')svMeldungZeigen([m.id]); sc2After(); });
+  const rd=document.getElementById('sc2Read');
+  if(rd)rd.onclick=async()=>{
+    if(rd.disabled||!rd.isConnected)return;
+    rd.disabled=true;
+    try{await sc2Quittieren(owner,visible.filter(m=>!sc2Aufgabe(m)))}
+    finally{rd.disabled=false}
+  };
+  el.querySelectorAll('[data-m]').forEach(x=>x.onclick=()=>{
+    if(!x.isConnected||owner!==SVU.id||!canScout())return;
+    const m=visible.find(y=>String(y.id)===x.dataset.m);
+    if(!m)return;
+    if(m.data?.job)sc2JobView(m.data.job);
+    else if(m.player_id&&m.art==='scout_update')openModal(m.player_id);
+    else return typeof svMeldungZeigen==='function'&&svMeldungZeigen([m.id]);
+    void sc2Quittieren(owner,[m]);
+  });
   el.querySelectorAll('[data-sc2open]').forEach(x=>x.onclick=()=>openModal(x.dataset.sc2open));
   el.querySelectorAll('[data-job]').forEach(x=>x.onclick=()=>sc2JobView(x.dataset.job));
   document.getElementById('sc2New').onclick=()=>sc2JobNew();
@@ -7960,11 +8015,11 @@ function sc2ScoutBox(){
 }
 function sc2HomeCard(){
   const host=document.getElementById('vrHome')||document.getElementById('svAct'); if(!host||!canScout())return;
-  let el=document.getElementById('sc2Home'); const U=SC2.meld.filter(m=>!m.gelesen_at);
+  let el=document.getElementById('sc2Home'); const U=sc2Offen();
   if(!U.length){ if(el)el.remove(); return; }
   if(!el){ el=document.createElement('div'); el.id='sc2Home'; host.before(el); }
   el.innerHTML=`<div class="card kbhome" data-sc2h><div><span class="trpill">${SVI('bell')} ${U.every(m=>/^scout_/.test(m.art))?'Scouting':'Meldungen'}</span><b>${U.length===1?svEsc(U[0].titel):U.length+' neue Meldungen'}</b><small>${svEsc(U.length===1?(U[0].text||''):U.slice(0,2).map(m=>m.titel).join(' · '))}</small></div></div>`;
-  el.querySelector('[data-sc2h]').onclick=()=>{ if(typeof svMeldungZeigen==='function')svMeldungZeigen(U.slice(0,10).map(m=>m.id)); else goTab('scout'); };   // Tipp zeigt genau diese Meldungen
+  el.querySelector('[data-sc2h]').onclick=()=>{ if(U[0].user_id!==SVU?.id||!canScout())return; if(typeof svMeldungZeigen==='function')svMeldungZeigen(U.slice(0,10).map(m=>m.id)); else goTab('scout'); };   // Tipp zeigt genau diese Meldungen
 }
 
 /* ---------- KI-Aufträge ---------- */
@@ -21147,6 +21202,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1187',v:'0.99.1187',datum:'2027-01-01',titel:'Scouting',kurz:'Hinweise',punkte:[{t:'Die Sammelaktion gilt nur für sichtbare Hinweise. Offene Freigaben bleiben erhalten.',r:'leitung'}]},
+  {id:'0.99.1186',v:'0.99.1186',datum:'2027-01-01',titel:'Run Club',kurz:'Drei Könige',punkte:[{t:'Am 6. Januar wartet eine Überraschung im Mörlini.',r:'team'}]},
   {id:'0.99.1185',v:'0.99.1185',datum:'2027-01-01',titel:'Run Club',kurz:'Mitteilungen',punkte:[{t:'Ein angetippter Hinweis öffnet sich, sobald du das aktuelle Untermenü schließt.',r:'team'}]},
   {id:'0.99.1184',v:'0.99.1184',datum:'2027-01-01',titel:'Run Club',kurz:'Sonderkarten',punkte:[{t:'An Neujahr und am 6. Januar erinnert dich der Run Club an die Sonderkarte, wenn sie dir noch fehlt.',r:'team'}]},
   {id:'0.99.1183',v:'0.99.1183',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Deine Messwerte',punkte:[{t:'Tippe bei Schlaf oder Ruhepuls auf einen Balken. Den Vergleich findest du direkt unter deinem Wert.',r:'team'}]},
