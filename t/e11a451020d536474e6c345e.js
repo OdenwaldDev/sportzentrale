@@ -210,8 +210,10 @@ function svmViewKommend(B){
         return `<tr><td><b>${svEsc(svmTag(g.d))}</b></td><td>${svEsc(g.zeit||'–')}</td><td>${svEsc(/^FS/.test(g.team)?'Freundschaftsspiel':g.team==='POKAL'?'Pokal':'Liga')}</td>
           <td><b>${g.heim?'vs':'@'} ${svEsc(g.gegner||'?')}</b></td><td>${svEsc(g.wb)}${g.st?' · '+svEsc(g.st)+'. Spieltag':''}</td>
           <td>${f?(f.n?`<span class="warn" title="${svEsc(f.names.join(', '))}">${f.n}</span>`:'0'):'–'}</td><td><i class="src50 i">${svEsc(g.q)}</i></td></tr>`; }).join('')}</tbody></table></div>`
-      :`<p class="note">${lade?'Lade Spielplan …':'Keine bevorstehenden Spiele gefunden. Der FuPa-Spielplan kommt mit dem nächsten Abgleich, fussball.de mit dem Spieltag-Abruf.'}</p>`}
-    <p class="note small">Quelle: ${mnCtx()==='1'?'FuPa-Spielplan, ergänzt um fussball.de':'Spielplan von fussball.de'} (auch Freundschaftsspiele, sobald sie dort stehen). „Fehlt“ zählt eingetragene Abwesenheiten und Verletzungen der ${svEsc(mnCtxT())} an diesem Tag, die Namen stehen beim Überfahren.</p></div>`;
+      :`<p class="note">${lade?'Lade Spielplan …':'Aktuell sind keine Spiele eingetragen.'}</p>`}
+    <details class="mn-spielinfo"><summary>Zum Spielplan</summary>
+      <p class="note small">Quelle: ${mnCtx()==='1'?'FuPa und fussball.de':'fussball.de'}.${L.length?' „Fehlt“ zählt Abwesenheiten und Verletzungen am Spieltag.':''}</p>
+    </details></div>`;
   mnGSeg(B,'gnext');
 }
 MN_VIEWS.gnext=svmViewKommend;
@@ -824,6 +826,9 @@ function svrSubOk(k){
   return r; }; }
 { const _go=sv4Go; sv4Go=function(k){ if(!svrSubOk(k)){ kToast('Dieser Bereich ist für dich nicht freigeschaltet'); return; } return _go.apply(this,arguments); }; }
 { const _tr=trRender; trRender=function(){
+  // Alte Direktziele auf die heutigen Ansichten mit denselben Rechten abbilden.
+  if(TR.view==='kommend')TR.view='gnext';
+  if(TR.view==='abw')TR.view='urlaub';
   if(SVR.loaded&&!svrSubOk('training:'+(TR.view||'home'))){
     const first=Object.keys(SVR_TRV).find(v=>svrSubOk('training:'+v));
     if(!first){ document.getElementById('panel-training')?.replaceChildren(); return; }

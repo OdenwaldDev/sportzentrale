@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1152',v:'0.99.1152',datum:'2027-01-01',titel:'Training und Spiele',kurz:'Mehr Platz auf kleinen Displays.',punkte:[{t:'Ältere Links öffnen wieder die nächsten Spiele und Abwesenheiten. Die Spielauswahl passt auch auf schmale Bildschirme.',r:'team'}]},
   {id:'0.99.1151',v:'0.99.1151',datum:'2027-01-01',titel:'Kontakte und Termine',kurz:'Mehr Schutz beim Kontowechsel.',punkte:[{t:'Offene Kontaktlisten und Terminantworten prüfen, ob du noch mit demselben Konto angemeldet bist.',r:'team'}]},
   {id:'0.99.1150',v:'0.99.1150',datum:'2027-01-01',titel:'Training und Planung',kurz:'Offene Werte beim Kontowechsel ausblenden.',punkte:[{t:'Die Trainingsansicht entfernt Messwerte beim Kontowechsel. Auch die Planung prüft die aktuelle Anmeldung.',r:'team'}]},
   {id:'0.99.1149',v:'0.99.1149',datum:'2027-01-01',titel:'Vereinsarbeit',kurz:'Klarere Werkzeuge und sicherer Kontowechsel.',punkte:[{t:'Im Studio findest du Eventplakat und Fotoserie direkt. Orga und Finanzblick prüfen beim Wechsel die aktuelle Anmeldung.',r:'team'}]},

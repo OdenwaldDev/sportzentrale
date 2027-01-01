@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon-64.png">
-<meta name="app-build" content="beta-0.99.1151">
+<meta name="app-build" content="beta-0.99.1152">
 <title>SV/BSC Sportzentrale</title>
 <script src="vendor/chart.umd.min.js?v=81ffafe13c37" async></script>
 <style>
@@ -3002,6 +3002,12 @@ body.abg-offen{overflow:hidden;}
 #panel-training[data-mn="pflege"] .tract,#panel-training[data-mn="gstat"] .tract{display:none!important;}
 #panel-training[data-mn="urlaub"] .sx50,#panel-training[data-mn="material"] .sx50,#panel-training[data-mn="pflege"] .sx50,#panel-training[data-mn="gstat"] .sx50,
 #panel-training[data-mn="urlaub"] [data-sx50],#panel-training[data-mn="material"] [data-sx50],#panel-training[data-mn="pflege"] [data-sx50],#panel-training[data-mn="gstat"] [data-sx50]{display:none!important;}
+#panel-training .mn-gseg{box-sizing:border-box;max-width:100%;flex-wrap:wrap;gap:3px}
+#panel-training .mn-gseg button{box-sizing:border-box;min-height:44px;min-width:0;flex:1 0 auto;text-align:center;max-width:100%;overflow-wrap:anywhere}
+@media(max-width:480px){
+  #panel-training .mn-gseg{display:flex;width:100%}
+  #panel-training .mn-gseg button{padding-inline:clamp(5px,calc(10vw - 27px),16px)}
+}
 .q50-note{margin:4px 0 12px;}
 
 /* Spieler: Ansichten und Filter */
@@ -3196,6 +3202,22 @@ tr.svq-bad td{color:#fecaca}
 .svz-liste{display:flex;flex-direction:column;gap:2px;margin:6px 0}
 .svz-sp{cursor:pointer}
 .svz .btnrow{margin-top:8px}
+
+#panel-training .mn-spielinfo summary{min-height:44px;align-content:center;cursor:pointer;color:var(--muted,#bdc9c4);font-size:14px}
+
+/* Training: einheitliche Aktionshierarchie, auch in den älteren Werkzeugleisten. */
+body #panel-training :is(.tract button,[data-sx50],[data-tss],[data-tell50],[data-tell80i],[data-f1inj],[data-f1abw],[data-inj80],[data-quick50]){
+  box-sizing:border-box;min-height:44px!important
+}
+body #panel-training.panel button.btn:is([data-tr-new],[data-quick50],[data-inj80],[data-f1inj]){
+  background:#c7dfbb!important;color:#17241e!important;border-color:transparent!important
+}
+body #panel-training.panel button.btn:is([data-f1abw],[data-tell80i],[data-tell50]){
+  background:#34453e!important;color:#f1f5ef!important;border-color:transparent!important
+}
+body #panel-training :is(.mn-spielinfo summary,.mn-gseg button,.tract button,button.btn):focus-visible{
+  outline:2px solid #bbd9b4;outline-offset:1px
+}
 
 /* Beta 0.22 · Mannschaft und Spielerprofil (Lukas) */
 th.kpi-th{text-decoration:underline dotted rgba(148,163,196,.55);text-underline-offset:4px;cursor:help}
@@ -4872,7 +4894,7 @@ a.kbtn{text-decoration:none;display:inline-block}
 
 
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
-<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.1151", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
+<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.1152", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
 <script src="vendor/supabase.js?v=dff1e545f4f3"></script>
 <script src="icons.js?v=6bd060ae6830"></script>
 <script src="boot.js?v=0dddcc865f54"></script>
