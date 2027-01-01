@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1199', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1200', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21254,6 +21254,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1200',v:'0.99.1200',datum:'2027-01-01',titel:'Schlafverlauf',kurz:'Sieben Tage',punkte:[{t:'Auch wenn deine Uhr eine Nacht auslässt, bleiben die folgenden Werte beim richtigen Datum.'}]},
   {id:'0.99.1199',v:'0.99.1199',datum:'2027-01-01',titel:'Vereinskontakte',kurz:'Eigene Karte',punkte:[{t:'Die App lädt die Mobilnummer erst beim Öffnen der eigenen Visitenkarte.'}]},
   {id:'0.99.1198',v:'0.99.1198',datum:'2027-01-01',titel:'Vereinskontakte',kurz:'Kontakt speichern',punkte:[{t:'Die digitalen Visitenkarten der Abteilungsleitung enthalten jetzt auch die Mobilnummer.'}]},
   {id:'0.99.1197',v:'0.99.1197',datum:'2027-01-01',titel:'Vorbereitung',kurz:'Zurück auf den Platz',punkte:[{t:'Die Erste startet im Januar mit einer neuen Trainingsbilanz. Zur nächsten Partie findest du Anpfiff, Treffpunkt und das letzte verfügbare Ergebnis.'}]},
@@ -74770,7 +74771,7 @@ function fwTageszahl(k,n){
 }
 function fwSchlafTage(data,now=new Date()){
  if(!fwAktuelleWoche(data,now))return null;
- return data.days.map((n,i)=>{
+ return Array.from(data.days,(n,i)=>{
   const end=new Date(now);end.setDate(end.getDate()+i-6);end.setHours(12,0,0,0);
   const start=new Date(end);start.setDate(start.getDate()-1);
   const hours=(Math.min(end.getTime(),now.getTime())-start.getTime())/3600000;
@@ -75260,9 +75261,19 @@ function fwDaten(h){
           button.type='button';button.className='fw-day-pick';
           button.setAttribute('aria-pressed',String(i===lastIndex));
           button.setAttribute('aria-label',day+' · '+number.replace('&lt;','<'));
+          button.tabIndex=i===lastIndex?0:-1;
+          button.onkeydown=e=>{
+            if(e.altKey||e.ctrlKey||e.metaKey||!current()||!chart.isConnected)return;
+            const target={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:controls.length-1}[e.key];
+            if(!Number.isInteger(target))return;
+            e.preventDefault();
+            if(!controls[target])return;
+            controls[target].focus({preventScroll:true});
+            controls[target].click();
+          };
           button.onclick=()=>{
             if(!current()||!chart.isConnected)return;
-            controls.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+            controls.forEach((b,j)=>{b.tabIndex=i===j?0:-1;b.setAttribute('aria-pressed',String(i===j))});
             const when=i===6?(k==='sleep'?(new Date().getHours()<12?'Seit gestern Mittag':'Bis heute Mittag'):'Heute bisher'):
               k==='sleep'?'Bis '+day+' · 12 Uhr':day;
             head.innerHTML='<small>'+when+'</small><strong>'+number+'</strong>';
