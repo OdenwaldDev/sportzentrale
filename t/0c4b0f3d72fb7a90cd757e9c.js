@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1163',v:'0.99.1163',datum:'2027-01-01',titel:'Kabine',kurz:'Kabinenlink erneuern',punkte:[{t:'Ein Doppeltipp erzeugt nur einen neuen Link.',r:'team'}]},
   {id:'0.99.1162',v:'0.99.1162',datum:'2027-01-01',titel:'Kabine',kurz:'Persönliche Teamlinks',punkte:[{t:'Mehr Platz für Handynummern und Schutz vor veralteten Antworten beim Dialogwechsel.',r:'team'}]},
   {id:'0.99.1161',v:'0.99.1161',datum:'2027-01-01',titel:'Kasse',kurz:'Teamübersicht teilen',punkte:[{t:'Die Freigabe erscheint nur mit den passenden Rechten.',r:'team'}]},
   {id:'0.99.1160',v:'0.99.1160',datum:'2027-01-01',titel:'Run Club',kurz:'Live-Nähe',punkte:[{t:'Bei einer GPS-Pause verschwinden veraltete Kontakte nach 15 Sekunden.',r:'team'}]},

@@ -180,7 +180,7 @@ function kbBereich(key){
 }
 function kbAbstRecht(){return kbBereich('mannschaft:abstimmungen')}
 function kbAbstLeeren(){
-  KB.linkSession={};
+  KB.linkSession={};KB.linkRequest=null;
   const links=document.getElementById('kbPl');
   if(links){links.replaceChildren();if(links.closest('#overlay.open'))closeOverlay();}
   Object.assign(KB,{polls:[],votes:[],link:null,links:{},_p31all:[],_p31f:null,bot:null,popup:false,pollFehler:true});
@@ -263,7 +263,24 @@ async function kbLoadKern(aktiv=()=>true){
   }catch(e){ if(!aktiv())return;kbKasseLeeren();KB.pollFehler=true;console.warn('Kabine',e); KB.loaded=true; }
 }
 function kbAfter(){ try{ if(document.querySelector('#panel-kabine.active'))kbRender(); }catch(e){ console.warn(e); } try{ kbHomeCard(); }catch(e){} try{ if(!document.querySelector('#panel-kabine.active')){ kbPopup(); kbKassePopup(); } }catch(e){ console.warn(e); } }
-async function kbLink(renew){ if(!kbAbstRecht())throw Error("Keine Freigabe"); const owner=kbKonto(),lauf=KB.lauf;const {data,error}=await SVB.sb.rpc('team_link',{p_new:!!renew}); if(error)throw new Error(error.message); if(!owner||kbKonto()!==owner||lauf!==KB.lauf||!kbAbstRecht())throw Error('Ansicht gewechselt'); KB.link=data; return data; }
+async function kbLink(renew){
+  const owner=kbKonto(),session=KB.linkSession;
+  if(!owner||owner!==KB.owner||!kbAbstRecht())throw Error('Keine Freigabe');
+  const current=()=>owner===kbKonto()&&owner===KB.owner&&session===KB.linkSession&&kbAbstRecht();
+  const prior=KB.linkRequest;
+  if(prior&&prior.owner===owner&&prior.session===session&&(!renew||prior.renew))return prior.promise;
+  if(renew)KB.link=null;
+  const request={owner,session,renew:!!renew};
+  KB.linkRequest=request;
+  request.promise=(async()=>{
+    const {data,error}=await SVB.sb.rpc('team_link',{p_new:!!renew});
+    if(!current()||KB.linkRequest!==request)throw Error('Ansicht gewechselt');
+    if(error||!data)throw Error(error?.message||'Link nicht verfügbar');
+    KB.link=data;
+    return data;
+  })().finally(()=>{if(KB.linkRequest===request)KB.linkRequest=null});
+  return request.promise;
+}
 function kbBase(){ return svBasis(); }
 function kbUrl(poll){ const L=KB.bot&&KB.bot.link_url; if(L&&L!==kbBase()&&KB.link)return L+encodeURIComponent(KB.link)+(poll?'#a='+poll:'');
   return kbBase()+'team.html#k='+encodeURIComponent(KB.link||'')+(poll?'&a='+poll:''); }

@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1162', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1163', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -6649,7 +6649,7 @@ function kbBereich(key){
 }
 function kbAbstRecht(){return kbBereich('mannschaft:abstimmungen')}
 function kbAbstLeeren(){
-  KB.linkSession={};
+  KB.linkSession={};KB.linkRequest=null;
   const links=document.getElementById('kbPl');
   if(links){links.replaceChildren();if(links.closest('#overlay.open'))closeOverlay();}
   Object.assign(KB,{polls:[],votes:[],link:null,links:{},_p31all:[],_p31f:null,bot:null,popup:false,pollFehler:true});
@@ -6732,7 +6732,24 @@ async function kbLoadKern(aktiv=()=>true){
   }catch(e){ if(!aktiv())return;kbKasseLeeren();KB.pollFehler=true;console.warn('Kabine',e); KB.loaded=true; }
 }
 function kbAfter(){ try{ if(document.querySelector('#panel-kabine.active'))kbRender(); }catch(e){ console.warn(e); } try{ kbHomeCard(); }catch(e){} try{ if(!document.querySelector('#panel-kabine.active')){ kbPopup(); kbKassePopup(); } }catch(e){ console.warn(e); } }
-async function kbLink(renew){ if(!kbAbstRecht())throw Error("Keine Freigabe"); const owner=kbKonto(),lauf=KB.lauf;const {data,error}=await SVB.sb.rpc('team_link',{p_new:!!renew}); if(error)throw new Error(error.message); if(!owner||kbKonto()!==owner||lauf!==KB.lauf||!kbAbstRecht())throw Error('Ansicht gewechselt'); KB.link=data; return data; }
+async function kbLink(renew){
+  const owner=kbKonto(),session=KB.linkSession;
+  if(!owner||owner!==KB.owner||!kbAbstRecht())throw Error('Keine Freigabe');
+  const current=()=>owner===kbKonto()&&owner===KB.owner&&session===KB.linkSession&&kbAbstRecht();
+  const prior=KB.linkRequest;
+  if(prior&&prior.owner===owner&&prior.session===session&&(!renew||prior.renew))return prior.promise;
+  if(renew)KB.link=null;
+  const request={owner,session,renew:!!renew};
+  KB.linkRequest=request;
+  request.promise=(async()=>{
+    const {data,error}=await SVB.sb.rpc('team_link',{p_new:!!renew});
+    if(!current()||KB.linkRequest!==request)throw Error('Ansicht gewechselt');
+    if(error||!data)throw Error(error?.message||'Link nicht verfügbar');
+    KB.link=data;
+    return data;
+  })().finally(()=>{if(KB.linkRequest===request)KB.linkRequest=null});
+  return request.promise;
+}
 function kbBase(){ return svBasis(); }
 function kbUrl(poll){ const L=KB.bot&&KB.bot.link_url; if(L&&L!==kbBase()&&KB.link)return L+encodeURIComponent(KB.link)+(poll?'#a='+poll:'');
   return kbBase()+'team.html#k='+encodeURIComponent(KB.link||'')+(poll?'&a='+poll:''); }
@@ -7316,10 +7333,19 @@ function kbCfgEditor(){
 }
 
 /* ----- Team-Link ----- */
-async function kbViewLink(B){
+async function kbViewLink(B,confirmedLink){
+  const owner=kbKonto(),session=KB.linkSession,view=B.linkView={};
+  const visible=()=>B.isConnected&&B.linkView===view&&owner===kbKonto()&&owner===KB.owner&&session===KB.linkSession&&kbAbstRecht();
   B.innerHTML='<div class="card"><div class="empty">Lade Link …</div></div>';
-  try{ await kbLink(); }catch(e){ B.innerHTML=`<div class="card"><div class="empty">${svEsc(e.message)}</div></div>`; return; }
-  if(!B.isConnected)return;   // Ansicht wurde inzwischen neu gezeichnet
+  try{
+    if(!confirmedLink||confirmedLink!==KB.link)await kbLink();
+  }catch(e){
+    if(!visible())return;
+    B.innerHTML='<div class="card"><p role="status">Kabinenlink nicht verfügbar.</p><button class="btn" type="button">Erneut laden</button></div>';
+    B.querySelector('button').onclick=()=>visible()&&kbViewLink(B);
+    return;
+  }
+  if(!visible()||!KB.link)return;
   const u=kbUrl();
   B.innerHTML=`<div class="card kblink"><h3 class="trh">${SVI('link')} Kabinen-Link für die Mannschaft</h3>
       <p>Ein Link für alles: Abstimmungen und Mannschaftskasse. Einmal in die WhatsApp-Gruppe posten. Jeder Spieler tippt einmal seinen Namen an, danach reicht ein Klick. Kein Login, keine App-Installation.</p>
@@ -7329,10 +7355,25 @@ async function kbViewLink(B){
       Wenn der Link in falsche Hände gerät: erneuern: der alte funktioniert dann sofort nicht mehr.</div>
       <button class="btn ghost sm" id="klNew" style="margin-top:10px;color:#fca5a5">${SVI('refresh')} Link erneuern</button></div>`;
   const bc=document.createElement('div'); bc.innerHTML=kbBotCard(); B.prepend(bc.firstElementChild); kbBotWire(B);
-  document.getElementById('klWa').onclick=()=>kbWa(`⚽ Unsere Kabine: Abstimmungen fürs Training & Spiel und die Mannschaftskasse, ein Klick, kein Login.\nEinmal Namen antippen, fertig:\n${u}`);
-  document.getElementById('klCp').onclick=()=>kbCopy(u);
-  document.getElementById('klOpen').onclick=()=>window.open(u,'_blank','noopener');
-  document.getElementById('klNew').onclick=async()=>{ if(!confirm('Neuen Link erzeugen? Der alte Link funktioniert danach nicht mehr, ihr müsst den neuen in die Gruppe posten.'))return; try{ await kbLink(true); kToast('✓ Neuer Link erzeugt'); kbViewLink(B); }catch(e){ kToast('⚠️ '+e.message); } };
+  const valid=()=>visible()&&!!KB.link&&u===kbUrl();
+  B.querySelector('#klWa').onclick=()=>valid()&&kbWa(`⚽ Unsere Kabine: Abstimmungen fürs Training & Spiel und die Mannschaftskasse, ein Klick, kein Login.\nEinmal Namen antippen, fertig:\n${u}`);
+  B.querySelector('#klCp').onclick=()=>valid()&&kbCopy(u);
+  B.querySelector('#klOpen').onclick=()=>valid()&&window.open(u,'_blank','noopener');
+  const renew=B.querySelector('#klNew');
+  renew.onclick=async()=>{
+    if(!valid()||renew.disabled||!confirm('Link erneuern? Der bisherige Link wird sofort ungültig.'))return;
+    renew.disabled=true;
+    try{
+      const token=await kbLink(true);
+      if(!visible())return;
+      kToast('Neuer Link erzeugt');
+      await kbViewLink(B,token);
+    }catch(e){
+      if(!visible())return;
+      kToast(e.message);
+      await kbViewLink(B);
+    }
+  };
 }
 
 /* ---------- Home: nächste Abstimmung ---------- */
@@ -21105,6 +21146,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1163',v:'0.99.1163',datum:'2027-01-01',titel:'Kabine',kurz:'Kabinenlink erneuern',punkte:[{t:'Ein Doppeltipp erzeugt nur einen neuen Link.',r:'team'}]},
   {id:'0.99.1162',v:'0.99.1162',datum:'2027-01-01',titel:'Kabine',kurz:'Persönliche Teamlinks',punkte:[{t:'Mehr Platz für Handynummern und Schutz vor veralteten Antworten beim Dialogwechsel.',r:'team'}]},
   {id:'0.99.1161',v:'0.99.1161',datum:'2027-01-01',titel:'Kasse',kurz:'Teamübersicht teilen',punkte:[{t:'Die Freigabe erscheint nur mit den passenden Rechten.',r:'team'}]},
   {id:'0.99.1160',v:'0.99.1160',datum:'2027-01-01',titel:'Run Club',kurz:'Live-Nähe',punkte:[{t:'Bei einer GPS-Pause verschwinden veraltete Kontakte nach 15 Sekunden.',r:'team'}]},

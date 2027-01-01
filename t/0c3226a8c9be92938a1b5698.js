@@ -145,10 +145,19 @@ function kbCfgEditor(){
 }
 
 /* ----- Team-Link ----- */
-async function kbViewLink(B){
+async function kbViewLink(B,confirmedLink){
+  const owner=kbKonto(),session=KB.linkSession,view=B.linkView={};
+  const visible=()=>B.isConnected&&B.linkView===view&&owner===kbKonto()&&owner===KB.owner&&session===KB.linkSession&&kbAbstRecht();
   B.innerHTML='<div class="card"><div class="empty">Lade Link …</div></div>';
-  try{ await kbLink(); }catch(e){ B.innerHTML=`<div class="card"><div class="empty">${svEsc(e.message)}</div></div>`; return; }
-  if(!B.isConnected)return;   // Ansicht wurde inzwischen neu gezeichnet
+  try{
+    if(!confirmedLink||confirmedLink!==KB.link)await kbLink();
+  }catch(e){
+    if(!visible())return;
+    B.innerHTML='<div class="card"><p role="status">Kabinenlink nicht verfügbar.</p><button class="btn" type="button">Erneut laden</button></div>';
+    B.querySelector('button').onclick=()=>visible()&&kbViewLink(B);
+    return;
+  }
+  if(!visible()||!KB.link)return;
   const u=kbUrl();
   B.innerHTML=`<div class="card kblink"><h3 class="trh">${SVI('link')} Kabinen-Link für die Mannschaft</h3>
       <p>Ein Link für alles: Abstimmungen und Mannschaftskasse. Einmal in die WhatsApp-Gruppe posten. Jeder Spieler tippt einmal seinen Namen an, danach reicht ein Klick. Kein Login, keine App-Installation.</p>
@@ -158,10 +167,25 @@ async function kbViewLink(B){
       Wenn der Link in falsche Hände gerät: erneuern: der alte funktioniert dann sofort nicht mehr.</div>
       <button class="btn ghost sm" id="klNew" style="margin-top:10px;color:#fca5a5">${SVI('refresh')} Link erneuern</button></div>`;
   const bc=document.createElement('div'); bc.innerHTML=kbBotCard(); B.prepend(bc.firstElementChild); kbBotWire(B);
-  document.getElementById('klWa').onclick=()=>kbWa(`⚽ Unsere Kabine: Abstimmungen fürs Training & Spiel und die Mannschaftskasse, ein Klick, kein Login.\nEinmal Namen antippen, fertig:\n${u}`);
-  document.getElementById('klCp').onclick=()=>kbCopy(u);
-  document.getElementById('klOpen').onclick=()=>window.open(u,'_blank','noopener');
-  document.getElementById('klNew').onclick=async()=>{ if(!confirm('Neuen Link erzeugen? Der alte Link funktioniert danach nicht mehr, ihr müsst den neuen in die Gruppe posten.'))return; try{ await kbLink(true); kToast('✓ Neuer Link erzeugt'); kbViewLink(B); }catch(e){ kToast('⚠️ '+e.message); } };
+  const valid=()=>visible()&&!!KB.link&&u===kbUrl();
+  B.querySelector('#klWa').onclick=()=>valid()&&kbWa(`⚽ Unsere Kabine: Abstimmungen fürs Training & Spiel und die Mannschaftskasse, ein Klick, kein Login.\nEinmal Namen antippen, fertig:\n${u}`);
+  B.querySelector('#klCp').onclick=()=>valid()&&kbCopy(u);
+  B.querySelector('#klOpen').onclick=()=>valid()&&window.open(u,'_blank','noopener');
+  const renew=B.querySelector('#klNew');
+  renew.onclick=async()=>{
+    if(!valid()||renew.disabled||!confirm('Link erneuern? Der bisherige Link wird sofort ungültig.'))return;
+    renew.disabled=true;
+    try{
+      const token=await kbLink(true);
+      if(!visible())return;
+      kToast('Neuer Link erzeugt');
+      await kbViewLink(B,token);
+    }catch(e){
+      if(!visible())return;
+      kToast(e.message);
+      await kbViewLink(B);
+    }
+  };
 }
 
 /* ---------- Home: nächste Abstimmung ---------- */
