@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1172',v:'0.99.1172',datum:'2027-01-01',titel:'Run Club',kurz:'Abgleich',punkte:[{t:'Nach einem Speicherfehler erkennt die App in derselben Sitzung bereits bestätigte Läufe.',r:'team'}]},
   {id:'0.99.1171',v:'0.99.1171',datum:'2027-01-01',titel:'Pump Club',kurz:'Verlauf',punkte:[{t:'Im Trainingsbuch stehen dein letztes Ergebnis und die Veränderung direkt über der Kurve.',r:'team'}]},
   {id:'0.99.1170',v:'0.99.1170',datum:'2027-01-01',titel:'Pump Club',kurz:'Bank',punkte:[{t:'Wenn das Album kurz offline ist, bleiben bestätigte Packs auf deiner Bank.',r:'team'}]},
   {id:'0.99.1169',v:'0.99.1169',datum:'2027-01-01',titel:'Heute',kurz:'Neuigkeiten',punkte:[{t:'Die Leitung sieht beim Öffnen die Hinweise der letzten sieben Tage mit aktualisiertem Zähler.',r:'team'}]},

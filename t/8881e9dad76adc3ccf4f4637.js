@@ -423,7 +423,7 @@ const P696Tracker = (() => {
     const current=wakeFragt===request;
     if(current)wakeFragt=false;
     if(!w)return;
-    if(!current||!active||document.hidden||w.released){try{await w.release?.();}catch(_){}return;}
+    if(!current||!active||!ownRun()||document.hidden||w.released){try{await w.release?.();}catch(_){}return;}
     wake=w;w.addEventListener?.('release',()=>{if(wake!==w)return;wake=null;notify();});notify();
   }
   function wakeOff(){wakeFragt=false;const w=wake;wake=null;try{w?.release?.();}catch(_){}}
@@ -1028,15 +1028,23 @@ const P696Tracker = (() => {
             const {membership,end,spiel}=confirmed.get(row.c);
             if(row.phase!=='queued'&&!spiel)continue;
             if(!belongs(row,membership))continue;
-            const receipt=await syncRpc('p696_lauf',{c:row.c,schluessel:row.id,daten:uploadData(row,end)},uid,valid);
-            if(!valid())return;
-            if(typeof receipt?.id!=='string'||!receipt.id.trim()||typeof receipt.status!=='string'||!receipt.status.trim())
-              throw Object.assign(new Error('Bestätigung fehlt. Dein Lauf bleibt bis zum nächsten Abgleich auf diesem Gerät.'),{retry:true});
-            if(session===epoch&&owner()===uid){
-              receipts.set(row.id,{owner:uid,c:row.c,serverId:receipt.id});
-              if(receipts.size>64)receipts.delete(receipts.keys().next().value);
+            // Bestätigte Uploads bei einem lokalen Speicherfehler nicht erneut senden.
+            const known=receipts.get(row.id);
+            if(!receiptFor(row.id,row.c)||!known.cleanup||known.key!==row.key||known.membership!==membership){
+              const receipt=await syncRpc('p696_lauf',{c:row.c,schluessel:row.id,daten:uploadData(row,end)},uid,valid);
+              if(!valid())return;
+              if(typeof receipt?.id!=='string'||!receipt.id.trim()||typeof receipt.status!=='string'||!receipt.status.trim())
+                throw Object.assign(new Error('Bestätigung fehlt. Dein Lauf bleibt bis zum nächsten Abgleich auf diesem Gerät.'),{retry:true});
+              if(session===epoch&&owner()===uid){
+                receipts.set(row.id,{owner:uid,c:row.c,serverId:receipt.id,key:row.key,membership});
+                if(receipts.size>64)receipts.delete(receipts.keys().next().value);
+              }
             }
-            await E.remove(row.key);
+            const accepted=receipts.get(row.id);
+            try{await E.remove(row.key);accepted.cleanup=false}catch{
+              if(!valid())return;
+              accepted.cleanup=true;retry=true;continue;
+            }
             if(attempt&&session===epoch&&owner()===uid)
               uploadEvent('p696nachgesendet',{owner:uid,c:row.c,id:row.id});
           }catch(e){
