@@ -362,11 +362,16 @@ const SV91_GR={urlaub:'Urlaub',arbeit:'Arbeit',uni:'Schule/Uni',familie:'Familie
 const sv91Tag=d=>{ try{ return new Date(d+'T12:00:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'}); }catch(e){ return d; } };
 const sv91Add=(d,n)=>{ const x=new Date(d+'T12:00:00Z'); x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10); };
 async function sv91Load(force){
+  const konto=SVU?.id;
+  if(SV91.konto!==konto){SV91.loaded=false;SV91.abw=[];SV91.md=[];}
   if(SV91.busy||(SV91.loaded&&!force)||!SVB||!SVB.sb)return; SV91.busy=true;
   try{ const t=trToday();
     const [a,m]=await Promise.all([
       canTraining()?SVB.sb.from('abwesenheiten').select('*').gte('bis',sv91Add(t,-14)).order('von').limit(400):Promise.resolve({data:[]}),
       SVB.sb.from('materialdienst').select('*').gte('bis',sv91Add(t,-120)).order('von').limit(60)]);
+    if(!konto||konto!==SVU?.id||window.__svbcOut)return;
+    SV91.konto=konto;
+    SV91.abwOk=Array.isArray(a?.data)&&!a.error&&canTraining();
     SV91.abw=(a&&a.data)||[]; SV91.md=(m&&m.data)||[]; SV91.loaded=true;
   }catch(e){ console.warn('Kabine 0.7',e); } finally{ SV91.busy=false; }
 }

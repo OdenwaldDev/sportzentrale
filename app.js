@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1153', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1154', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -12506,11 +12506,16 @@ const SV91_GR={urlaub:'Urlaub',arbeit:'Arbeit',uni:'Schule/Uni',familie:'Familie
 const sv91Tag=d=>{ try{ return new Date(d+'T12:00:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'}); }catch(e){ return d; } };
 const sv91Add=(d,n)=>{ const x=new Date(d+'T12:00:00Z'); x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10); };
 async function sv91Load(force){
+  const konto=SVU?.id;
+  if(SV91.konto!==konto){SV91.loaded=false;SV91.abw=[];SV91.md=[];}
   if(SV91.busy||(SV91.loaded&&!force)||!SVB||!SVB.sb)return; SV91.busy=true;
   try{ const t=trToday();
     const [a,m]=await Promise.all([
       canTraining()?SVB.sb.from('abwesenheiten').select('*').gte('bis',sv91Add(t,-14)).order('von').limit(400):Promise.resolve({data:[]}),
       SVB.sb.from('materialdienst').select('*').gte('bis',sv91Add(t,-120)).order('von').limit(60)]);
+    if(!konto||konto!==SVU?.id||window.__svbcOut)return;
+    SV91.konto=konto;
+    SV91.abwOk=Array.isArray(a?.data)&&!a.error&&canTraining();
     SV91.abw=(a&&a.data)||[]; SV91.md=(m&&m.data)||[]; SV91.loaded=true;
   }catch(e){ console.warn('Kabine 0.7',e); } finally{ SV91.busy=false; }
 }
@@ -15960,20 +15965,33 @@ function svmViewKommend(B){
   const need=!SVM.plan&&SVM.planTry<3&&(canTraining()||(typeof canScout==='function'&&canScout()));
   if(need)svmPlanLoad(()=>{ if(svCurTab()==='training'&&TR.view==='gnext')trRender(); });
   if(typeof SP!=='undefined'&&!SP.loaded&&typeof spLoad==='function'&&typeof canScout==='function'&&canScout())mnLoadOnce('sp22',()=>spLoad(),mnRerender('gnext'));
-  if(typeof SV91!=='undefined'&&!SV91.loaded&&typeof sv91Load==='function'&&canTraining())mnLoadOnce('u22',()=>sv91Load(),mnRerender('gnext'));
+  // Nur die vollständige, für dieses Team freigegebene Summe anzeigen.
+  const team=mnCtx(), erlaubt=typeof svrSubOk==='function'&&svrSubOk('training:urlaub')&&svrSubOk('training:injuries');
+  const bereit=erlaubt&&typeof SV91!=='undefined'&&SV91.loaded&&SV91.konto===SVU?.id;
+  if(erlaubt&&!bereit&&typeof sv91Load==='function'&&canTraining())mnLoadOnce('u22',()=>sv91Load(),mnRerender('gnext'));
   const L=sv40Kommend(trToday());
-  const sq=trSquad(), fehlt=d=>{ let n=0; const names=[]; sq.forEach(p=>{ const ab=typeof SV91!=='undefined'&&SV91.loaded&&SV91.abw.some(a=>a.player_id===p.id&&a.von<=d&&d<=a.bis);
-      const inj=(TR.st.injuries||[]).some(i=>i.p===p.id&&i.b<=d&&(!i.z||i.z>d)&&(!i.pr||i.pr>d)); if(ab||inj){ n++; names.push(p.name.split(' ')[0]+(inj?' 🩹':'')); } }); return {n,names}; };
+  const zeigen=bereit&&SV91.abwOk&&TR.loaded&&!TR.loading&&String(TR.st?.team||'1')===team&&Array.isArray(TR.st?.injuries);
+  const sq=zeigen?trSquad().filter(p=>mnTeam(p)===team):[];
+  const fehlt=d=>{
+    if(!zeigen)return null;
+    const names=[];
+    for(const p of sq){
+      const ab=SV91.abw.some(a=>a.player_id===p.id&&a.von<=d&&d<=a.bis);
+      const inj=TR.st.injuries.some(i=>i.p===p.id&&i.b<=d&&(!i.z||i.z>d)&&(!i.pr||i.pr>d));
+      if(ab||inj)names.push(p.name.split(' ')[0]+(inj?' 🩹':''));
+    }
+    return {n:names.length,names};
+  };
   const lade=(need||SVM.planBusy)&&!SVM.plan;
   B.innerHTML=`<div class="card svm-next"><h3 class="trh">${SVI('clock')} Bevorstehende Spiele <small>${L.length}</small></h3>
-    ${L.length?`<div class="trtw"><table class="trtab t50"><thead><tr><th>Datum</th><th>Anstoß</th><th>Art</th><th>Spiel</th><th>Wettbewerb</th><th>Fehlt</th><th>Quelle</th></tr></thead><tbody>
+    ${L.length?`<div class="trtw"><table class="trtab t50"><thead><tr><th>Datum</th><th>Anstoß</th><th>Art</th><th>Spiel</th><th>Wettbewerb</th><th ${zeigen?'':'hidden'}>Fehlt</th><th>Quelle</th></tr></thead><tbody>
       ${L.map(g=>{ const f=fehlt(g.d);
         return `<tr><td><b>${svEsc(svmTag(g.d))}</b></td><td>${svEsc(g.zeit||'–')}</td><td>${svEsc(/^FS/.test(g.team)?'Freundschaftsspiel':g.team==='POKAL'?'Pokal':'Liga')}</td>
           <td><b>${g.heim?'vs':'@'} ${svEsc(g.gegner||'?')}</b></td><td>${svEsc(g.wb)}${g.st?' · '+svEsc(g.st)+'. Spieltag':''}</td>
-          <td>${f?(f.n?`<span class="warn" title="${svEsc(f.names.join(', '))}">${f.n}</span>`:'0'):'–'}</td><td><i class="src50 i">${svEsc(g.q)}</i></td></tr>`; }).join('')}</tbody></table></div>`
+          <td ${zeigen?'':'hidden'}>${f?(f.n?`<span class="warn" title="${svEsc(f.names.join(', '))}">${f.n}</span>`:'0'):'–'}</td><td><i class="src50 i">${svEsc(g.q)}</i></td></tr>`; }).join('')}</tbody></table></div>`
       :`<p class="note">${lade?'Lade Spielplan …':'Aktuell sind keine Spiele eingetragen.'}</p>`}
     <details class="mn-spielinfo"><summary>Zum Spielplan</summary>
-      <p class="note small">Quelle: ${mnCtx()==='1'?'FuPa und fussball.de':'fussball.de'}.${L.length?' „Fehlt“ zählt Abwesenheiten und Verletzungen am Spieltag.':''}</p>
+      <p class="note small">Quelle: ${mnCtx()==='1'?'FuPa und fussball.de':'fussball.de'}.${zeigen&&L.length?' „Fehlt“ zählt Abwesenheiten und Verletzungen am Spieltag.':''}</p>
     </details></div>`;
   mnGSeg(B,'gnext');
 }
@@ -20960,6 +20978,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1154',v:'0.99.1154',datum:'2027-01-01',titel:'Spielplan',kurz:'Verfügbarkeit im Team',punkte:[{t:'Die Übersicht zeigt Ausfälle nur mit den passenden Rechten für Abwesenheiten und Verletzungen.',r:'team'}]},
   {id:'0.99.1153',v:'0.99.1153',datum:'2027-01-01',titel:'Spielplan',kurz:'Alle Spiele des Tages im Blick.',punkte:[{t:'Lange Gegnernamen und Anstoßzeiten sind auf kleinen Bildschirmen besser lesbar.',r:'team'}]},
   {id:'0.99.1152',v:'0.99.1152',datum:'2027-01-01',titel:'Training und Spiele',kurz:'Mehr Platz auf kleinen Displays.',punkte:[{t:'Ältere Links öffnen wieder die nächsten Spiele und Abwesenheiten. Die Spielauswahl passt auch auf schmale Bildschirme.',r:'team'}]},
   {id:'0.99.1151',v:'0.99.1151',datum:'2027-01-01',titel:'Kontakte und Termine',kurz:'Mehr Schutz beim Kontowechsel.',punkte:[{t:'Offene Kontaktlisten und Terminantworten prüfen, ob du noch mit demselben Konto angemeldet bist.',r:'team'}]},

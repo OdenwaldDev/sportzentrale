@@ -195,20 +195,33 @@ function svmViewKommend(B){
   const need=!SVM.plan&&SVM.planTry<3&&(canTraining()||(typeof canScout==='function'&&canScout()));
   if(need)svmPlanLoad(()=>{ if(svCurTab()==='training'&&TR.view==='gnext')trRender(); });
   if(typeof SP!=='undefined'&&!SP.loaded&&typeof spLoad==='function'&&typeof canScout==='function'&&canScout())mnLoadOnce('sp22',()=>spLoad(),mnRerender('gnext'));
-  if(typeof SV91!=='undefined'&&!SV91.loaded&&typeof sv91Load==='function'&&canTraining())mnLoadOnce('u22',()=>sv91Load(),mnRerender('gnext'));
+  // Nur die vollständige, für dieses Team freigegebene Summe anzeigen.
+  const team=mnCtx(), erlaubt=typeof svrSubOk==='function'&&svrSubOk('training:urlaub')&&svrSubOk('training:injuries');
+  const bereit=erlaubt&&typeof SV91!=='undefined'&&SV91.loaded&&SV91.konto===SVU?.id;
+  if(erlaubt&&!bereit&&typeof sv91Load==='function'&&canTraining())mnLoadOnce('u22',()=>sv91Load(),mnRerender('gnext'));
   const L=sv40Kommend(trToday());
-  const sq=trSquad(), fehlt=d=>{ let n=0; const names=[]; sq.forEach(p=>{ const ab=typeof SV91!=='undefined'&&SV91.loaded&&SV91.abw.some(a=>a.player_id===p.id&&a.von<=d&&d<=a.bis);
-      const inj=(TR.st.injuries||[]).some(i=>i.p===p.id&&i.b<=d&&(!i.z||i.z>d)&&(!i.pr||i.pr>d)); if(ab||inj){ n++; names.push(p.name.split(' ')[0]+(inj?' 🩹':'')); } }); return {n,names}; };
+  const zeigen=bereit&&SV91.abwOk&&TR.loaded&&!TR.loading&&String(TR.st?.team||'1')===team&&Array.isArray(TR.st?.injuries);
+  const sq=zeigen?trSquad().filter(p=>mnTeam(p)===team):[];
+  const fehlt=d=>{
+    if(!zeigen)return null;
+    const names=[];
+    for(const p of sq){
+      const ab=SV91.abw.some(a=>a.player_id===p.id&&a.von<=d&&d<=a.bis);
+      const inj=TR.st.injuries.some(i=>i.p===p.id&&i.b<=d&&(!i.z||i.z>d)&&(!i.pr||i.pr>d));
+      if(ab||inj)names.push(p.name.split(' ')[0]+(inj?' 🩹':''));
+    }
+    return {n:names.length,names};
+  };
   const lade=(need||SVM.planBusy)&&!SVM.plan;
   B.innerHTML=`<div class="card svm-next"><h3 class="trh">${SVI('clock')} Bevorstehende Spiele <small>${L.length}</small></h3>
-    ${L.length?`<div class="trtw"><table class="trtab t50"><thead><tr><th>Datum</th><th>Anstoß</th><th>Art</th><th>Spiel</th><th>Wettbewerb</th><th>Fehlt</th><th>Quelle</th></tr></thead><tbody>
+    ${L.length?`<div class="trtw"><table class="trtab t50"><thead><tr><th>Datum</th><th>Anstoß</th><th>Art</th><th>Spiel</th><th>Wettbewerb</th><th ${zeigen?'':'hidden'}>Fehlt</th><th>Quelle</th></tr></thead><tbody>
       ${L.map(g=>{ const f=fehlt(g.d);
         return `<tr><td><b>${svEsc(svmTag(g.d))}</b></td><td>${svEsc(g.zeit||'–')}</td><td>${svEsc(/^FS/.test(g.team)?'Freundschaftsspiel':g.team==='POKAL'?'Pokal':'Liga')}</td>
           <td><b>${g.heim?'vs':'@'} ${svEsc(g.gegner||'?')}</b></td><td>${svEsc(g.wb)}${g.st?' · '+svEsc(g.st)+'. Spieltag':''}</td>
-          <td>${f?(f.n?`<span class="warn" title="${svEsc(f.names.join(', '))}">${f.n}</span>`:'0'):'–'}</td><td><i class="src50 i">${svEsc(g.q)}</i></td></tr>`; }).join('')}</tbody></table></div>`
+          <td ${zeigen?'':'hidden'}>${f?(f.n?`<span class="warn" title="${svEsc(f.names.join(', '))}">${f.n}</span>`:'0'):'–'}</td><td><i class="src50 i">${svEsc(g.q)}</i></td></tr>`; }).join('')}</tbody></table></div>`
       :`<p class="note">${lade?'Lade Spielplan …':'Aktuell sind keine Spiele eingetragen.'}</p>`}
     <details class="mn-spielinfo"><summary>Zum Spielplan</summary>
-      <p class="note small">Quelle: ${mnCtx()==='1'?'FuPa und fussball.de':'fussball.de'}.${L.length?' „Fehlt“ zählt Abwesenheiten und Verletzungen am Spieltag.':''}</p>
+      <p class="note small">Quelle: ${mnCtx()==='1'?'FuPa und fussball.de':'fussball.de'}.${zeigen&&L.length?' „Fehlt“ zählt Abwesenheiten und Verletzungen am Spieltag.':''}</p>
     </details></div>`;
   mnGSeg(B,'gnext');
 }
