@@ -1222,7 +1222,16 @@ function fiUmfrage(d,kopf){
     '<p data-fi-fehlt></p><p role="status" aria-live="polite" data-fi-feedback></p><button class="btn ghost" type="button" data-fi-schluss>Schließen</button></div>');
   const box=M.querySelector('[data-fi-antworten]'), feedback=M.querySelector('[data-fi-feedback]'), pbox=M.querySelector('[data-fi-pushbox]');
   const dialog=box.closest('[data-fi-wahl]'),owner=typeof SVU!=='undefined'&&SVU?.id;
-  const aktuell=()=>dialog.isConnected&&!!owner&&owner===SVU?.id&&!fiJugend();
+  const aktuell=()=>dialog.isConnected&&!!owner&&!window.__svbcOut&&owner===SVU?.id&&
+    (!window.__SVBC_USER?.id||window.__SVBC_USER.id===owner)&&!fiJugend();
+  // Auch native Linkaktionen abfangen, bevor der Browser einen Kalender öffnet.
+  const pruefeKonto=ev=>{
+    if(aktuell()||ev.target.closest('[data-fi-schluss]'))return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    box.replaceChildren();pbox.replaceChildren();
+    feedback.textContent='Bitte öffne den Termin mit deinem aktuellen Konto erneut.';
+  };
+  for(const name of ['click','auxclick','contextmenu'])dialog.addEventListener(name,pruefeKonto,true);
   let daten=fiEigeneTermine(d.teilnahme,d.terminwahl)||{}, pushAn=!fiPushPflicht();
   function zeichnen(fokus){
     if(!aktuell())return;
@@ -1244,7 +1253,7 @@ function fiUmfrage(d,kopf){
       }
       const ja=e.dabei===true, nein=e.dabei===false, offenVerst=ja&&!e.verstanden;
       const wartet=ja&&e.stand==='warteliste';
-      return '<fieldset class="fi-termin'+(offenVerst?' fi-achtung':'')+'"><legend>'+name+'</legend><span>'+fiE(fiTerminZeit(e.beginn))+' Uhr</span>'+
+      return '<fieldset class="fi-termin'+(offenVerst?' fi-achtung':'')+'" data-fi-kurs="'+(wartet?'warteliste':ja?'platz':nein?'nein':'offen')+'"><legend>'+name+'</legend><span>'+fiE(fiTerminZeit(e.beginn))+' Uhr</span>'+
         (offenVerst?(wartet?'<small>'+fiE(fiAntwortText(e,art))+'</small>':'')+'<small><b>Der Kurs ist am '+fiE(new Date(e.beginn).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',weekday:'long'})+' um '+new Date(e.beginn).toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'}))+' Uhr.</b> Bitte bestätige, dass du das so verstanden hast.</small><div class="btnrow"><button type="button" class="btn" data-fi-wert="athletik:0"'+zu+'>Verstanden</button><button type="button" class="btn ghost" data-fi-wert="athletik:1"'+zu+'>Ich komme doch nicht</button></div>'
           :'<small>'+fiE(fiAntwortText(e,art))+'</small><div class="btnrow"><button type="button" class="btn fi-ja'+(ja?' fi-an':'')+'" data-fi-wert="athletik:0" aria-pressed="'+ja+'"'+zu+'>'+(wartet?'Auf Warteliste':'Ich bin dabei')+'</button><button type="button" class="btn ghost fi-nein'+(nein?' fi-an':'')+'" data-fi-wert="athletik:1" aria-pressed="'+nein+'"'+zu+'>'+(wartet?'Austragen':'Ich komme nicht')+'</button></div>')+
         fiKalenderLinks(e)+'</fieldset>';
