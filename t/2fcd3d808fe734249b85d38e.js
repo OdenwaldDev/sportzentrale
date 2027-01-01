@@ -1096,6 +1096,15 @@ window.svRingside=function(valid,onXP,training){
  }
  const bonus=dlg.querySelector('.fi-bonus');bonus.tabIndex=-1;
  let revision=0;
+ function sperre(){
+  // Auch eine nachgelagerte Album- oder Booster-Abfrage kann den Zugriff verneinen.
+  ++revision;
+  returnToAlbum=null;grid.classList.remove('detail');
+  gear.querySelectorAll('.fi-foil,.fi-held').forEach(el=>el.remove());
+  face.textContent='';bonus.replaceChildren();grid.replaceChildren();
+  info.textContent=jugend?'Für die B-Jugend verfügbar.':'Fit-Inn-Zugang erforderlich.';
+  reveal(info);
+ }
  async function load(key=null){
   if(!dlg.open||!valid())return;
   returnToAlbum=null;grid.classList.remove('detail');
@@ -1127,7 +1136,11 @@ window.svRingside=function(valid,onXP,training){
       const answer=await Promise.race([SVB.sb.rpc('fi_doppelzeit',{p_id:pack.boost}),new Promise((_,reject)=>{deadline=setTimeout(reject,9000)})]);
       if(answer.error)throw answer.error;
       if(valid()&&dlg.open&&start.isConnected)load();
-     }catch{start.textContent='Aktivierung erneut prüfen';start.disabled=false}finally{clearTimeout(deadline)}
+     }catch(error){
+      if(!current()||!start.isConnected)return;
+      if(error?.code==='42501'){sperre();return}
+      start.textContent='Aktivierung erneut prüfen';start.disabled=false;
+     }finally{clearTimeout(deadline)}
     });
     bonus.append(start);
    }
@@ -1188,9 +1201,10 @@ window.svRingside=function(valid,onXP,training){
    show();
   }catch(e){
    if(!current())return;
-   const denied=e?.code==='42501',unclear=key&&!packReceived&&!denied;
-   info.textContent=denied?(jugend?'Für die B-Jugend verfügbar.':'Fit-Inn-Zugang erforderlich.'):unclear?'Pack noch nicht bestätigt.':'Album gerade nicht verfügbar.';
-   if(!denied)grid.append(button(unclear?'Dasselbe Pack erneut öffnen':'Erneut versuchen',()=>{
+   if(e?.code==='42501'){sperre();return}
+   const unclear=key&&!packReceived;
+   info.textContent=unclear?'Pack noch nicht bestätigt.':'Album gerade nicht verfügbar.';
+   grid.append(button(unclear?'Dasselbe Pack erneut öffnen':'Erneut versuchen',()=>{
     if(current())load(unclear?key:null);
    }));
    if(!bonus.childElementCount)reveal(info);
