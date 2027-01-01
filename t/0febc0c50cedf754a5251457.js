@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1198',v:'0.99.1198',datum:'2027-01-01',titel:'Vereinskontakte',kurz:'Kontakt speichern',punkte:[{t:'Die digitalen Visitenkarten der Abteilungsleitung enthalten jetzt auch die Mobilnummer.'}]},
   {id:'0.99.1197',v:'0.99.1197',datum:'2027-01-01',titel:'Vorbereitung',kurz:'Zurück auf den Platz',punkte:[{t:'Die Erste startet im Januar mit einer neuen Trainingsbilanz. Zur nächsten Partie findest du Anpfiff, Treffpunkt und das letzte verfügbare Ergebnis.'}]},
   {id:'0.99.1196',v:'0.99.1196',datum:'2027-01-01',titel:'Run Club',kurz:'Jugendrunde',punkte:[{t:'Unter Mehr kannst du Erinnerungen für Sonderkarten ein- und ausschalten.'}]},
   {id:'0.99.1195',v:'0.99.1195',datum:'2027-01-01',titel:'Run Club',kurz:'Auf der Strecke',punkte:[{t:'Nach dem Stopp erreichst du Weiterlaufen und Beenden direkt am unteren Rand. Beim Sortieren siehst du die Plätze wechseln.'}]},

@@ -2298,7 +2298,7 @@
       'N:' + escapeValue(last) + ';' + escapeValue(first) + ';;;', 'FN:' + escapeValue(name)];
     if (title) fields.push('TITLE:' + escapeValue(title));
     if (/^[^\s@;,<>]+@[^\s@;,<>]+$/u.test(mail)) fields.push('EMAIL;TYPE=INTERNET:' + escapeValue(mail));
-    if (/^\+?[\d ().\/-]+$/.test(tel) && /\d/.test(tel)) fields.push('TEL;TYPE=VOICE:' + tel);
+    if (/^\+?[\d ().\/-]+$/.test(tel) && /\d/.test(tel)) fields.push((contact.mobil?'TEL;TYPE=CELL,VOICE:':'TEL;TYPE=VOICE:') + tel);
     if (link) {
       try {
         const url = new URL(link);
@@ -2342,18 +2342,18 @@
   const key=u=>u?.role==='admin'&&!u.jugend_spieler&&u.active!==false&&!u.anfrage
     ?String(u.name||'').trim().normalize('NFC').toLowerCase():'';
   const person={
-    'albert klee':['Albert','Klee','Abteilungsleiter Fußball','albert','albert.klee@sv-moerlenbach.de'],
-    'tobias jäger':['Tobias','Jäger','Stellv. Abteilungsleiter Fußball','tobias','tobias.jaeger@sv-moerlenbach.de']
+    'albert klee':['Albert','Klee','Abteilungsleiter Fußball','albert','albert.klee@sv-moerlenbach.de','+49 176 63111991'],
+    'tobias jäger':['Tobias','Jäger','Stellv. Abteilungsleiter Fußball','tobias','tobias.jaeger@sv-moerlenbach.de','+49 178 8279547']
   }[key(user)];
   if(!Array.isArray(person))return;
-  const [vorname,nachname,funktion,bild,email]=person,uid=user.id,owner=key(user);
+  const [vorname,nachname,funktion,bild,email,telefon]=person,uid=user.id,owner=key(user);
   const valid=()=>modal.isConnected&&SVU?.id===uid&&!window.__svbcOut&&key(SVU)===owner;
   const open=document.createElement('button');
   open.type='button';open.dataset.vk='';open.className='btn';open.textContent='Meine Visitenkarte';
   modal.querySelector('.konto-kopf')?.after(open);
   open.onclick=()=>{
     if(!valid()||document.querySelector('.sv-vk'))return;
-    const card=SVKontakt.vcf({vorname,nachname,email,funktion,url:'https://sv-moerlenbach.de/'}).replace('VERSION:3.0\r\n','VERSION:3.0\r\nORG:SV/BSC Mörlenbach\r\n');
+    const card=SVKontakt.vcf({vorname,nachname,email,funktion,mobil:true,telefon:telefon?.replace(/ /g,''),url:'https://sv-moerlenbach.de/'}).replace('VERSION:3.0\r\n','VERSION:3.0\r\nORG:SV/BSC Mörlenbach\r\n');
     const dlg=document.createElement('dialog');
     dlg.className='sv-vk';dlg.setAttribute('aria-label','Meine Visitenkarte');
     dlg.innerHTML=`<style>

@@ -1,5 +1,5 @@
 </style><article><header><img src="partner/svbsc.png" alt="">SV/BSC Mörlenbach<button type="button" aria-label="Schließen">×</button></header>
-<img class="portrait" src="partner/ansprech-${bild}.jpg" alt=""><h2>${vorname} ${nachname}</h2><p>${funktion}</p><small>${email}</small>
+<img class="portrait" src="partner/ansprech-${bild}.jpg" alt=""><h2>${vorname} ${nachname}</h2><p>${funktion}</p><small>${email}</small>${telefon?`<small>${telefon}</small>`:''}
 ${SVKontakt.qr(card)}<footer><button type="button">Teilen</button><a download="${vorname}-${nachname}.vcf">Speichern</a></footer><small role="status"></small></article>`;
     const link=dlg.querySelector('a'),share=dlg.querySelector('footer button'),msg=dlg.querySelector('[role=status]');
     const file=new File([card],link.download,{type:'text/vcard'}),url=URL.createObjectURL(file);
@@ -9,7 +9,7 @@ ${SVKontakt.qr(card)}<footer><button type="button">Teilen</button><a download="$
     share.onclick=async()=>{
       if(!valid())return dlg.close();
       try{
-        const data=navigator.canShare?.({files:[file]})?{files:[file]}:{text:[vorname+' '+nachname,funktion,'SV/BSC Mörlenbach',email,'https://sv-moerlenbach.de/'].join('\n')};
+        const data=navigator.canShare?.({files:[file]})?{files:[file]}:{text:[vorname+' '+nachname,funktion,'SV/BSC Mörlenbach',email,telefon,'https://sv-moerlenbach.de/'].filter(Boolean).join('\n')};
         await navigator.share(data);
       }catch(e){if(e.name!=='AbortError')msg.textContent='Bitte Kontakt speichern oder Code scannen.'}
     };

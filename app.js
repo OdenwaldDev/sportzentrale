@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1197', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1198', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21254,6 +21254,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1198',v:'0.99.1198',datum:'2027-01-01',titel:'Vereinskontakte',kurz:'Kontakt speichern',punkte:[{t:'Die digitalen Visitenkarten der Abteilungsleitung enthalten jetzt auch die Mobilnummer.'}]},
   {id:'0.99.1197',v:'0.99.1197',datum:'2027-01-01',titel:'Vorbereitung',kurz:'Zurück auf den Platz',punkte:[{t:'Die Erste startet im Januar mit einer neuen Trainingsbilanz. Zur nächsten Partie findest du Anpfiff, Treffpunkt und das letzte verfügbare Ergebnis.'}]},
   {id:'0.99.1196',v:'0.99.1196',datum:'2027-01-01',titel:'Run Club',kurz:'Jugendrunde',punkte:[{t:'Unter Mehr kannst du Erinnerungen für Sonderkarten ein- und ausschalten.'}]},
   {id:'0.99.1195',v:'0.99.1195',datum:'2027-01-01',titel:'Run Club',kurz:'Auf der Strecke',punkte:[{t:'Nach dem Stopp erreichst du Weiterlaufen und Beenden direkt am unteren Rand. Beim Sortieren siehst du die Plätze wechseln.'}]},
@@ -68286,7 +68287,7 @@ var qrcode = function() {
       'N:' + escapeValue(last) + ';' + escapeValue(first) + ';;;', 'FN:' + escapeValue(name)];
     if (title) fields.push('TITLE:' + escapeValue(title));
     if (/^[^\s@;,<>]+@[^\s@;,<>]+$/u.test(mail)) fields.push('EMAIL;TYPE=INTERNET:' + escapeValue(mail));
-    if (/^\+?[\d ().\/-]+$/.test(tel) && /\d/.test(tel)) fields.push('TEL;TYPE=VOICE:' + tel);
+    if (/^\+?[\d ().\/-]+$/.test(tel) && /\d/.test(tel)) fields.push((contact.mobil?'TEL;TYPE=CELL,VOICE:':'TEL;TYPE=VOICE:') + tel);
     if (link) {
       try {
         const url = new URL(link);
@@ -68330,18 +68331,18 @@ var qrcode = function() {
   const key=u=>u?.role==='admin'&&!u.jugend_spieler&&u.active!==false&&!u.anfrage
     ?String(u.name||'').trim().normalize('NFC').toLowerCase():'';
   const person={
-    'albert klee':['Albert','Klee','Abteilungsleiter Fußball','albert','albert.klee@sv-moerlenbach.de'],
-    'tobias jäger':['Tobias','Jäger','Stellv. Abteilungsleiter Fußball','tobias','tobias.jaeger@sv-moerlenbach.de']
+    'albert klee':['Albert','Klee','Abteilungsleiter Fußball','albert','albert.klee@sv-moerlenbach.de','+49 176 63111991'],
+    'tobias jäger':['Tobias','Jäger','Stellv. Abteilungsleiter Fußball','tobias','tobias.jaeger@sv-moerlenbach.de','+49 178 8279547']
   }[key(user)];
   if(!Array.isArray(person))return;
-  const [vorname,nachname,funktion,bild,email]=person,uid=user.id,owner=key(user);
+  const [vorname,nachname,funktion,bild,email,telefon]=person,uid=user.id,owner=key(user);
   const valid=()=>modal.isConnected&&SVU?.id===uid&&!window.__svbcOut&&key(SVU)===owner;
   const open=document.createElement('button');
   open.type='button';open.dataset.vk='';open.className='btn';open.textContent='Meine Visitenkarte';
   modal.querySelector('.konto-kopf')?.after(open);
   open.onclick=()=>{
     if(!valid()||document.querySelector('.sv-vk'))return;
-    const card=SVKontakt.vcf({vorname,nachname,email,funktion,url:'https://sv-moerlenbach.de/'}).replace('VERSION:3.0\r\n','VERSION:3.0\r\nORG:SV/BSC Mörlenbach\r\n');
+    const card=SVKontakt.vcf({vorname,nachname,email,funktion,mobil:true,telefon:telefon?.replace(/ /g,''),url:'https://sv-moerlenbach.de/'}).replace('VERSION:3.0\r\n','VERSION:3.0\r\nORG:SV/BSC Mörlenbach\r\n');
     const dlg=document.createElement('dialog');
     dlg.className='sv-vk';dlg.setAttribute('aria-label','Meine Visitenkarte');
     dlg.innerHTML=`<style>
@@ -68362,7 +68363,7 @@ var qrcode = function() {
 .sv-vk footer button{background:#c9ecb6;color:#122218}
 @media(prefers-reduced-motion:no-preference){.sv-vk article{animation:vkIn .24s ease-out}@keyframes vkIn{from{opacity:0;transform:translateY(12px)}}}
 </style><article><header><img src="partner/svbsc.png" alt="">SV/BSC Mörlenbach<button type="button" aria-label="Schließen">×</button></header>
-<img class="portrait" src="partner/ansprech-${bild}.jpg" alt=""><h2>${vorname} ${nachname}</h2><p>${funktion}</p><small>${email}</small>
+<img class="portrait" src="partner/ansprech-${bild}.jpg" alt=""><h2>${vorname} ${nachname}</h2><p>${funktion}</p><small>${email}</small>${telefon?`<small>${telefon}</small>`:''}
 ${SVKontakt.qr(card)}<footer><button type="button">Teilen</button><a download="${vorname}-${nachname}.vcf">Speichern</a></footer><small role="status"></small></article>`;
     const link=dlg.querySelector('a'),share=dlg.querySelector('footer button'),msg=dlg.querySelector('[role=status]');
     const file=new File([card],link.download,{type:'text/vcard'}),url=URL.createObjectURL(file);
@@ -68372,7 +68373,7 @@ ${SVKontakt.qr(card)}<footer><button type="button">Teilen</button><a download="$
     share.onclick=async()=>{
       if(!valid())return dlg.close();
       try{
-        const data=navigator.canShare?.({files:[file]})?{files:[file]}:{text:[vorname+' '+nachname,funktion,'SV/BSC Mörlenbach',email,'https://sv-moerlenbach.de/'].join('\n')};
+        const data=navigator.canShare?.({files:[file]})?{files:[file]}:{text:[vorname+' '+nachname,funktion,'SV/BSC Mörlenbach',email,telefon,'https://sv-moerlenbach.de/'].filter(Boolean).join('\n')};
         await navigator.share(data);
       }catch(e){if(e.name!=='AbortError')msg.textContent='Bitte Kontakt speichern oder Code scannen.'}
     };
