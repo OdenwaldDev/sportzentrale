@@ -49,7 +49,7 @@ function sv4Go(k){
     document.querySelectorAll('.sgrid [data-sheet]').forEach(b=>b.classList.toggle('active',b.dataset.sheet===side));
     const mb=document.getElementById('tMore'); if(mb)mb.classList.toggle('on',!document.querySelector('.tabbar .ti.active'));
     const m=SV_PAGES[kasse?'kasse':cur]||['','']; const h=document.getElementById('pgTitle'), s=document.getElementById('pgSub');
-    if(h)h.textContent=m[0]; if(s)s.textContent=m[1]; document.title=m[0]+' · '+SV4.name;
+    if(h)h.textContent=kasse?'Kasse':m[0]; if(s)s.textContent=m[1]; document.title=m[0]+' · '+SV4.name;
     sv4HubBar(cur);
     if(['kader','gespr','bedarf','kandidaten'].includes(cur)&&sv4Can())sv4Load(!SV4.loaded?false:Date.now()-(SV4._lt||0)>60000).then(()=>{ SV4._lt=Date.now(); });
   }catch(e){ console.warn('Navigation 4.0',e); }

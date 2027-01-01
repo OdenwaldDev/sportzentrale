@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1161',v:'0.99.1161',datum:'2027-01-01',titel:'Kasse',kurz:'Teamübersicht teilen',punkte:[{t:'Die Freigabe erscheint nur mit den passenden Rechten.',r:'team'}]},
   {id:'0.99.1160',v:'0.99.1160',datum:'2027-01-01',titel:'Run Club',kurz:'Live-Nähe',punkte:[{t:'Bei einer GPS-Pause verschwinden veraltete Kontakte nach 15 Sekunden.',r:'team'}]},
   {id:'0.99.1159',v:'0.99.1159',datum:'2027-01-01',titel:'Run Club',kurz:'Mitläufer am Treffpunkt finden',punkte:[{t:'Eine frühere Suche kann deine neue Suche nicht mehr unterbrechen.',r:'team'}]},
   {id:'0.99.1158',v:'0.99.1158',datum:'2027-01-01',titel:'Schlafverlauf',kurz:'Verlässlicher vergleichen',punkte:[{t:'Bei unklarer Datenquelle siehst du deine Schlafdauer ohne Vergleich mit früheren Nächten.',r:'team'}]},

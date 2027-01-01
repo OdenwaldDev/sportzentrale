@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1160', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1161', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -7517,9 +7517,21 @@ function kbIbanOk(i){ if(!/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/.test(i))return fal
 const KB_MK='https://mannschaftskasse.albertklee.de/';
 function kbMkUrl(){ return KB_MK+'#k='+encodeURIComponent(KB.link||''); }
 function kbMkText(){ return '💰 Mannschaftskasse: alles transparent: Kassenstand, Top-Supporter 🏆 und die offenen Deckel 🧾\n'+kbMkUrl(); }
-function kbMkShare(copy){ const go=()=>copy?kbCopy(kbMkUrl()):kbWa(kbMkText()); if(KB.link)return go(); kbLink().then(go).catch(e=>kToast('⚠️ '+e.message)); }
-{ const _kvk2=kbViewKasse; kbViewKasse=function(B){ const r=_kvk2.apply(this,arguments); try{ const row=B.querySelector('.kbstats'); if(row&&!B.querySelector('[data-kbmk]')){
-    row.insertAdjacentHTML('afterend',`<div class="kbmk" data-kbmk><span class="kbmk-ic">🏆</span><div class="kbmk-t"><b>Transparenz-Seite für die Mannschaft</b><small>Kassenstand gesamt, Top-Supporter und offene Deckel, unter mannschaftskasse.albertklee.de</small></div>
+function kbMkErlaubt(){
+  return kbKassenRecht()&&kbAbstRecht()&&KB.owner===kbKonto()&&!KB.kasseFehler;
+}
+function kbMkShare(copy){
+  if(!kbMkErlaubt())return;
+  const owner=KB.owner,lauf=KB.lauf;
+  const go=()=>{
+    if(!kbMkErlaubt()||owner!==KB.owner||lauf!==KB.lauf||!KB.link)return;
+    return copy?kbCopy(kbMkUrl()):kbWa(kbMkText());
+  };
+  if(KB.link)return go();
+  return kbLink().then(go).catch(e=>{if(owner===kbKonto()&&lauf===KB.lauf)kToast(e.message)});
+}
+{ const _kvk2=kbViewKasse; kbViewKasse=function(B){ const r=_kvk2.apply(this,arguments); try{ const row=B.querySelector('.kbstats'); if(row&&kbMkErlaubt()&&!B.querySelector('[data-kbmk]')){
+    row.insertAdjacentHTML('afterend',`<div class="kbmk" data-kbmk><span class="kbmk-ic">🏆</span><div class="kbmk-t"><b>Teamübersicht teilen</b><small>Kassenstand, Top-Supporter und offene Beträge</small></div>
       <div class="kbmk-b"><button class="btn sm" data-kbmk-wa>${SVI('share')} In die Gruppe</button><button class="btn ghost sm" data-kbmk-cp>${SVI('copy')} Link</button></div></div>`);
     B.querySelector('[data-kbmk-wa]').onclick=()=>kbMkShare(false); B.querySelector('[data-kbmk-cp]').onclick=()=>kbMkShare(true); } }catch(e){} return r; }; }
 
@@ -8909,7 +8921,7 @@ function sv4Go(k){
     document.querySelectorAll('.sgrid [data-sheet]').forEach(b=>b.classList.toggle('active',b.dataset.sheet===side));
     const mb=document.getElementById('tMore'); if(mb)mb.classList.toggle('on',!document.querySelector('.tabbar .ti.active'));
     const m=SV_PAGES[kasse?'kasse':cur]||['','']; const h=document.getElementById('pgTitle'), s=document.getElementById('pgSub');
-    if(h)h.textContent=m[0]; if(s)s.textContent=m[1]; document.title=m[0]+' · '+SV4.name;
+    if(h)h.textContent=kasse?'Kasse':m[0]; if(s)s.textContent=m[1]; document.title=m[0]+' · '+SV4.name;
     sv4HubBar(cur);
     if(['kader','gespr','bedarf','kandidaten'].includes(cur)&&sv4Can())sv4Load(!SV4.loaded?false:Date.now()-(SV4._lt||0)>60000).then(()=>{ SV4._lt=Date.now(); });
   }catch(e){ console.warn('Navigation 4.0',e); }
@@ -21076,6 +21088,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1161',v:'0.99.1161',datum:'2027-01-01',titel:'Kasse',kurz:'Teamübersicht teilen',punkte:[{t:'Die Freigabe erscheint nur mit den passenden Rechten.',r:'team'}]},
   {id:'0.99.1160',v:'0.99.1160',datum:'2027-01-01',titel:'Run Club',kurz:'Live-Nähe',punkte:[{t:'Bei einer GPS-Pause verschwinden veraltete Kontakte nach 15 Sekunden.',r:'team'}]},
   {id:'0.99.1159',v:'0.99.1159',datum:'2027-01-01',titel:'Run Club',kurz:'Mitläufer am Treffpunkt finden',punkte:[{t:'Eine frühere Suche kann deine neue Suche nicht mehr unterbrechen.',r:'team'}]},
   {id:'0.99.1158',v:'0.99.1158',datum:'2027-01-01',titel:'Schlafverlauf',kurz:'Verlässlicher vergleichen',punkte:[{t:'Bei unklarer Datenquelle siehst du deine Schlafdauer ohne Vergleich mit früheren Nächten.',r:'team'}]},

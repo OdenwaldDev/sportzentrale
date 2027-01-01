@@ -349,9 +349,21 @@ function kbIbanOk(i){ if(!/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/.test(i))return fal
 const KB_MK='https://mannschaftskasse.albertklee.de/';
 function kbMkUrl(){ return KB_MK+'#k='+encodeURIComponent(KB.link||''); }
 function kbMkText(){ return '💰 Mannschaftskasse: alles transparent: Kassenstand, Top-Supporter 🏆 und die offenen Deckel 🧾\n'+kbMkUrl(); }
-function kbMkShare(copy){ const go=()=>copy?kbCopy(kbMkUrl()):kbWa(kbMkText()); if(KB.link)return go(); kbLink().then(go).catch(e=>kToast('⚠️ '+e.message)); }
-{ const _kvk2=kbViewKasse; kbViewKasse=function(B){ const r=_kvk2.apply(this,arguments); try{ const row=B.querySelector('.kbstats'); if(row&&!B.querySelector('[data-kbmk]')){
-    row.insertAdjacentHTML('afterend',`<div class="kbmk" data-kbmk><span class="kbmk-ic">🏆</span><div class="kbmk-t"><b>Transparenz-Seite für die Mannschaft</b><small>Kassenstand gesamt, Top-Supporter und offene Deckel, unter mannschaftskasse.albertklee.de</small></div>
+function kbMkErlaubt(){
+  return kbKassenRecht()&&kbAbstRecht()&&KB.owner===kbKonto()&&!KB.kasseFehler;
+}
+function kbMkShare(copy){
+  if(!kbMkErlaubt())return;
+  const owner=KB.owner,lauf=KB.lauf;
+  const go=()=>{
+    if(!kbMkErlaubt()||owner!==KB.owner||lauf!==KB.lauf||!KB.link)return;
+    return copy?kbCopy(kbMkUrl()):kbWa(kbMkText());
+  };
+  if(KB.link)return go();
+  return kbLink().then(go).catch(e=>{if(owner===kbKonto()&&lauf===KB.lauf)kToast(e.message)});
+}
+{ const _kvk2=kbViewKasse; kbViewKasse=function(B){ const r=_kvk2.apply(this,arguments); try{ const row=B.querySelector('.kbstats'); if(row&&kbMkErlaubt()&&!B.querySelector('[data-kbmk]')){
+    row.insertAdjacentHTML('afterend',`<div class="kbmk" data-kbmk><span class="kbmk-ic">🏆</span><div class="kbmk-t"><b>Teamübersicht teilen</b><small>Kassenstand, Top-Supporter und offene Beträge</small></div>
       <div class="kbmk-b"><button class="btn sm" data-kbmk-wa>${SVI('share')} In die Gruppe</button><button class="btn ghost sm" data-kbmk-cp>${SVI('copy')} Link</button></div></div>`);
     B.querySelector('[data-kbmk-wa]').onclick=()=>kbMkShare(false); B.querySelector('[data-kbmk-cp]').onclick=()=>kbMkShare(true); } }catch(e){} return r; }; }
 
