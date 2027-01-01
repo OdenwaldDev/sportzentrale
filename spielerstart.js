@@ -76,6 +76,37 @@ else{sessionStorage.removeItem(zugangsschluessel);$('aktualisieren').hidden=fals
 }
 $('anmelden').onclick=()=>{localStorage.removeItem(schluessel);if('caches' in window)caches.delete('svbc-spielerstart').catch(()=>{});};
 $('aktualisieren').onclick=()=>wartestand().catch(e=>fehler(e.message));
+let portraitData='',auswahlNr=0;
+function fotoReset(){
+ auswahlNr++;portraitData='';
+ $('profilbild').value='';$('teamfoto').checked=false;
+ $('profilwahl').hidden=$('erneuern').checked;
+ $('fototext').textContent='Profilbild auswählen';
+ const ctx=$('portrait').getContext('2d');
+ ctx.clearRect(0,0,480,480);ctx.fillStyle='#ceeeb9';
+ ctx.beginPath();ctx.arc(240,175,82,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(240,472,169,Math.PI,2*Math.PI);ctx.fill();
+}
+$('erneuern').addEventListener('change',fotoReset);
+fotoReset();
+$('profilbild').onchange=async()=>{
+ const file=$('profilbild').files[0],nr=++auswahlNr;
+ portraitData='';fehler();$('fototext').textContent='Foto wird vorbereitet …';
+ try{
+  if(!file||!['image/jpeg','image/webp','image/png'].includes(file.type)||file.size>20000000)throw Error();
+  const img=new Image(),url=URL.createObjectURL(file);
+  try{img.src=url;await img.decode()}finally{URL.revokeObjectURL(url)}
+  if(nr!==auswahlNr)return;
+  const w=img.naturalWidth,h=img.naturalHeight,d=Math.min(w,h),canvas=$('portrait');
+  if(d<80)throw Error();
+  canvas.getContext('2d').clearRect(0,0,480,480);canvas.getContext('2d').drawImage(img,(w-d)/2,(h-d)/2,d,d,0,0,480,480);
+  for(const q of [.9,.78,.62,.45]){
+   const jpeg=canvas.toDataURL('image/jpeg',q);
+   if(jpeg.startsWith('data:image/jpeg;base64,')&&jpeg.length<=150000){portraitData=jpeg;break}
+  }
+  if(!portraitData)throw Error();
+  $('fototext').textContent='Foto ändern';
+ }catch{if(nr===auswahlNr){fotoReset();fehler('Wähle ein JPG, PNG oder WebP mit mindestens 80 × 80 Pixeln und höchstens 20 MB.');}}
+};
 function eingabePruefen(){
 const fall=(id,text)=>{const el=$(id);el.setAttribute('aria-invalid','true');el.focus();throw Error(text);};
 for(const id of ['name','mail','tel','geb','team','pass'])$(id).removeAttribute('aria-invalid');
@@ -95,21 +126,24 @@ $('formular').onsubmit=async ev=>{
 ev.preventDefault();const knopf=$('senden');knopf.disabled=true;fehler();
 try{
 eingabePruefen();
+if(!$('erneuern').checked&&!portraitData){$('profilbild').focus();throw Error('Bitte wähle dein Profilbild aus.');}
+const bilddaten=$('erneuern').checked?{}:{foto:portraitData,teamfoto:$('teamfoto').checked};
+$('erneuern').disabled=$('profilbild').disabled=$('teamfoto').disabled=true;
 if(new TextEncoder().encode($('pass').value).length>72)throw Error('Dein Passwort darf höchstens 72 Bytes lang sein. Bitte kürze es etwas.');
 const geraet=await push();
 if(!beleg){const bytes=crypto.getRandomValues(new Uint8Array(32));speichern({beleg:Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join(''),
 code:String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0')});}
 if(geraet.art==='web'){const c=await caches.open('svbc-spielerstart');await c.put(new URL('./__wartend',location.href),new Response('1'));}
 await aufrufen('anmelden',{beleg:beleg.beleg,code:beleg.code,name:$('name').value,email:$('mail').value,tel:$('tel').value,
-geb:$('geb').value,team:$('team').value,passwort:$('pass').value,erneuern:$('erneuern').checked,geraet});
+geb:$('geb').value,team:$('team').value,passwort:$('pass').value,erneuern:$('erneuern').checked,geraet,...bilddaten});
 const einladung=sessionStorage.getItem('svbc_start_einladung');
 if(einladung){const {error}=await sb.rpc('app_einladung_fertig',{p_token:einladung});if(!error)sessionStorage.removeItem('svbc_start_einladung');}
 if(!$('erneuern').checked)sessionStorage.setItem(zugangsschluessel,JSON.stringify({mail:$('mail').value.trim(),pass:$('pass').value}));
-speichern({...beleg,abgesendet:true,erneuern:$('erneuern').checked,mail:$('mail').value.trim().toLowerCase(),seit:Date.now()});$('pass').value='';await wartestand();
+speichern({...beleg,abgesendet:true,erneuern:$('erneuern').checked,mail:$('mail').value.trim().toLowerCase(),seit:Date.now()});fotoReset();$('pass').value='';await wartestand();
 }catch(e){let t=e.message||'Die Anfrage ist noch nicht bestätigt. Bitte erneut versuchen.';
 if(e instanceof TypeError||e.name==='TimeoutError')t='Die Verbindung hat nicht geklappt. Prüfe dein Internet und tippe noch einmal auf den Knopf.';
 else if(t==='Prüfe deine Angaben, das Passwort und die Mitteilungen.')t='Die Anfrage wurde nicht angenommen. Prüfe, ob die Mitteilungen erlaubt sind und ob dein Geburtsdatum stimmt. '+(android?'Öffne diese Seite am besten in Chrome. ':'')+'Dann tippe noch einmal auf den Knopf.';
-fehler(t);}finally{knopf.disabled=false;}
+fehler(t);}finally{$('erneuern').disabled=$('profilbild').disabled=$('teamfoto').disabled=knopf.disabled=false;}
 };
 // Gleiche Schreibweise wie private.hp_nm. Nur Vorschlag, niemals automatische Freigabe.
 const klein=t=>String(t||'').normalize('NFC').toLowerCase()
@@ -374,7 +408,7 @@ if(gueltig(kennung)){
 $('einladung-mitnehmen').hidden=false;
 $('kopieren').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);fehler('Kopiert. Jetzt kannst du die App installieren.');}catch{fehler('Kopiere den ursprünglichen Einladungslink aus deiner Nachricht.');}};
 }return;}
-if(location.hash==='#passwort'){$('erneuern').checked=true;$('erneuern').closest('details').open=true;}
+if(location.hash==='#passwort'){$('erneuern').checked=true;fotoReset();$('erneuern').closest('details').open=true;}
 $('zeigen').onchange=()=>{$('pass').type=$('zeigen').checked?'text':'password';};
 if(samsung&&!nativ)$('samsung').hidden=false;
 $('linkkopieren').onclick=async()=>{try{await navigator.clipboard.writeText(location.origin+location.pathname+(zumPack?'?pack=696':''));fehler('Link kopiert. Öffne jetzt Chrome und füge ihn in die Adresszeile ein.');}catch{fehler('Kopieren hat nicht geklappt. Öffne Chrome und gib dort die Adresse dieser Seite ein.');}};

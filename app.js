@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1229', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1230', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21297,6 +21297,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1230',v:'0.99.1230',datum:'2027-01-01',titel:'Dein Profilbild',kurz:'Spieleranfrage',punkte:[{t:'Bei einer neuen Spieleranfrage wählst du dein Bild direkt aus. Du entscheidest, ob dein Team es sehen darf.'}]},
   {id:'0.99.1229',v:'0.99.1229',datum:'2027-01-01',titel:'Deine Uhr',kurz:'Live-Puls',punkte:[{t:'Ist deine Uhr erreichbar, entfällt der Installationsschritt. Im Clubshop bleiben beide Kollektionen beim Zurückkehren sichtbar.'}]},
   {id:'0.99.1228',v:'0.99.1228',datum:'2027-01-01',titel:'Spieleranfragen',kurz:'Startseite',punkte:[{t:'Lange Namen bleiben vollständig lesbar. Beim Kontowechsel werden alte Anfragen gesperrt.'}]},
   {id:'0.99.1227',v:'0.99.1227',datum:'2027-01-01',titel:'Vereinsleitung',kurz:'Neuigkeiten',punkte:[{t:'Die Uhrzeit steht neben dem Titel. So bleibt mehr Platz für Anfragen und Termine.'}]},
@@ -44703,7 +44704,7 @@ function hzEquipment(home,uid){
         <h2 id="hzClubTitle">Equipment</h2>
         <div data-sortiment hidden>
           <a class="hz-shopcard" data-shop href="${shop}" target="_blank" rel="noopener noreferrer"><img src="kit/clubshop-stadion.webp" alt=""><span><small>11teamsports</small>Clubshop</span><b aria-hidden="true">↗</b></a>
-          <a class="hz-shopcard hz-drop" data-kollektion href="${shop}merlebaescher-jungs-lifestyle-collection/" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="kit/lifestyle-stadion.webp" alt=""><span><small>Merlebäscher<br>Jungs &amp; Mädels</small>Lifestyle</span><b aria-hidden="true">↗</b></a>
+          <a class="hz-shopcard hz-drop" data-kollektion href="${shop}merlebaescher-jungs-lifestyle-collection/" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="kit/clubshop-glocken.webp" alt=""><span><small>Merlebäscher<br>Jungs &amp; Mädels</small>Lifestyle</span><b aria-hidden="true">↗</b></a>
           <button type="button" data-aendern>Clubstatus ändern</button>
         </div>
         <section data-frage hidden>

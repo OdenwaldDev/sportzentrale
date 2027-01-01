@@ -283,7 +283,7 @@ function hzEquipment(home,uid){
         <h2 id="hzClubTitle">Equipment</h2>
         <div data-sortiment hidden>
           <a class="hz-shopcard" data-shop href="${shop}" target="_blank" rel="noopener noreferrer"><img src="kit/clubshop-stadion.webp" alt=""><span><small>11teamsports</small>Clubshop</span><b aria-hidden="true">↗</b></a>
-          <a class="hz-shopcard hz-drop" data-kollektion href="${shop}merlebaescher-jungs-lifestyle-collection/" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="kit/lifestyle-stadion.webp" alt=""><span><small>Merlebäscher<br>Jungs &amp; Mädels</small>Lifestyle</span><b aria-hidden="true">↗</b></a>
+          <a class="hz-shopcard hz-drop" data-kollektion href="${shop}merlebaescher-jungs-lifestyle-collection/" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="kit/clubshop-glocken.webp" alt=""><span><small>Merlebäscher<br>Jungs &amp; Mädels</small>Lifestyle</span><b aria-hidden="true">↗</b></a>
           <button type="button" data-aendern>Clubstatus ändern</button>
         </div>
         <section data-frage hidden>
