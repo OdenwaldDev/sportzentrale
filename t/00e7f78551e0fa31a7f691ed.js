@@ -377,7 +377,7 @@
         wrestling=await window.svWrestlingSlots(valid,uid,data.wrestling);
         if(!valid())return;
       }
-      const d={},s={verein,uid,valid,wrestling,jahr:data.silvester2026===true?'gesammelt':null,neujahr:data.neujahr2027===true,spiel:{teilnahme:true}};
+      const d={},s={verein,uid,valid,wrestling,jahr:data.silvester2026===true?'gesammelt':null,koenige:data.dreikoenige2027===true,neujahr:data.neujahr2027===true,spiel:{teilnahme:true}};
       states.set(d,s);wait.remove();
       const sub=moerlini(host,d,s,data.unikate);
       const guard=setInterval(()=>{if(!valid()){sub.querySelectorAll('dialog[open]').forEach(x=>x.close());sub.close()}},350);
@@ -404,10 +404,12 @@
     const gap='<span class="ml-missing" aria-label="Noch nicht gesammelt">?</span>';
     const fresh='<img class="ml-null" src="'+nullBild+'" alt="Fresh New Start" aria-label="Fresh New Start">';
     const nye=jahrKarten.map(([id,t],i)=>s.jahr==='gesammelt'?'<div class="ml-ny" data-motiv="'+id+'" style="background-position:'+i*50+'% center" role="img" aria-label="'+esc(t)+'"></div>':gap);
-    chapter('Sonderkarten',[s.verein&&s.neujahr?fresh:gap]);
+    const kings='<img class="ml-null" src="https://svbsc.kaderwerk.pro/project696/media/696-dreikoenige.webp" alt="Drei Könige" aria-label="Drei Könige">';
+    chapter('Sonderkarten',[s.verein&&s.neujahr?fresh:gap,s.verein&&s.koenige?kings:gap]);
     chapter('Silvester',nye);
     const newYearSlot=pages[1].querySelector('.ml-slot');
-    newYearSlot.classList.add('ml-special-slot');
+    const kingsSlot=newYearSlot.nextElementSibling;
+    for(const slot of [newYearSlot,kingsSlot])slot.classList.add('ml-special-slot');
     const rings=pages.length;
     chapter('Wrestling',Array.from({length:10},(_,i)=>s.wrestling?.[i]||gap));
     const ringSlots=pages.slice(rings).flatMap(page=>[...page.querySelectorAll('.ml-slot')]);
@@ -477,10 +479,12 @@
     paint();book.focus({preventScroll:true});if(!s.vorschau&&s.spiel?.teilnahme)unikatAlbum(dlg,d,s,sub,initialUniques);else last.querySelector('.ub-buch').innerHTML=unikatPlaetze();
     if(s.verein)return sub;
     let loadId=0;
-    function setNewYear(earned){
-      if(!!newYearSlot.querySelector('.ml-null')===earned)return;
-      newYearSlot.replaceChildren(newYearSlot.querySelector('small'));
-      newYearSlot.insertAdjacentHTML('beforeend',earned?fresh:gap);
+    function setNewYear(earned,royal=false){
+      for(const [slot,hasCard,card] of [[newYearSlot,earned,fresh],[kingsSlot,royal,kings]]){
+        if(!!slot.querySelector('.ml-null')===hasCard)continue;
+        slot.replaceChildren(slot.querySelector('small'));
+        slot.insertAdjacentHTML('beforeend',hasCard?card:gap);
+      }
       bindSlots();paint();
     }
     async function history(){
@@ -492,7 +496,7 @@
         const data=await Promise.race([P696Tracker.rpc('p696_moerlini',{c:d.id}),new Promise((_,no)=>timer=setTimeout(()=>no(Error()),9000))]);
         if(!valid())return;
         if(!data)throw Error();
-        setNewYear(data.neujahr2027===true);
+        setNewYear(data.neujahr2027===true,data.dreikoenige2027===true);
       }catch{
         if(!valid())return;
         const retry=document.createElement('button');retry.type='button';retry.textContent='Sonderkarten erneut laden';
@@ -914,7 +918,7 @@
     }
     if(spielerBlick(d,s)){
       const heading=dlg.querySelector('[data-spiel-start] .p696sp-seitenkopf');
-      if(heading)heading.insertAdjacentHTML('afterend','<small class="p696sp-leise" data-ghost>Ghost · nur auf diesem Gerät · ohne Wertung</small>');
+      if(heading)heading.insertAdjacentHTML('afterend','<small class="p696sp-leise" data-ghost>Superview · ohne Wertung</small>');
       for(const b of dlg.querySelectorAll('[data-spiel]')){
         if(leitungKommentiert(s)&&b.closest('[data-fotokommentare]')&&['fotokommentar','fotokommentar-weg'].includes(b.dataset.spiel))continue;
         if(!['eintragen','oeffnen','tabtab','filter','daumen','reaktionen','fotoansehen','regeln','woche','gesamt'].includes(b.dataset.spiel)&&!b.closest('[data-spiel-leitung]')&&dlg.querySelector('[data-spiel-start],[data-spiel-verlauf],[data-spiel-squad]'))b.disabled=true;

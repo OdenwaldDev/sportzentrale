@@ -633,9 +633,9 @@
     const ghost=spielerBlick(d,s),run=P696Tracker.state?.()?.run;
     if(!ghost&&(!d.darf||!d.teilnahme||s.vorschau||d.jugendschutz||run||!(Date.now()>=Date.parse(d.start)&&Date.now()<Date.parse(d.ende))))return nachtrag;
     // Die Spielleitung ohne Teilnahme zeichnet ausschließlich außerhalb der Wertung auf.
-    const label=ghost?(run?.free?'Zum Free Run':'Free Run starten'):'Lauf starten';
-    return '<div class="rc-schnellstart'+(ghost?' rc-uhr-solo':'')+'"><button type="button" data-go="clubstart" '+(ghost?'data-frei ':'')+'class="p696sp-gross-knopf"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4a1 1 0 0 1 1.5-.86l13 8a1 1 0 0 1 0 1.72l-13 8A1 1 0 0 1 6 20z"/></svg>'+label+'</button>'+
-      (ghost?'':uhrEinstieg())+
+    const label=ghost&&run?.free?'Zum Lauf':'Lauf starten';
+    return '<div class="rc-schnellstart"><button type="button" data-go="clubstart" '+(ghost?'data-frei ':'')+'class="p696sp-gross-knopf"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4a1 1 0 0 1 1.5-.86l13 8a1 1 0 0 1 0 1.72l-13 8A1 1 0 0 1 6 20z"/></svg>'+label+'</button>'+
+      uhrEinstieg()+
       '<button type="button" data-spiel="eintragen">Einheit eintragen</button></div>';
   }
   function laufZurueck(d){
@@ -654,12 +654,30 @@
     if(!img||img.closest('.ml-folie'))return;
     const frame=document.createElement('span');
     frame.className='ml-folie';img.replaceWith(frame);frame.append(img);
-    const reset=()=>{frame.style.removeProperty('--licht-x');frame.style.removeProperty('--licht-y');};
-    frame.onpointermove=e=>{
+    const kings=img.src.includes('696-dreikoenige');
+    if(kings){
+      frame.classList.add('ml-royal');
+      const shine=document.createElement('span');shine.className='ml-crowns';shine.setAttribute('aria-hidden','true');
+      for(let i=0;i<3;i++)shine.append(document.createElement('i'));
+      frame.append(shine);
+    }
+    const reset=()=>{
+      frame.classList.remove('ml-moving');
+      for(const key of ['licht-x','licht-y','ml-rx','ml-ry'])frame.style.removeProperty('--'+key);
+    };
+    frame.onpointermove=frame.onpointerdown=e=>{
       if(ruhig())return;
       const b=frame.getBoundingClientRect();
-      frame.style.setProperty('--licht-x',100*(e.clientX-b.left)/b.width+'%');
-      frame.style.setProperty('--licht-y',100*(e.clientY-b.top)/b.height+'%');
+      if(!b.width||!b.height)return;
+      const ratio=v=>Math.min(1,Math.max(0,v));
+      const x=ratio((e.clientX-b.left)/b.width),y=ratio((e.clientY-b.top)/b.height);
+      frame.style.setProperty('--licht-x',100*x+'%');
+      frame.style.setProperty('--licht-y',100*y+'%');
+      if(kings){
+        frame.classList.add('ml-moving');
+        frame.style.setProperty('--ml-rx',(0.5-y)*10+'deg');
+        frame.style.setProperty('--ml-ry',(x-0.5)*13+'deg');
+      }
     };
     frame.onpointerleave=frame.onpointercancel=frame.onpointerup=reset;
   }
@@ -670,7 +688,7 @@
       s.spiel.offen&&!s.spiel.vorbei&&!s.spiel.pause&&s.spiel.heute==='2027-01-01'&&pk.tag===s.spiel.heute&&pk.quelle==='geschenk'&&!pk.geoeffnet;
   }
   function nullKarte(pk){
-    return '<button type="button" class="rc-null" data-geschenk data-spiel="oeffnen" data-pack="'+esc(pk.id)+'"><img alt="" src="'+nullBild+'"><span><small>01.01.27 · Mörlini</small><b>Fresh New Start</b><span>Nach deinem Lauf in jedem Neujahrspack.</span><strong>Geschenk öffnen →</strong></span></button>';
+    return '<button type="button" class="rc-null" data-geschenk data-spiel="oeffnen" data-pack="'+esc(pk.id)+'"><img alt="" src="'+nullBild+'"><span><small>01.01.27 · Mörlini</small><b>Fresh New Start</b><span>Ab 1.869 m bis 8:30/km · ab 5 km bis 11:00/km.</span><strong>Geschenk öffnen →</strong></span></button>';
   }
   function startHtml(d,s){
     const sp=s.spiel;if(!sp?.teilnahme&&!spielerBlick(d,s))return '';

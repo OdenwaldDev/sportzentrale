@@ -1038,7 +1038,7 @@ function jkWinter696(k,d){
   if(!valid()||document.querySelector('.jr-lock[open]'))return;
   const room=document.createElement('dialog'),offen=teile.filter(t=>!t.pack),eigene=teile.filter(t=>t.pack).map(t=>motive[Number(r.motive?.[t.tag||'2026-12-25'])-1]).filter(Boolean);
   // Der eigene gewertete Tagesstand genügt auch vor dem Öffnen des Tagespacks.
-  const neujahr=r.tage.some(t=>t.tag==='2027-01-01'&&Number.isInteger(t.meter)&&t.meter>0);
+  const neujahr=r.neujahr2027===true;
   if(neujahr)eigene.unshift('neujahr2027');
   const mini=n=>n==='neujahr2027'
     ?'<img src="https://svbsc.kaderwerk.pro/project696/media/696-null.webp?v=1134" alt="Fresh New Start · Neujahr 2027">'
@@ -1099,6 +1099,10 @@ function jkWinter696(k,d){
    if(box.open&&['bereit','dabei'].includes(r.status))window.svPackIntro?.('jugendlauf',uid,()=>valid()&&box.open);
    if(r.status==='bereit'){out.innerHTML='<b>Zusammen 696 km</b><p>Dein Startpack wartet. Pro Lauftag sammelst du ein weiteres Motiv. Das Team sieht nur die Summe. Ohne GPS und Geldpreise.</p>'+btn('beitreten','Akzeptieren & mitlaufen');return;}
    if(r.status!=='dabei'){out.textContent='Die Teilnahme ist beendet.';return;}
+   if(r.tage.some(t=>t.tag==='2027-01-01')){
+    try{r.neujahr2027=(await SVB.sb.rpc('ml_konto')).data?.neujahr2027===true}catch{}
+    if(!valid())return;
+   }
    out.dataset.heute=r.heute;
    const heute=r.tage.find(t=>t.tag===r.heute),summe=r.tage.reduce((n,t)=>n+t.meter,0);
    const motive=['joker','doppelpack','elfmeter','doppelpass','videobeweis','vorlage','schienbeinschoner','blutgraetsche','abwerbung'];
@@ -1107,7 +1111,7 @@ function jkWinter696(k,d){
     const datum=t.tag?t.tag.slice(8)+'.'+t.tag.slice(5,7)+'.':'Start';
     const motiv=motive[Number(r.motive?.[t.tag||'2026-12-25'])-1];
     const neu=a==='pack'&&tag===t.tag;
-    const bonus=neu&&t.tag==='2027-01-01'&&t.meter>0?'<figure class="jr-fresh"><img width="96" height="134" src="https://svbsc.kaderwerk.pro/project696/media/696-null.webp?v=1134" alt="Fresh New Start"><figcaption>Neujahr</figcaption></figure>':'';
+    const bonus=neu&&t.tag==='2027-01-01'&&r.neujahr2027===true?'<figure class="jr-fresh"><img width="96" height="134" src="https://svbsc.kaderwerk.pro/project696/media/696-null.webp?v=1134" alt="Fresh New Start"><figcaption>Neujahr</figcaption></figure>':'';
     if(!t.pack)return '<button type="button" data-jaktion="pack" data-tag="'+(t.tag||'')+'" aria-label="Pack öffnen · '+datum+'"><img width="96" height="132" src="'+club+'run-foil-weihnacht-silber.webp" alt=""><span><small>696 RUN CLUB</small><b>'+(t.tag?'Tagespack':'Startpack')+'</b>'+(t.tag?datum+' · ':'')+'Öffnen →</span></button>';
     return bonus+'<figure class="'+(neu?'jr-fresh':'')+'">'+(motiv?window.sv696Druck?.(motiv)||'<img loading="lazy" width="96" height="132" src="'+club+'696-'+motiv+'.webp" alt="Bomber · '+motiv+'">':'<span>Im Mörlini ansehen</span>')+'<figcaption>'+datum+'</figcaption></figure>';
    }).join('');

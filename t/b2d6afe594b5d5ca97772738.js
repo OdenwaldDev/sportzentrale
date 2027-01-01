@@ -1341,7 +1341,7 @@ window.svKontoAlbum=async function(valid,wrestling){
    const im=new Image();
    im.src=special?'https://svbsc.kaderwerk.pro/project696/media/696-null.webp?v=1134':'project696/media/696-'+(ny?'silvester-26':id)+'.webp';
    if(ny){im.style.objectFit='cover';im.style.objectPosition=index*50+'% center';im.style.aspectRatio='2 / 3'}
-   const title=special?'Fresh New Start':ny?['Raketenstart','Bleifüße','Katerlauf'][index]:ring?fiWrestling.names[index]:['Frankreich 98','Brasilien 02','Holland 88 · Volley','Deutschland 90','Kolumbien 90','Italien 94','England 02','Argentinien 86','Holland 88 · Kopfball','Portugal 04'][index];
+   const title=special?'Fresh New Start':id==='dreikoenige'?'Drei Könige':ny?['Raketenstart','Bleifüße','Katerlauf'][index]:ring?fiWrestling.names[index]:['Frankreich 98','Brasilien 02','Holland 88 · Volley','Deutschland 90','Kolumbien 90','Italien 94','England 02','Argentinien 86','Holland 88 · Kopfball','Portugal 04'][index];
    im.alt=title+' · '+(own?'In deiner Sammlung':'Im Verein entdeckt');el.append(im);
    if(own)el.className='besitz';
    el.onclick=()=>{const view=document.createElement('dialog');view.className='ringbuch';view.innerHTML='<section class="detail"><button type="button">Zurück</button></section>';
@@ -1353,6 +1353,7 @@ window.svKontoAlbum=async function(valid,wrestling){
   }
   chapter('Sonderkarten');
   slot('neujahr2027',0,data.neujahr2027===true,data.neujahr2027===true);
+  slot('dreikoenige',1,data.dreikoenige2027===true,data.dreikoenige2027===true);
   chapter('Silvester');
   for(let i=0;i<3;i++)slot('silvester',i,data.silvester2026===true,data.silvester2026===true);
   chapter('Wrestling');

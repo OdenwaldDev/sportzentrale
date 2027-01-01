@@ -628,7 +628,7 @@ const P696Spiel = (() => {
       },'Eintragen',refresh);
     if(s.vorschau){
       sub.querySelectorAll('input,select,textarea,[data-aufzeichnen],.p696sp-haupt').forEach(el=>el.disabled=true);
-      sub.querySelector('.p696sp-status').textContent='Ghost · keine Übertragung';
+      sub.querySelector('.p696sp-status').textContent='Superview · keine Übertragung';
       return;
     }
     sub.querySelector('[data-aufzeichnen]')?.addEventListener('click',()=>{

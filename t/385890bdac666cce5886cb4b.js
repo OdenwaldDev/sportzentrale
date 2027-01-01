@@ -244,7 +244,7 @@
     if(sharing&&(sharing.uid!==me()||sharing.run!==T.state().run||!T.state().active))endShare();
   }
   window.addEventListener('p696track',checkShare);
-  async function freeOpen(junior=false,source){
+  async function freeOpen(junior=false,source,superview=false){
     window.svReportStep?.('free');
     const uid=me();
     if(!uid||!!isKid()!==junior||freeDialog?.open)return;
@@ -336,7 +336,7 @@
       const stored=Number(localStorage.getItem(goalKey));
       if(Number.isSafeInteger(stored)&&stored>0)goal=stored;
     }catch{}
-    freeDialog=modal;modal.className='p696 fr696-view';modal.setAttribute('aria-label','Free Run');
+    freeDialog=modal;modal.className='p696 fr696-view';modal.setAttribute('aria-label',superview?'Lauf aufzeichnen':'Free Run');
     modal.innerHTML='<header><b>696 RUN CLUB</b><button type="button" aria-label="Schließen" data-go="close">×</button></header><div class="p696-body"><div class="fr-hero"><h2>Free Run</h2><span>Außerhalb der Challenge</span></div><p class="fr-notice" role="status" aria-atomic="true"></p><div data-free></div></div>';
     document.body.append(modal);modal.showModal();runLayer(modal);
     const area=modal.querySelector('[data-free]'),notice=modal.querySelector('.fr-notice');
@@ -347,7 +347,15 @@
     const distanceError='Strecke fehlt oder ist ungültig. Bitte bis 300 km eingeben.';
     // Junior Free Run stays a stopwatch. Only a voluntary distance suggestion
     // lives in this dialog, never a route or an automatic challenge entry.
-    let jrGps=null,jrMeters=0,jrStatus='';
+    let jrGps=null,jrMeters=0,jrEvidence=0,jrStatus='';
+    function juniorCard(){
+      if(!junior||!started||!ended||jrEvidence<1869)return '';
+      const day=new Date(started).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric'});
+      if(!['01.01.2027','06.01.2027'].includes(day))return '';
+      const seconds=Math.floor((ended-started)/1000);
+      if(seconds<=0||seconds*1000>jrEvidence*(jrEvidence>=5000?660:510)||jrEvidence>6.5*seconds)return '';
+      return check('jrCard','Sonderkarte holen · Startzeit, GPS-Distanz und Dauer prüfen lassen. Ohne Route.',false);
+    }
     function stopJuniorGps(){
       const session=jrGps;
       jrGps=null;jrMeters=0;jrStatus='';
@@ -765,8 +773,8 @@
       const hasResult=finishedRun&&history.includes(finishedRun);
       const saved=hasResult&&!preparingNext;
       hero.classList.toggle('fr-arrived',!!saved);
-      hero.querySelector('h2').textContent=saved?'Im Ziel':'Free Run';
-      let caption=junior?'Stoppuhr · ohne GPS':'GPS';
+      hero.querySelector('h2').textContent=saved?'Im Ziel':superview?'Lauf aufzeichnen':'Free Run';
+      let caption=junior?'Stoppuhr · ohne GPS':superview?'GPS · ohne Wertung':'GPS';
       if(saved){
         const week=freeWeek(history,finishedRun.at);
         caption='Deine Woche · '+week.count+(week.count===1?' Lauf':' Läufe')+' · '+freeKm(week.total)+' km';
@@ -843,7 +851,7 @@
         area.innerHTML=(junior?'':'<div data-free-map hidden></div>')+'<div data-metrics></div>'+(done?
           (junior?'<label>Strecke in km <input inputmode="decimal" placeholder="z. B. 3,5" name="km"></label>':'')+
           (gaps?'<p class="p696sp-leise klein" data-free-gaps role="status">'+esc(gaps)+'</p>':'')+
-          '<details class="fr-review"><summary>Lauf bewerten · optional</summary>'+choice('e','Belastung',effort)+choice('f','Gefühl danach',mood)+'</details>'+action('save','Lauf speichern',true)+pulseReview(r,s)+action('drop','Verwerfen'):
+          juniorCard()+'<details class="fr-review"><summary>Lauf bewerten · optional</summary>'+choice('e','Belastung',effort)+choice('f','Gefühl danach',mood)+'</details>'+action('save','Lauf speichern',true)+pulseReview(r,s)+action('drop','Verwerfen'):
           '<div data-gps><p role="status"></p>'+(junior?'':'<span data-live-beat hidden></span>')+'</div>'+'<button type="button" class="p696-btn primary" data-go="end" aria-label="Lauf beenden"></button>'+(junior?'':'<button type="button" class="fr-live-toggle" aria-label="Laufoptionen" aria-expanded="false" aria-controls="fr-live-tools"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2"/></svg></button><div id="fr-live-tools" inert><div data-heart></div><div data-share></div><div data-screen></div></div>'));
         if(junior){
           modal.classList.toggle('jr-clock-on',!done);
@@ -1108,7 +1116,7 @@
         }
         if(cmd==='go'||cmd==='switchRun'){
           if(junior){
-            draftMeters=0;splits=[];started=Date.now();saveTimer();
+            draftMeters=0;jrEvidence=0;splits=[];started=Date.now();saveTimer();
             if(area.querySelector('[name=juniorGps]')?.checked)void startJuniorGps(jrGps);
             else stopJuniorGps();
           }
@@ -1122,7 +1130,7 @@
             if(!started||ended)return;
             const suggestion=jrMeters;
             ended=Date.now();stopJuniorGps();saveTimer();
-            jrMeters=suggestion;
+            jrMeters=suggestion;jrEvidence=suggestion;
           }else if(r?.free&&T.state().run===r&&r.phase==='recording')await T.beenden();
         }
         if(cmd==='drop'&&!await ask('Diesen Lauf verwerfen?'))return;
@@ -1158,6 +1166,15 @@
             throw Error('Speichern fehlgeschlagen. Lass den Lauf offen und prüfe den Gerätespeicher.');
           }
           history=next;finishedRun=item;
+          let award='';
+          if(junior&&jrEvidence>0&&area.querySelector('[name=jrCard]')?.checked){
+            if(!valid())return;
+            try{
+              const response=await SVB.sb.rpc('j696_sonderlauf',{p_start:new Date(started).toISOString(),p_meter:jrEvidence,p_sekunden:s});
+              award=response.error?'Kartenprüfung fehlgeschlagen.':response.data===true?'Sonderkarte im Mörlini.':'Keine Sonderkarte für diesen Lauf.';
+            }catch{award='Kartenprüfung fehlgeschlagen.'}
+            if(!valid())return;
+          }
           if(!junior){
             const card=finishCard={item,punkte:r.data.punkte.slice(),review:pulseReview(r,s)};
             if(m>=5000&&typeof P696Gemeinsam!=='undefined'&&P696Gemeinsam.freeRecords){
@@ -1170,7 +1187,7 @@
           void reconcileBest();
           const similar=history.slice(1).find(x=>Math.abs(x.m-m)<m*.15);
           const delta=similar?Math.round(1000*(s/m-similar.s/similar.m)):0;
-          say((junior?'Gespeichert · '+freeKm(m)+' km in '+clock(s)+'\u00a0min. ':'Gespeichert. ')+(similar?'Bei ähnlicher Strecke '+(delta===0?'gleiches Tempo.':Math.abs(delta)+' s/km '+(delta>0?'langsamer.':'schneller.'))+' ':'')+(beatMs>=5000?pulseMean(s)+' · '+pulseCoverage(s)+'. ':'')+(e==='2'||f==='2'?'Fordernder Lauf. Plane Zeit für Erholung ein.':''));
+          say((junior?'Gespeichert · '+freeKm(m)+' km in '+clock(s)+'\u00a0min. '+award+' ':'Gespeichert. ')+(similar?'Bei ähnlicher Strecke '+(delta===0?'gleiches Tempo.':Math.abs(delta)+' s/km '+(delta>0?'langsamer.':'schneller.'))+' ':'')+(beatMs>=5000?pulseMean(s)+' · '+pulseCoverage(s)+'. ':'')+(e==='2'||f==='2'?'Fordernder Lauf. Plane Zeit für Erholung ein.':''));
         }
         if(cmd==='save'||cmd==='drop'){if(junior)clearJuniorTimer(uid);else if(r?.free)await T.discard();started=ended=0;bindPulseSession(null);if(valid()){
           show();area.parentElement.scrollTop=0;

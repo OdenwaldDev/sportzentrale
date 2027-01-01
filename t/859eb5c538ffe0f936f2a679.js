@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1180',v:'0.99.1180',datum:'2027-01-01',titel:'Run Club',kurz:'Drei Könige',punkte:[{t:'Drei Könige am 6. Januar · ab 1.869 m bis 8:30 min/km, ab 5 km bis 11:00 min/km.',r:'team'},{t:'Starte deinen Lauf ohne Wertung direkt unter dem Mannschaftsziel.',r:'team'}]},
   {id:'0.99.1179',v:'0.99.1179',datum:'2027-01-01',titel:'Mörlini',kurz:'Dein Sammelheft',punkte:[{t:'Alle Sammelseiten bleiben im Heft. Booster findest du auf dem Tisch oder der Bank.',r:'team'},{t:'Starte deinen Lauf direkt im Club und wähle Solo oder Gruppe.',r:'team'}]},
   {id:'0.99.1178',v:'0.99.1178',datum:'2027-01-01',titel:'Einrichtung',kurz:'Kontowechsel',punkte:[{t:'Wenn du das Konto wechselst, schließen sich die Hinweise für das vorige Profil.',r:'team'}]},
   {id:'0.99.1177',v:'0.99.1177',datum:'2027-01-01',titel:'Health',kurz:'Schlafverlauf',punkte:[{t:'Auf schmalen Bildschirmen findest du jede Schlafphase direkt unter der Uhrzeit.',r:'team'}]},

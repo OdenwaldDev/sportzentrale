@@ -683,7 +683,7 @@
       if(cmd==='clubstart'){
         if(btn.hasAttribute('data-frei')){
           if(runCurrent()&&spielRunde()&&d.admin&&!d.teilnahme&&d.jugendschutz===false&&P696Spiel.state?.(d)?.vorschau)
-            await freeOpen(false,btn);
+            await freeOpen(false,btn,true);
           return;
         }
         if(!spielRunde()||!activePeriod(d)||!runCurrent()||d.jugendschutz||P696Spiel.state?.(d)?.spiel?.pause)return;
