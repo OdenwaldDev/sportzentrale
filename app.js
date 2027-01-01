@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1216', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1217', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21272,6 +21272,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1217',v:'0.99.1217',datum:'2027-01-01',titel:'Health',kurz:'Kontowechsel',punkte:[{t:'Beim Kontowechsel schließt sich der offene Gesundheitsverlauf.'}]},
   {id:'0.99.1216',v:'0.99.1216',datum:'2027-01-01',titel:'Vereinsfinanzen',kurz:'App-Wechsel',punkte:[{t:'Die Finanzansicht blendet Beträge beim Wechsel in den Hintergrund aus.'}]},
   {id:'0.99.1215',v:'0.99.1215',datum:'2027-01-01',titel:'Verein',kurz:'Studio und Aufgaben',punkte:[{t:'Das Kamerabild führt zu den Veranstaltungsfotos. Aufgaben und Partner zeigen bei Ladefehlern dieselbe Aktion.'}]},
   {id:'0.99.1214',v:'0.99.1214',datum:'2027-01-01',titel:'Health',kurz:'Gerätehilfe',punkte:[{t:'Die Anleitung deiner Uhr zeigt ein durchgehendes Bild auf Handy und Desktop.'}]},
@@ -48887,8 +48888,17 @@ function hzVerlauf(uid,active,canStart=true){
   clear();line('Alle gespeicherten Tageswerte endgültig löschen und die Speicherung beenden?');
   btn('Ja, löschen',()=>view('loeschen'));btn('Abbrechen',()=>view());
  }
- root.ontoggle=()=>{if(root.open&&active())view();else clear()};
- root.forget=()=>{clear();root.open=false};
+ // Bereits angezeigte Tage auch ohne RPC oder weiteren Klick entfernen.
+ let accountGuard;
+ root.forget=()=>{clearInterval(accountGuard);clear();root.open=false};
+ root.ontoggle=()=>{
+  clearInterval(accountGuard);
+  if(!root.open||!active()){root.forget();return}
+  accountGuard=setInterval(()=>{
+   if(!root.isConnected||!root.open||!active())root.forget();
+  },250);
+  view();
+ };
  function wochenblick(rows,today){
   // Feste Berliner Kalendertage. Kein Versatz durch Sommerzeit oder ausgelassene Tage.
   const byDay=new Map(rows.map(d=>[d.tag,d]));

@@ -821,8 +821,17 @@ function hzVerlauf(uid,active,canStart=true){
   clear();line('Alle gespeicherten Tageswerte endgültig löschen und die Speicherung beenden?');
   btn('Ja, löschen',()=>view('loeschen'));btn('Abbrechen',()=>view());
  }
- root.ontoggle=()=>{if(root.open&&active())view();else clear()};
- root.forget=()=>{clear();root.open=false};
+ // Bereits angezeigte Tage auch ohne RPC oder weiteren Klick entfernen.
+ let accountGuard;
+ root.forget=()=>{clearInterval(accountGuard);clear();root.open=false};
+ root.ontoggle=()=>{
+  clearInterval(accountGuard);
+  if(!root.open||!active()){root.forget();return}
+  accountGuard=setInterval(()=>{
+   if(!root.isConnected||!root.open||!active())root.forget();
+  },250);
+  view();
+ };
  function wochenblick(rows,today){
   // Feste Berliner Kalendertage. Kein Versatz durch Sommerzeit oder ausgelassene Tage.
   const byDay=new Map(rows.map(d=>[d.tag,d]));
