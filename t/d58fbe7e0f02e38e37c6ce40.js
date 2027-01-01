@@ -511,7 +511,7 @@ function hzNeuigkeiten(home,hello){
    const fokusEntfernt=!unchanged&&!!focusId&&!cursor;
    leer(!rows.length&&badge.hidden,fokusEntfernt);
    if(fokusEntfernt&&!box.hasAttribute('data-leer'))([...list.children].find(b=>b.dataset.newsId===focusId)||box.querySelector('summary')).focus({preventScroll:true});
-   note.textContent=leitung?'Letzte 7 Tage · Alle Meldungen findest du über die Glocke.':rows.length?'':'Alles gelesen';
+   note.textContent=leitung?'Ungelesen · Letzte 7 Tage':rows.length?'':'Alles gelesen';
    more.onclick=()=>{moreAuto=true;load(true)};
   }catch{
    if(!valid()){state.stop();return}
