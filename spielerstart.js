@@ -161,7 +161,16 @@ return treffer.length===1?treffer[0].id:'';
 // Persönlicher Zugangslink: Die Leitung erstellt ihn für freigegebene Spieler ohne Passwort. Der Link steht nur hier im Browser, gespeichert wird nur sein Prüfwert.
 let linkStand=0;
 const laufendeLinks=new Set();
+let leitungGesperrt=false;
+function leitungSperren(){
+ if(leitungGesperrt)return;
+ leitungGesperrt=true;++linkStand;
+ for(const id of ['liste','linkliste']){$(id).inert=true;$(id).replaceChildren();}
+ $('leitung').querySelector('[data-liste-neu]')?.remove();
+ fehler('Die Anmeldung hat sich geändert. Öffne die Spieleranfragen erneut.');
+}
 async function leitungsAbruf(rpc,parameter){
+ if(leitungGesperrt)throw Error('Anmeldung geändert');
  let timer;
  try{
   return await Promise.race([
@@ -269,9 +278,12 @@ async function listePruefen(ziel=null){
  const alt=$('leitung').querySelector('[data-liste-neu]');
  if(alt)alt.remove();
  try{
+  if(leitungGesperrt)return;
   await verwaltung(ziel);
+  if(leitungGesperrt)return;
   liste.inert=false;
  }catch(e){
+  if(leitungGesperrt)return;
   liste.inert=true;
   const block=element('div','');
   block.dataset.listeNeu='';
@@ -287,7 +299,7 @@ async function verwaltung(ziel=null){
 ansicht('leitung');
 $('liste').before($('fehler'));
 ++linkStand;$('linkliste').replaceChildren();
-const {data,error}=await leitungsAbruf('spielerstart_liste');if(error)throw Object.assign(Error(),{zugriff:['42501','PGRST301'].includes(error.code)});
+const {data,error}=await leitungsAbruf('spielerstart_liste');if(leitungGesperrt)return;if(error)throw Object.assign(Error(),{zugriff:['42501','PGRST301'].includes(error.code)});
 if(!Array.isArray(data?.anfragen))throw Error('Liste konnte nicht geladen werden.');
 $('leitung').querySelectorAll('[data-liste-neu]').forEach(b=>b.remove());
 const liste=$('liste');liste.replaceChildren();liste.inert=false;
@@ -340,10 +352,12 @@ async function speichern(rpc,parameter,bestaetigung){
  entscheidungAktiv=true;liste.inert=true;sperren(true);
  try{
   const r=await leitungsAbruf(rpc,parameter);
+  if(leitungGesperrt)return;
   if(r.error)throw r.error;
   karte.remove();
   fehler(bestaetigung);
  }catch(e){
+  if(leitungGesperrt)return;
   fehler(e?.code==='P0001'&&e.message?e.message:'Keine Bestätigung erhalten. Prüfe den aktuellen Stand in der Liste.');
  }finally{
   await listePruefen();
@@ -387,7 +401,17 @@ void zugangslinks();
 }
 try{
 const leitung=/^#leitung(?:\/([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}))?$/i.exec(location.hash);
-if(leitung){await listePruefen(leitung[1]?.toLowerCase());return;}
+if(leitung){
+ let konto;
+ sb.auth?.onAuthStateChange?.((art,sitzung)=>{
+  const id=sitzung?.user?.id;
+  if(art==='SIGNED_OUT'||(konto&&id!==konto))leitungSperren();
+  else if(id)konto=id;
+ });
+ window.addEventListener('pagehide',e=>{if(e.persisted)leitungSperren()});
+ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+ await listePruefen(leitung[1]?.toLowerCase());return;
+}
 const zugang=new URLSearchParams(location.hash.slice(1)).get('z')||'';
 if(/^[0-9a-f]{64}$/.test(zugang)){zugangsseite(zugang,new URLSearchParams(location.hash.slice(1)).get('m')==='1');return;}
 if(location.hash==='#vergessen'){vergessenseite();return;}
