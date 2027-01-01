@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1192', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1193', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21192,6 +21192,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1193',v:'0.99.1193',datum:'2027-01-01',titel:'Heute',kurz:'Neuigkeiten',punkte:[{t:'Bei einem Rollenwechsel verschwinden alte Hinweise auch dann, wenn die Verbindung abbricht.'}]},
   {id:'0.99.1192',v:'0.99.1192',datum:'2027-01-01',titel:'Run Club',kurz:'Laufabgleich',punkte:[{t:'Bei einer vorübergehenden Speichersperre versucht die App erneut, deine gespeicherten Challenge-Läufe zu übertragen.'}]},
   {id:'0.99.1191',v:'0.99.1191',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Athletikkurs',punkte:[{t:'Auf der Warteliste siehst du deinen Platz direkt beim Termin und kannst dich dort austragen.'}]},
   {id:'0.99.1190',v:'0.99.1190',datum:'2027-01-01',titel:'Health',kurz:'Messwerte',punkte:[{t:'Die Freischaltung steht unter den Ringen. Du kannst jeden Messwert direkt antippen.'}]},
@@ -49829,7 +49830,7 @@ function hzNeuigkeiten(home,hello){
    note.textContent=leitung?'Letzte 7 Tage · Alle Meldungen findest du über die Glocke.':rows.length?'':'Alles gelesen';
    more.onclick=()=>{moreAuto=true;load(true)};
   }catch{
-   if(!valid())return;
+   if(!valid()){state.stop();return}
    if(retryOnline){again=true;return}
    leer(false);
    note.textContent='Neuigkeiten konnten nicht aktualisiert werden.';

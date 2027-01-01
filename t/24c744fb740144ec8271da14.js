@@ -514,7 +514,7 @@ function hzNeuigkeiten(home,hello){
    note.textContent=leitung?'Letzte 7 Tage · Alle Meldungen findest du über die Glocke.':rows.length?'':'Alles gelesen';
    more.onclick=()=>{moreAuto=true;load(true)};
   }catch{
-   if(!valid())return;
+   if(!valid()){state.stop();return}
    if(retryOnline){again=true;return}
    leer(false);
    note.textContent='Neuigkeiten konnten nicht aktualisiert werden.';
