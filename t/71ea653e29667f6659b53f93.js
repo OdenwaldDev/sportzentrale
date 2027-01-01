@@ -334,6 +334,8 @@ function hzOrgaBanner(kinder,folge,A,B,D,fremd,orga){
 function hzKontoGesperrt(){
   const uid=typeof SVU!=='undefined'&&SVU?.id;
   return !!(window.__svbcOut||(window.__SVBC_USER?.id&&window.__SVBC_USER.id!==uid)||
+    (window.SVBC?.user?.id&&window.SVBC.user.id!==uid)||
+    (window.SVBC?.profile?.id&&window.SVBC.profile.id!==uid)||
     (typeof SVR!=='undefined'&&(SVR.inaktiv||
       (SVR.konto&&SVR.konto!=='svbc-rechte-'+uid))));
 }

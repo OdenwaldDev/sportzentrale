@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1149',v:'0.99.1149',datum:'2027-01-01',titel:'Vereinsarbeit',kurz:'Klarere Werkzeuge und sicherer Kontowechsel.',punkte:[{t:'Im Studio findest du Eventplakat und Fotoserie direkt. Orga und Finanzblick prüfen beim Wechsel die aktuelle Anmeldung.',r:'team'}]},
   {id:'0.99.1148',v:'0.99.1148',datum:'2027-01-01',titel:'Health und Sport',kurz:'Sicherer Kontowechsel und kürzere Wege im Album.',punkte:[{t:'Beim Kontowechsel verwirft die App verspätete Pulswerte und Reaktionen. Von der Einzelkarte kommst du direkt ins Album zurück.',r:'team'}]},
   {id:'0.99.1147',v:'0.99.1147',datum:'2027-01-01',titel:'Spielerfreigabe',kurz:'Kader und Mannschaft',punkte:[{t:'Die Freigabe zeigt die Mannschaft aus dem Kader. Bei einem möglichen Doppelkonto sind die Kontaktdaten direkt sichtbar.',r:'admin'}]},
   {id:'0.99.1146',v:'0.99.1146',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Dein Kursplatz',punkte:[{t:'Orange zeigt deinen Platz auf der Warteliste. Sobald dein Platz im Athletikkurs feststeht, kannst du den Termin im Kalender speichern.',r:'team'}]},

@@ -281,7 +281,10 @@ function fbPlan(d){
 }
 function fbOeffnen(check=false){
  const uid=SVU?.id;
- const berechtigt=()=>!!uid&&!window.__svbcOut&&SVU?.id===uid&&typeof SVR!=='undefined'&&SVR.loaded&&SVR.konto==='svbc-rechte-'+uid&&svDarf('finanzen')===true;
+ // Die Anmeldung kann vor dem sichtbaren Profil wechseln.
+ const konten=()=>[window.SVBC?.user?.id,window.SVBC?.profile?.id,window.__SVBC_USER?.id];
+ const start=konten();
+ const berechtigt=()=>konten().every((id,i)=>id?id===uid:!start[i])&&!!uid&&!window.__svbcOut&&SVU?.id===uid&&typeof SVR!=='undefined'&&SVR.loaded&&SVR.konto==='svbc-rechte-'+uid&&svDarf('finanzen')===true;
  if(!berechtigt()||document.querySelector('.fbDialog'))return;
  const dlg=document.createElement('dialog');
  dlg.className='fbDialog';dlg.setAttribute('aria-label','Vereinsfinanzen');
@@ -302,7 +305,7 @@ function fbOeffnen(check=false){
  dialog.fbDialog .fbPair b{font:700 clamp(16px,4vw,21px)/1.4 InterV,system-ui;font-variant-numeric:tabular-nums}
  dialog.fbDialog .fbSparen summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}
  dialog.fbDialog .fbSparen summary::after{grid-column:2;grid-row:1/3;align-self:center}
- dialog.fbDialog .fbSparen summary small{color:#e3ebe9;font:500 14px/1.4 InterV,system-ui}
+ dialog.fbDialog .fbSparen summary small{display:flex;flex-wrap:wrap;gap:0 12px;color:#e3ebe9;font:500 14px/1.4 InterV,system-ui}
  dialog.fbDialog .fbActions button{flex:1 1 118px;padding:8px;font-size:14px;background:#34453e}
  dialog.fbDialog .fbCheck{background:#26312e;border:0;border-radius:16px;padding:4px 14px;margin:12px 0}
  dialog.fbDialog .fbCheck .fbPair{margin:0 0 12px}
@@ -411,7 +414,7 @@ function fbOeffnen(check=false){
   ${list||'Alles erledigt'}</details>
   <section class="fbPlanHead"><span class="fbTitle">Zahlungsplan · ${year||'Alle Jahre'}</span><p>Stand ${stand} · nach Filter</p>
   <div class="fbPair"><div>Erwartete Eingänge<b>${money(sum(horizon.filter(r=>r.wert>0)))}</b></div><div>Ausgaben<b>${money(-sum(horizon.filter(r=>r.wert<0)))}</b></div></div></section>
-  <details class="fbSparen" ${expanded?'open':''}><summary><span class="fbTitle">Rücklagen prüfen</span><small>${stand} · ${frei!==null?money(frei)+' rechnerisch frei':ok?'Puffer fehlt':'Aktueller Kontostand fehlt'}</small></summary>
+  <details class="fbSparen" ${expanded?'open':''}><summary><span class="fbTitle">Rücklagen prüfen</span><small><span>${stand}</span><span>${frei!==null?money(frei)+' rechnerisch&nbsp;frei':ok?'Puffer fehlt':'Aktueller Kontostand fehlt'}</span></small></summary>
   <p>${frei!==null?'Nach erfassten Planausgaben und Puffer bleiben rechnerisch <b>'+money(frei)+'</b>.':ok?'Trage zuerst den geplanten Puffer ein.':'Für die Berechnung fehlt der heutige Kontostand.'}</p><p>Volksbank · Alle Jahre, ohne erwartete Einnahmen. Offene Serien für 36 Monate, ohne unsichere Posten. Fehlende Kosten und bereits verrechnete Beträge prüfen. Keine Überweisung.</p></details>
   <div class="fbActions"><button data-new>Posten planen</button><button data-export>Excel exportieren</button></div><div role="status" data-info></div>
   ${ok&&reserve!==null?`<dl class="fbOutlook">

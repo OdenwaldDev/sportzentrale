@@ -951,7 +951,7 @@ function evMerken(){ clearTimeout(evMerkT); evMerkT = setTimeout(async () => {
 
 /* ---------- Oberfläche ---------- */
 function evSchalter(P){ const leiste = P && P.querySelector('.tk-modus'); if(!leiste || leiste.querySelector('[data-tkm="event"]')) return;
-  const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.tkm = 'event'; b.innerHTML = `${SVI('star')} Event`;
+  const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.tkm = 'event'; b.innerHTML = `${SVI('star')} Eventplakat`;
   b.className = TKR.modus === 'event' ? 'on' : ''; leiste.appendChild(b); b.onclick = () => tkModus('event'); }
 /* tkSchalter (svm64) baut die Leiste oben; danach kommt der vierte Knopf dazu. Liegt das Event offen, bleibt es offen. */
 { const _ts89 = tkSchalter; tkSchalter = function(P){ const neu = P && !P.querySelector('.tk-modus'); const r = _ts89.apply(this, arguments); evSchalter(P);

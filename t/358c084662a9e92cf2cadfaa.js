@@ -274,10 +274,12 @@ function vtZeigen(B){
   const lesetitel = VT.d.pflegen ? {} : {gegen: 'Gegenzeichnung offen', senden: 'Versand offen', pruefen: 'Verlängerung'};
   const filter=VT_FILTER.filter(([key,,passt])=>key==='alle'||key===VT.filter||L.some(passt));
   zeig.sort((a, b) => ((b.k === 'neu' && b.status === 'unterschrieben') - (a.k === 'neu' && a.status === 'unterschrieben')) || String(a.firma).localeCompare(String(b.firma), 'de'));
-  B.innerHTML = `<div class="card vt"><div class="vt-kopf"><div><h3 class="trh">Verträge</h3><p class="note">${L.length} insgesamt · ${L.filter(v => vtZahl(v) === 'offen').length} mit offener Zahlung</p></div>
+  const offen=L.filter(v=>vtZahl(v)==='offen').length;
+  const zahlungen=offen?offen+' mit offener Zahlung':'Keine offenen Zahlungen';
+  B.innerHTML = `<div class="card vt"><div class="vt-kopf"><div><h3 class="trh">Verträge</h3>${L.length ? `<p class="note">${zahlungen}</p>` : ''}</div>
       ${VT.d.pflegen ? '<button type="button" class="btn" id="vtNeu">Vertrag eintragen</button>' : ''}</div>
     ${L.length ? '<input type="search" data-belegsuche aria-label="Firma, Vertragsnummer oder Titel" placeholder="Firma, Nummer oder Titel">' : ''}
-    <div class="vt-chips" role="group" aria-label="Auswahl">${filter.map(x => `<button type="button" data-vtf="${x[0]}" class="${x[0] === VT.filter ? 'on' : ''}" aria-pressed="${x[0] === VT.filter}">${lesetitel[x[0]] || x[1]} (${L.filter(x[2]).length})</button>`).join('')}</div>
+    ${L.length ? `<div class="vt-chips" role="group" aria-label="Auswahl">${filter.map(x => `<button type="button" data-vtf="${x[0]}" class="${x[0] === VT.filter ? 'on' : ''}" aria-pressed="${x[0] === VT.filter}">${lesetitel[x[0]] || x[1]} (${L.filter(x[2]).length})</button>`).join('')}</div>` : ''}
     <div data-treffer role="status"></div>
     ${zeig.length ? `<div class="vt-liste">${zeig.map(vtKarte).join('')}</div>` : `<div class="empty">${L.length ? 'In dieser Auswahl steht gerade kein Vertrag.' : 'Noch kein Vertrag in der Ablage.'}</div>`}</div>`;
   spoBelegSuche(B,VT,'[data-vt]');
