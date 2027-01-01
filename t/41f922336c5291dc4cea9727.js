@@ -1294,33 +1294,64 @@ html[data-theme="hell"] textarea.sz-papier.sz-papier{background:repeating-linear
 
 /* ---------- Laden, Öffnen, Schließen ---------- */
 function szBasis(d){ (d.themen || []).forEach(t => { t._basis = t.ergebnis || ''; }); return d; }   // Stand des Ergebnisses beim Laden, siehe szErgebnis
-async function szLaden(){ const ev = SZ.id; const { data, error } = await SVB.sb.rpc('sitzung_laden', { p_event:ev }); if(error) throw new Error(error.message); if(SZ.id !== ev) return null; SZ.roh = JSON.stringify(data); SZ.d = szBasis(data); SZ.zuletzt = Date.now(); return data; }
+function szDialogAktiv(dialog){
+  return !!dialog&&SZ.dialog===dialog&&dialog.uid===szHeimKonto();
+}
+function szDialogVerwerfen(){
+  SZ.dialog=null;
+  for(const j of Object.values(SZ.t))clearTimeout(j.z);
+  SZ.t={};SZ.auf={};SZ.roh='';SZ.id=null;SZ.d=null;SZ.laedt=false;
+  clearInterval(SZ.takt);SZ.takt=null;
+  document.getElementById('szVoll')?.remove();
+  document.documentElement.classList.remove('sz-an');
+}
+async function szLaden(){
+  const ev=SZ.id,dialog=SZ.dialog;
+  if(!ev||!szDialogAktiv(dialog))return null;
+  const {data,error}=await SVB.sb.rpc('sitzung_laden',{p_event:ev});
+  if(!szDialogAktiv(dialog)||SZ.id!==ev)return null;
+  if(error)throw new Error(error.message);
+  SZ.roh=JSON.stringify(data);SZ.d=szBasis(data);SZ.zuletzt=Date.now();return data;
+}
 async function szOeffnen(id, tab){
-  await szAllesSichern();   // offene Eingaben gehören noch zur vorigen Sitzung
+  const uid=szHeimKonto();
+  if(SZ.dialog&&SZ.dialog.uid!==uid)szDialogVerwerfen();
+  if(!uid)return false;
+  const dialog=SZ.dialog={uid};
+  clearInterval(SZ.takt);SZ.laedt=false;
+  await szAllesSichern();
+  if(!szDialogAktiv(dialog))return false;
   SZ.id = id; SZ.d = null; SZ.tab = tab || 'agenda'; SZ.auf = {}; SZ.t = {};
   clearInterval(SZ.takt); SZ.takt = setInterval(szFrisch, 15000);
   let v = document.getElementById('szVoll');
   if(!v){ v = document.createElement('div'); v.id = 'szVoll'; v.className = 'sz-voll'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-label', 'Sitzung'); document.body.appendChild(v); document.documentElement.classList.add('sz-an'); }
   v.innerHTML = '<div class="sz-in"><div class="sz-kopf"><b>Sitzung</b><button type="button" class="btn ghost" id="szZu">Schließen</button></div><div class="sz-leer">Lade die Agenda …</div></div>';
   v.querySelector('#szZu').onclick = szZu; v.scrollTop = 0;
-  try{ await szLaden(); }catch(e){ v.querySelector('.sz-leer').innerHTML = '<b>Das hat nicht geklappt</b>' + szE(e.message); return; }
-  szRender();
+  try{ await szLaden(); }catch(e){
+    const status=v.querySelector('.sz-leer');
+    if(szDialogAktiv(dialog)&&status)status.innerHTML='<b>Das hat nicht geklappt</b>'+szE(e.message);
+    return false;
+  }
+  if(!szDialogAktiv(dialog)||!SZ.d)return false;
+  szRender();return true;
 }
-function szZu(){ szAllesSichern(); clearInterval(SZ.takt); SZ.takt = null; const v = document.getElementById('szVoll'); if(v) v.remove(); document.documentElement.classList.remove('sz-an'); SZ.id = null; SZ.d = null;
+function szZu(){
+  if(szDialogAktiv(SZ.dialog))szAllesSichern();
+  szDialogVerwerfen();
   try{ if(/^#sitzung=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }catch(e){}
   try{ szHeim(true); }catch(e){} }
-async function szNeu(){ try{ await szLaden(); szRender(); }catch(e){ kToast('⚠️ ' + e.message); } }
+async function szNeu(){ const dialog=SZ.dialog;try{ if(await szLaden()&&szDialogAktiv(dialog))szRender(); }catch(e){ if(szDialogAktiv(dialog))kToast('⚠️ ' + e.message); } }
 // Was die anderen eintragen, erscheint von selbst: alle 15 Sekunden nachsehen, aber nie, während hier jemand schreibt oder ein Dialog offen ist
 async function szFrisch(){
   const v = document.getElementById('szVoll'); if(!v || !SZ.id || !SZ.d || document.hidden || SZ.laedt) return;
   const a = document.activeElement; if(a && v.contains(a) && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)) return;
   if(SZ.unterwegs > 0 || Object.values(SZ.t).some(j => j.offen) || document.querySelector('#overlay.open') || v.querySelector('[data-sicher="1"]')) return;
   if([...v.querySelectorAll('[data-sz-at]')].some(x => x.value.trim())) return;   // angefangene Aufgabe nicht verlieren
-  const ev = SZ.id, t0 = Date.now(); SZ.laedt = true;
-  try{ const { data, error } = await SVB.sb.rpc('sitzung_laden', { p_event:ev }); if(error || SZ.id !== ev || !data || SZ.unterwegs > 0 || SZ.zuletzt > t0) return;   // inzwischen selbst gespeichert oder neu geladen: Diese Antwort ist älter
+  const ev = SZ.id, t0 = Date.now(), dialog=SZ.dialog; if(!szDialogAktiv(dialog))return; SZ.laedt = true;
+  try{ const { data, error } = await SVB.sb.rpc('sitzung_laden', { p_event:ev }); if(error || !szDialogAktiv(dialog) || SZ.id !== ev || !data || SZ.unterwegs > 0 || SZ.zuletzt > t0) return;   // inzwischen selbst gespeichert oder neu geladen: Diese Antwort ist älter
     const roh = JSON.stringify(data); if(roh === SZ.roh) return;
     const b = document.activeElement; if(b && v.contains(b) && /^(TEXTAREA|INPUT|SELECT)$/.test(b.tagName)) return;   // inzwischen ins Feld getippt
-    SZ.d = szBasis(data); SZ.roh = roh; const y = v.scrollTop; szRender(); v.scrollTop = y; }catch(e){} finally { SZ.laedt = false; }
+    SZ.d = szBasis(data); SZ.roh = roh; const y = v.scrollTop; szRender(); v.scrollTop = y; }catch(e){} finally { if(SZ.dialog===dialog)SZ.laedt = false; }
 }
 
 /* ---------- Zeichnen ---------- */
@@ -1582,6 +1613,7 @@ function szHeimLeeren(){
   document.getElementById('szHome')?.remove();
 }
 if(typeof SVB!=='undefined')SVB?.sb?.auth?.onAuthStateChange?.((event,session)=>{
+  if(SZ.dialog&&(event==='SIGNED_OUT'||(session?.user?.id&&session.user.id!==SZ.dialog.uid)))szDialogVerwerfen();
   if(event==='SIGNED_OUT'||(SZ.heimUid&&session?.user?.id&&session.user.id!==SZ.heimUid))szHeimLeeren();
 });
 async function szHeim(neu){
@@ -1616,7 +1648,7 @@ async function szHeim(neu){
   if(k.dataset.h !== html||k.dataset.sitzung!==String(x.id)){ k.dataset.h = html; k.dataset.sitzung=String(x.id); k.innerHTML = html;
     k.querySelectorAll('[data-sz-h]').forEach(b => b.onclick = async () => {
       if(!aktuell()||!k.isConnected||SZ.heim?.id!==x.id)return;
-      const w = b.dataset.szH; await szOeffnen(x.id, w === 'protokoll' ? 'protokoll' : 'agenda');
+      const w = b.dataset.szH; if(await szOeffnen(x.id, w === 'protokoll' ? 'protokoll' : 'agenda')===false)return;
       if(!aktuell()||SZ.id!==x.id)return;
       if(w === 'ein' && SZ.d && SZ.d.stand !== 'beendet') szEinreichen();
       if(w === 'los' && SZ.d && SZ.d.stand !== 'beendet' && SZ.d.themen.length) await szLaufStart(); }); }
@@ -1631,7 +1663,7 @@ if(typeof svzInhalt === 'function'){ const _zi112 = svzInhalt; svzInhalt = async
     x.knopf = prot ? `<button class="btn" type="button" data-szm="${d.event}:protokoll">${szI('book')} Protokoll lesen</button>`
       : `<button class="btn" type="button" data-szm="${d.event}:ein">${szI('plus')} Themen einreichen</button><button class="btn ghost" type="button" data-szm="${d.event}:agenda">${szI('book')} Agenda öffnen</button>`; } }catch(e){} return x; }; }
 if(typeof svMeldungZeigen === 'function'){ const _mz112 = svMeldungZeigen; svMeldungZeigen = async function(){ const r = await _mz112.apply(this, arguments);
-  try{ document.querySelectorAll('#modal [data-szm]').forEach(b => b.onclick = async () => { const [ev, w] = b.dataset.szm.split(':'); closeOverlay(); await szOeffnen(ev, w === 'protokoll' ? 'protokoll' : 'agenda');
+  try{ document.querySelectorAll('#modal [data-szm]').forEach(b => b.onclick = async () => { const [ev, w] = b.dataset.szm.split(':'); closeOverlay(); if(!await szOeffnen(ev, w === 'protokoll' ? 'protokoll' : 'agenda'))return;
     if(w === 'ein' && SZ.d && SZ.d.stand !== 'beendet') szEinreichen(); }); }catch(e){} return r; }; }
 if(typeof svZiel === 'function'){ const _z112 = svZiel; svZiel = function(h){ if(szAusAdresse(h)) return Promise.resolve(true); return _z112.apply(this, arguments); }; }
 window.addEventListener('hashchange', e => { let h = ''; try{ h = new URL(e.newURL).hash; }catch(x){ h = location.hash; }
