@@ -122,15 +122,18 @@ if(typeof kalDetail === 'function'){ const _a = kalDetail; kalDetail = function(
 async function s102Antwort(i){
   const M = document.getElementById('modal'); if(!M || !i.poll) return; const akt = M.querySelector('.kal-akt');
   const box = document.createElement('div'); box.className = 's102-antw'; box.id = 's102Antw'; if(akt) akt.before(box); else M.appendChild(box);
+  const aktiv=kalAntwortAktiv(box);if(!aktiv())return;
   const vorbei = i.d < kalHeute() || !!i.zu;
   // Trainings werden nicht per WhatsApp geteilt: die Frage kommt über die App
   if(akt){ akt.querySelectorAll('a[href*="wa.me"]').forEach(x => x.remove()); if(!(typeof canTraining === 'function' && canTraining())){ const sh = akt.querySelector('#kalShare'); if(sh) sh.remove(); } }
   if(typeof canTraining === 'function' && canTraining()){
-    if(!svrSubOk('kabine:abst') || (i.m === 'h2' && svDarf('team:h2') === false)){ box.remove(); return; }
+    const darf=()=>canTraining()&&svrSubOk('kabine:abst')&&(i.m!=='h2'||svDarf('team:h2')!==false);
+    if(!darf()){ box.remove(); return; }
     box.innerHTML = `<p class="s102-st">${s102E(i.info || '')}</p><button type="button" class="btn ghost" id="s102Zur">Zur Abstimmung</button>`;
-    box.querySelector('#s102Zur').onclick = () => { closeOverlay(); try{ if(typeof mnCtxSet === 'function') mnCtxSet(i.m === 'h2' ? '2' : '1'); }catch(e){} goTab('kabine'); };
+    box.querySelector('#s102Zur').onclick = () => {
+      if(!aktiv()||!darf()){box.remove();return}
+      closeOverlay(); try{ if(typeof mnCtxSet === 'function') mnCtxSet(i.m === 'h2' ? '2' : '1'); }catch(e){} goTab('kabine'); };
     return; }
-  const aktiv=kalAntwortAktiv(box);if(!aktiv())return;
   box.setAttribute('aria-live','polite');
   box.innerHTML = '<p class="note">Lade deine Antwort …</p>';
   let f = null; try{ const r = await SVB.sb.from('push_fragen').select('id,antwort').eq('art', 'poll').contains('ziel', { poll:i.poll }).order('created_at', { ascending:false }).limit(1); if(r.error) throw r.error; f = (r.data || [])[0] || null; }catch(e){

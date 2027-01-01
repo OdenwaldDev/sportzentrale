@@ -171,10 +171,13 @@ function kalDetail(id){
 // Eine offene Terminfrage gehört genau zu diesem Konto und diesem Dialog.
 function kalAntwortAktiv(box){
   const konto=()=>typeof SVU==='undefined'?null:SVU?.id;
+  const auth=window.SVBC?.user?.id;
   const id=konto(),modal=box.closest('#modal'),overlay=modal?.closest('#overlay');
   return ()=>{
     if(!box.isConnected||(overlay&&!overlay.classList.contains('open'))||!modal||modal!==document.getElementById('modal')||!modal.contains(box))return false;
     if(!id||konto()!==id||window.__svbcOut||
+       (auth&&window.SVBC?.user?.id!==auth)||
+       (window.SVBC?.user?.id&&window.SVBC.user.id!==id)||
        (window.__SVBC_USER?.id&&window.__SVBC_USER.id!==id)||
        (window.SVBC?.profile?.id&&window.SVBC.profile.id!==id)){
       box.remove();return false;

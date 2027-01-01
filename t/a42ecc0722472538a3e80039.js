@@ -812,6 +812,7 @@ function svrSubOk(k){
   const [t,v]=String(k).split(':');
   if(t!=='training'&&t!=='kabine')return !SVR.loaded||SVR.role==='admin'||svTabAllowed(t);
   if(SVR.inaktiv||window.__svbcOut)return false;
+  if([window.SVBC?.user?.id,window.SVBC?.profile?.id,window.__SVBC_USER?.id].some(id=>id&&id!==SVU?.id))return false;
   if(!SVR.loaded)return t==='training'&&!v&&canTraining();
   if(!SVU?.id||SVR.konto!=='svbc-rechte-'+SVU.id||SVR.konto!==svrKey()||!canTraining())return false;
   if(t==='kabine'&&!v)return svTabAllowed('kabine');

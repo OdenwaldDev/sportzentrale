@@ -312,10 +312,13 @@ const KX={map:new Map(),loaded:false,loading:null,imp:null};
 function kxOk(){ return canTraining(); }
 function kxOwner(){
   if(window.__svbcOut||typeof SVR==='undefined'||!SVR.loaded||!kxOk())return '';
+  // The authentication and profile can change before the cached team rights.
+  if(!SVU?.id||[window.SVBC?.user?.id,window.SVBC?.profile?.id,window.__SVBC_USER?.id].some(id=>id&&id!==SVU.id))return '';
   const key=svrKey();
-  return key!=='svbc-rechte-'&&SVR.konto===key&&(!SVU.id||key==='svbc-rechte-'+SVU.id)?key+'@'+(SVR.kxEpoch||0):'';
+  return SVR.konto===key&&key==='svbc-rechte-'+SVU.id?key+'@'+(SVR.kxEpoch||0):'';
 }
 function kxReset(){
+  if(KX.guard){clearInterval(KX.guard);KX.guard=null;}
   Object.assign(KX,{map:new Map(),owner:null,loaded:false,loading:null,request:null,imp:null,edit:null,filter:null});
   document.querySelectorAll('.kxbox,.mp-list.mp-kontakt').forEach(el=>el.remove());
   if(typeof MN!=='undefined'&&MN.draft)delete MN.draft.kontakt;
@@ -449,11 +452,22 @@ function kxView(B){
       <div class="btnrow"><button class="btn sm" id="kxPrev">${SVI('check')} Prüfen</button></div><div id="kxImp"></div></details>
 
 `;
-  B.querySelectorAll('.kx-team a,.kx-team button').forEach(el=>el.addEventListener('click',event=>{
+  // Clear a rendered contact sheet even when the new login precedes the role refresh.
+  clearInterval(KX.guard);
+  const sheet=B.querySelector('.kx-team');
+  KX.guard=setInterval(()=>{
+    if(!sheet.isConnected||KB.view!=='kontakte'){clearInterval(KX.guard);KX.guard=null;return;}
+    if(owner!==kxOwner()){kxReset();return;}
+    if(typeof mnCtx==='function'&&team!==mnCtx())kxView(B);
+  },500);
+  const guard=event=>{
     if(owner!==kxOwner()||(typeof mnCtx==='function'&&team!==mnCtx())){
       event.preventDefault(); event.stopImmediatePropagation(); kxView(B);
     }
-  },true));
+  };
+  B.querySelectorAll('.kx-team a,.kx-team button').forEach(el=>{
+    for(const type of ['click','auxclick','contextmenu'])el.addEventListener(type,guard,true);
+  });
   B.querySelectorAll('[data-kxf]').forEach(b=>b.onclick=()=>{
     const draft=B.querySelector('.kx-imp');
     const same=()=>owner===kxOwner()&&owner===KX.owner&&team===(typeof mnCtx==='function'?mnCtx():'1');

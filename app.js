@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1150', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1151', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -8275,10 +8275,13 @@ const KX={map:new Map(),loaded:false,loading:null,imp:null};
 function kxOk(){ return canTraining(); }
 function kxOwner(){
   if(window.__svbcOut||typeof SVR==='undefined'||!SVR.loaded||!kxOk())return '';
+  // The authentication and profile can change before the cached team rights.
+  if(!SVU?.id||[window.SVBC?.user?.id,window.SVBC?.profile?.id,window.__SVBC_USER?.id].some(id=>id&&id!==SVU.id))return '';
   const key=svrKey();
-  return key!=='svbc-rechte-'&&SVR.konto===key&&(!SVU.id||key==='svbc-rechte-'+SVU.id)?key+'@'+(SVR.kxEpoch||0):'';
+  return SVR.konto===key&&key==='svbc-rechte-'+SVU.id?key+'@'+(SVR.kxEpoch||0):'';
 }
 function kxReset(){
+  if(KX.guard){clearInterval(KX.guard);KX.guard=null;}
   Object.assign(KX,{map:new Map(),owner:null,loaded:false,loading:null,request:null,imp:null,edit:null,filter:null});
   document.querySelectorAll('.kxbox,.mp-list.mp-kontakt').forEach(el=>el.remove());
   if(typeof MN!=='undefined'&&MN.draft)delete MN.draft.kontakt;
@@ -8412,11 +8415,22 @@ function kxView(B){
       <div class="btnrow"><button class="btn sm" id="kxPrev">${SVI('check')} Prüfen</button></div><div id="kxImp"></div></details>
 
 `;
-  B.querySelectorAll('.kx-team a,.kx-team button').forEach(el=>el.addEventListener('click',event=>{
+  // Clear a rendered contact sheet even when the new login precedes the role refresh.
+  clearInterval(KX.guard);
+  const sheet=B.querySelector('.kx-team');
+  KX.guard=setInterval(()=>{
+    if(!sheet.isConnected||KB.view!=='kontakte'){clearInterval(KX.guard);KX.guard=null;return;}
+    if(owner!==kxOwner()){kxReset();return;}
+    if(typeof mnCtx==='function'&&team!==mnCtx())kxView(B);
+  },500);
+  const guard=event=>{
     if(owner!==kxOwner()||(typeof mnCtx==='function'&&team!==mnCtx())){
       event.preventDefault(); event.stopImmediatePropagation(); kxView(B);
     }
-  },true));
+  };
+  B.querySelectorAll('.kx-team a,.kx-team button').forEach(el=>{
+    for(const type of ['click','auxclick','contextmenu'])el.addEventListener(type,guard,true);
+  });
   B.querySelectorAll('[data-kxf]').forEach(b=>b.onclick=()=>{
     const draft=B.querySelector('.kx-imp');
     const same=()=>owner===kxOwner()&&owner===KX.owner&&team===(typeof mnCtx==='function'?mnCtx():'1');
@@ -16563,6 +16577,7 @@ function svrSubOk(k){
   const [t,v]=String(k).split(':');
   if(t!=='training'&&t!=='kabine')return !SVR.loaded||SVR.role==='admin'||svTabAllowed(t);
   if(SVR.inaktiv||window.__svbcOut)return false;
+  if([window.SVBC?.user?.id,window.SVBC?.profile?.id,window.__SVBC_USER?.id].some(id=>id&&id!==SVU?.id))return false;
   if(!SVR.loaded)return t==='training'&&!v&&canTraining();
   if(!SVU?.id||SVR.konto!=='svbc-rechte-'+SVU.id||SVR.konto!==svrKey()||!canTraining())return false;
   if(t==='kabine'&&!v)return svTabAllowed('kabine');
@@ -18721,10 +18736,13 @@ function kalDetail(id){
 // Eine offene Terminfrage gehört genau zu diesem Konto und diesem Dialog.
 function kalAntwortAktiv(box){
   const konto=()=>typeof SVU==='undefined'?null:SVU?.id;
+  const auth=window.SVBC?.user?.id;
   const id=konto(),modal=box.closest('#modal'),overlay=modal?.closest('#overlay');
   return ()=>{
     if(!box.isConnected||(overlay&&!overlay.classList.contains('open'))||!modal||modal!==document.getElementById('modal')||!modal.contains(box))return false;
     if(!id||konto()!==id||window.__svbcOut||
+       (auth&&window.SVBC?.user?.id!==auth)||
+       (window.SVBC?.user?.id&&window.SVBC.user.id!==id)||
        (window.__SVBC_USER?.id&&window.__SVBC_USER.id!==id)||
        (window.SVBC?.profile?.id&&window.SVBC.profile.id!==id)){
       box.remove();return false;
@@ -20941,6 +20959,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1151',v:'0.99.1151',datum:'2027-01-01',titel:'Kontakte und Termine',kurz:'Mehr Schutz beim Kontowechsel.',punkte:[{t:'Offene Kontaktlisten und Terminantworten prüfen, ob du noch mit demselben Konto angemeldet bist.',r:'team'}]},
   {id:'0.99.1150',v:'0.99.1150',datum:'2027-01-01',titel:'Training und Planung',kurz:'Offene Werte beim Kontowechsel ausblenden.',punkte:[{t:'Die Trainingsansicht entfernt Messwerte beim Kontowechsel. Auch die Planung prüft die aktuelle Anmeldung.',r:'team'}]},
   {id:'0.99.1149',v:'0.99.1149',datum:'2027-01-01',titel:'Vereinsarbeit',kurz:'Klarere Werkzeuge und sicherer Kontowechsel.',punkte:[{t:'Im Studio findest du Eventplakat und Fotoserie direkt. Orga und Finanzblick prüfen beim Wechsel die aktuelle Anmeldung.',r:'team'}]},
   {id:'0.99.1148',v:'0.99.1148',datum:'2027-01-01',titel:'Health und Sport',kurz:'Sicherer Kontowechsel und kürzere Wege im Album.',punkte:[{t:'Beim Kontowechsel verwirft die App verspätete Pulswerte und Reaktionen. Von der Einzelkarte kommst du direkt ins Album zurück.',r:'team'}]},
@@ -41772,15 +41791,18 @@ if(typeof kalDetail === 'function'){ const _a = kalDetail; kalDetail = function(
 async function s102Antwort(i){
   const M = document.getElementById('modal'); if(!M || !i.poll) return; const akt = M.querySelector('.kal-akt');
   const box = document.createElement('div'); box.className = 's102-antw'; box.id = 's102Antw'; if(akt) akt.before(box); else M.appendChild(box);
+  const aktiv=kalAntwortAktiv(box);if(!aktiv())return;
   const vorbei = i.d < kalHeute() || !!i.zu;
   // Trainings werden nicht per WhatsApp geteilt: die Frage kommt über die App
   if(akt){ akt.querySelectorAll('a[href*="wa.me"]').forEach(x => x.remove()); if(!(typeof canTraining === 'function' && canTraining())){ const sh = akt.querySelector('#kalShare'); if(sh) sh.remove(); } }
   if(typeof canTraining === 'function' && canTraining()){
-    if(!svrSubOk('kabine:abst') || (i.m === 'h2' && svDarf('team:h2') === false)){ box.remove(); return; }
+    const darf=()=>canTraining()&&svrSubOk('kabine:abst')&&(i.m!=='h2'||svDarf('team:h2')!==false);
+    if(!darf()){ box.remove(); return; }
     box.innerHTML = `<p class="s102-st">${s102E(i.info || '')}</p><button type="button" class="btn ghost" id="s102Zur">Zur Abstimmung</button>`;
-    box.querySelector('#s102Zur').onclick = () => { closeOverlay(); try{ if(typeof mnCtxSet === 'function') mnCtxSet(i.m === 'h2' ? '2' : '1'); }catch(e){} goTab('kabine'); };
+    box.querySelector('#s102Zur').onclick = () => {
+      if(!aktiv()||!darf()){box.remove();return}
+      closeOverlay(); try{ if(typeof mnCtxSet === 'function') mnCtxSet(i.m === 'h2' ? '2' : '1'); }catch(e){} goTab('kabine'); };
     return; }
-  const aktiv=kalAntwortAktiv(box);if(!aktiv())return;
   box.setAttribute('aria-live','polite');
   box.innerHTML = '<p class="note">Lade deine Antwort …</p>';
   let f = null; try{ const r = await SVB.sb.from('push_fragen').select('id,antwort').eq('art', 'poll').contains('ziel', { poll:i.poll }).order('created_at', { ascending:false }).limit(1); if(r.error) throw r.error; f = (r.data || [])[0] || null; }catch(e){

@@ -610,7 +610,8 @@ document.body.classList.add('gated');
 
 if(!CFG.url||!CFG.anon||!window.supabase){
   card.innerHTML='<h2>Noch nicht eingerichtet</h2><p class="sub">Die Datenbank ist noch nicht verbunden. Bitte später erneut versuchen.</p>';
-  showCard(); return;
+  // Hier gibt es noch keinen Client und keine Update-Steuerung.
+  load.classList.add('hide');card.style.display='';return;
 }
 // Speicher mit Rückfallebene: Klappt localStorage nicht (privater Modus, In-App-Browser) oder wird er von außen geleert, bleibt die Anmeldung im Speicher erhalten
 const MEM={}, store={getItem:k=>{ try{ const v=localStorage.getItem(k); return v!=null?v:(k in MEM?MEM[k]:null); }catch(e){ return k in MEM?MEM[k]:null; } },
