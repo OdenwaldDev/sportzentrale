@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon-64.png">
-<meta name="app-build" content="beta-0.99.1161">
+<meta name="app-build" content="beta-0.99.1162">
 <title>SV/BSC Sportzentrale</title>
 <script src="vendor/chart.umd.min.js?v=81ffafe13c37" async></script>
 <style>
@@ -1489,7 +1489,24 @@ body:has(#overlay.open) .trfab{display:none;}
 .kbpls{max-height:55vh;overflow:auto;margin:6px 0;}
 .kbplr{display:grid;grid-template-columns:1fr 150px auto auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line2);} .kbplr:first-child{border-top:0;}
 .kbplr input{padding:9px 10px;border-radius:10px;background:var(--surface3);border:1px solid var(--line);color:var(--ink);font:inherit;min-width:0;}
-@media(max-width:560px){ .kbplr{grid-template-columns:1fr 1fr auto auto;} }
+#modal:has(#kbPl){background:#181f1e!important;color:#f4f6f3!important}
+#modal:has(#kbPl) .close{width:44px!important;height:44px!important;top:10px;right:10px}
+.kb-links-head h2{margin:0 44px 4px 0;font-size:23px}
+.kb-links-head p{margin:0 0 14px;color:#c0cbc7!important;font-size:14px}
+#kbPl .kbplr{grid-template-columns:minmax(0,1fr) minmax(150px,180px) 44px 44px;padding:12px 0}
+#kbPl .kbplr b{overflow-wrap:anywhere}
+#kbPl .kbplr input{width:100%!important;box-sizing:border-box;font-size:16px;min-height:44px!important}
+#kbPl .btn{min-height:44px!important}
+#kbPl .kbplr .btn{padding:0;width:44px!important}
+#kbPl #kbPlS{background:#c7dfbb!important;color:#14201a!important}
+#kbPl .note{color:#c0cbc7!important}
+#kbPl .sbact{background:#181f1e!important;gap:8px}
+@media(max-width:560px){
+ #kbPl .kbplr{grid-template-columns:minmax(0,1fr) 44px 44px}
+ #kbPl .kbplr b{grid-column:1/-1}
+ #kbPl #kbPlS{width:100%!important}
+ #kbPl #kbPlC{display:none!important}
+}
 .kbbot .kbchk{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:13.5px;color:var(--ink);} .kbbot .kbchk small{color:var(--ink3);}
 
 /* ===== Runde 12: Spiel-Status (Startelf · eingewechselt · Kader · zugeschaut · nicht da) ===== */
@@ -4918,7 +4935,7 @@ a.kbtn{text-decoration:none;display:inline-block}
 
 
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
-<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.1161", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
+<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.1162", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
 <script src="vendor/supabase.js?v=dff1e545f4f3"></script>
 <script src="icons.js?v=6bd060ae6830"></script>
 <script src="boot.js?v=0dddcc865f54"></script>

@@ -180,6 +180,9 @@ function kbBereich(key){
 }
 function kbAbstRecht(){return kbBereich('mannschaft:abstimmungen')}
 function kbAbstLeeren(){
+  KB.linkSession={};
+  const links=document.getElementById('kbPl');
+  if(links){links.replaceChildren();if(links.closest('#overlay.open'))closeOverlay();}
   Object.assign(KB,{polls:[],votes:[],link:null,links:{},_p31all:[],_p31f:null,bot:null,popup:false,pollFehler:true});
 }
 function kbKasseLeeren(){

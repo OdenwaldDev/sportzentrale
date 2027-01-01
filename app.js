@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1161', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1162', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -6649,6 +6649,9 @@ function kbBereich(key){
 }
 function kbAbstRecht(){return kbBereich('mannschaft:abstimmungen')}
 function kbAbstLeeren(){
+  KB.linkSession={};
+  const links=document.getElementById('kbPl');
+  if(links){links.replaceChildren();if(links.closest('#overlay.open'))closeOverlay();}
   Object.assign(KB,{polls:[],votes:[],link:null,links:{},_p31all:[],_p31f:null,bot:null,popup:false,pollFehler:true});
 }
 function kbKasseLeeren(){
@@ -7489,25 +7492,39 @@ function kbBotWire(B){
 
 /* ---------- Handynummern & persönliche Links ---------- */
 async function kbSpielerLinks(){
+  if(!kbAbstRecht()||!kbAbgleichKonto())return;
+  const owner=KB.owner,session=KB.linkSession;
+  const allowed=()=>kbKonto()===owner&&KB.owner===owner&&KB.linkSession===session&&kbAbstRecht();
   const all=kbSquadAll();
-  svModal(`<div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('users')}</div><div><h2 style="margin:0">Handynummern & persönliche Links</h2><div class="msub">Nur fürs Team sichtbar · Nummern werden nur für die Abstimmungs-Nachrichten genutzt</div></div></div><div id="kbPl"><div class="empty">Lade …</div></div>`);
+  svModal(`<header class="kb-links-head"><h2>Teamlinks</h2><p>Handynummern für Abstimmungen</p></header><div id="kbPl"><div role="status">Lade …</div></div>`);
+  const E=document.getElementById('kbPl');
+  const current=()=>allowed()&&E?.isConnected&&E.closest('#overlay.open')&&document.getElementById('kbPl')===E;
+  if(!current())return;
   const {data,error}=await SVB.sb.rpc('kabine_spieler_get',{p_ids:all.map(p=>({id:p.id,name:p.name}))});
-  const E=document.getElementById('kbPl'); if(!E)return; if(error){ E.innerHTML=`<div class="note">${svEsc(error.message)}</div>`; return; }
+  if(!current())return; if(error){ E.innerHTML=`<div class="note">${svEsc(error.message)}</div>`; return; }
   const M=new Map((data||[]).map(x=>[x.id,x])), url=t=>((KB.bot&&KB.bot.link_url)||kbBase())+t;
   E.innerHTML=`<div class="kbpls">${all.map(p=>{ const x=M.get(p.id)||{}; return `<div class="kbplr"><b>${svEsc(p.name)}${kbTeamVon(p)==='2'?' <small>II</small>':''}${x.optout?' <span class="trpill mid">abgemeldet</span>':''}</b>
-      <input data-tel="${svEsc(p.id)}" value="${svEsc(x.tel||'')}" placeholder="Handy" inputmode="tel" maxlength="20">
+      <input data-tel="${svEsc(p.id)}" value="${svEsc(x.tel||'')}" aria-label="Handy von ${svEsc(p.name)}" placeholder="Handy" inputmode="tel" maxlength="20">
       <button class="btn ghost sm" data-cp="${svEsc(p.id)}" title="Persönlichen Link kopieren">${SVI('copy')}</button><button class="btn ghost sm" data-wa="${svEsc(p.id)}" title="Selbst per WhatsApp schicken">${SVI('share')}</button></div>`; }).join('')}</div>
-    <div class="note">Tipp ohne Kosten: Mit ${SVI('share')} schickst du einem Spieler seinen persönlichen Link einmal selbst per WhatsApp, er speichert ihn und stimmt künftig mit einem Klick ab.</div>
+    <div class="note">Persönliche Links nur direkt an den jeweiligen Spieler schicken.</div>
     <div class="btnrow sbact"><button class="btn" id="kbPlS">Nummern speichern</button><button class="btn ghost" id="kbPlC">Schließen</button></div>`;
-  E.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>{ const x=M.get(b.dataset.cp); if(x)kbCopy(url(x.token)); });
-  E.querySelectorAll('[data-wa]').forEach(b=>b.onclick=()=>{ const x=M.get(b.dataset.wa), p=trP(b.dataset.wa); if(!x)return; const tel=(E.querySelector(`[data-tel="${b.dataset.wa}"]`).value||'').replace(/[^0-9+]/g,'').replace(/^00/,'+').replace(/^0/,'+49').replace(/^\+/,'');
+  E.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>{ const x=M.get(b.dataset.cp); if(current()&&x?.token)kbCopy(url(x.token)); });
+  E.querySelectorAll('[data-wa]').forEach(b=>b.onclick=()=>{ const x=M.get(b.dataset.wa), p=trP(b.dataset.wa); if(!current()||!x?.token||!p)return; const tel=(E.querySelector(`[data-tel="${b.dataset.wa}"]`).value||'').replace(/[^0-9+]/g,'').replace(/^00/,'+').replace(/^0/,'+49').replace(/^\+/,'');
     const t=`Hi ${p.name.split(' ')[0]}, das ist dein persönlicher Kabinen-Link vom SV/BSC: Abstimmungen fürs Training mit einem Klick (und die Mannschaftskasse). Bitte speichern und nicht weitergeben: ${url(x.token)}`;
     window.open((tel?'https://wa.me/'+tel:'https://wa.me/')+'?text='+encodeURIComponent(t),'_blank','noopener'); });
-  document.getElementById('kbPlC').onclick=()=>closeOverlay();
-  document.getElementById('kbPlS').onclick=async()=>{ const rows=[]; E.querySelectorAll('[data-tel]').forEach(i=>{ const id=i.dataset.tel, x=M.get(id)||{}; if((i.value||'').trim()!==(x.tel||''))rows.push({id,name:(trP(id)||{}).name||id,tel:i.value.trim()}); });
+  document.getElementById('kbPlC').onclick=()=>{if(current())closeOverlay()};
+  document.getElementById('kbPlS').onclick=async event=>{ if(!current()||event.currentTarget.disabled)return; const rows=[]; E.querySelectorAll('[data-tel]').forEach(i=>{ const id=i.dataset.tel, x=M.get(id)||{}; if((i.value||'').trim()!==(x.tel||''))rows.push({id,name:(trP(id)||{}).name||id,tel:i.value.trim()}); });
     if(!rows.length){ closeOverlay(); return; }
-    const {error}=await SVB.sb.rpc('kabine_spieler_set',{p:rows}); if(error)return kToast('⚠️ '+error.message);
-    closeOverlay(); kToast(`✓ ${rows.length} Nummer${rows.length>1?'n':''} gespeichert`); const r=await SVB.sb.rpc('kabine_bot_get'); KB.bot=r.data; if(KB.view==='link')kbRender(); };
+    const save=event.currentTarget;
+    save.disabled=true;
+    let result;
+    try{result=await SVB.sb.rpc('kabine_spieler_set',{p:rows})}
+    catch(e){result={error:e}}
+    if(!current())return;
+    save.disabled=false;
+    const error=result.error;
+    if(error)return kToast('⚠️ '+error.message);
+    closeOverlay(); kToast(`✓ ${rows.length} Nummer${rows.length>1?'n':''} gespeichert`); const r=await SVB.sb.rpc('kabine_bot_get'); if(!allowed()||r.error)return; KB.bot=r.data; if(KB.view==='link')kbRender(); };
 }
 
 /* IBAN-Prüfsumme (Modulo 97) – fängt Tippfehler ab */
@@ -21088,6 +21105,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1162',v:'0.99.1162',datum:'2027-01-01',titel:'Kabine',kurz:'Persönliche Teamlinks',punkte:[{t:'Mehr Platz für Handynummern und Schutz vor veralteten Antworten beim Dialogwechsel.',r:'team'}]},
   {id:'0.99.1161',v:'0.99.1161',datum:'2027-01-01',titel:'Kasse',kurz:'Teamübersicht teilen',punkte:[{t:'Die Freigabe erscheint nur mit den passenden Rechten.',r:'team'}]},
   {id:'0.99.1160',v:'0.99.1160',datum:'2027-01-01',titel:'Run Club',kurz:'Live-Nähe',punkte:[{t:'Bei einer GPS-Pause verschwinden veraltete Kontakte nach 15 Sekunden.',r:'team'}]},
   {id:'0.99.1159',v:'0.99.1159',datum:'2027-01-01',titel:'Run Club',kurz:'Mitläufer am Treffpunkt finden',punkte:[{t:'Eine frühere Suche kann deine neue Suche nicht mehr unterbrechen.',r:'team'}]},
