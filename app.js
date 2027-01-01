@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1212', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1213', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -15396,10 +15396,16 @@ function svzWiederholen(){
     }};
   }catch{return null}
 }
+function svzDefektesZiel(h){
+  const ziel=String(h||'').replace(/^#/,'');
+  if(ziel.startsWith('meldung='))return !svzParse(ziel)?.ids;
+  return ziel.startsWith('frage=')&&!/^frage=[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}(?::(?:ja|nein))?$/i.test(ziel);
+}
 async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
   const start=window.SVBC?.startMitteilung;
   const pending=svzWiederholen();
-  if(start){
+  if(start&&svzDefektesZiel(start))delete window.SVBC.startMitteilung;
+  else if(start){
     pending?.discard();
     delete window.SVBC.startMitteilung;
     // Zwischen Boot-Snapshot und Router kann ein weiterer Push eintreffen.
@@ -15415,6 +15421,10 @@ async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
     return svZiel(ziel,'start');
   }
   let h=(location.hash||'').slice(1);
+  if(svzDefektesZiel(h)){
+    try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
+    h='';
+  }
   if(/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ pending?.discard();try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(e){} void svzMerkzettel(h); return svZiel(h,'adresse'); }
   // A slow cache lookup must never displace a newer tap or cross accounts.
   const choice=SVZ.wahl,owner=typeof SVU!=='undefined'&&SVU?.id;
@@ -15422,7 +15432,7 @@ async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
   if(choice!==SVZ.wahl||window.__svbcOut||(owner&&owner!==SVU?.id)){
     pending?.discard();return false;
   }
-  if(m){pending?.discard();return svZiel(m,'merkzettel')}
+  if(m&&!svzDefektesZiel(m)){pending?.discard();return svZiel(m,'merkzettel')}
   return pending?pending.restore():false;
 }
 
@@ -21262,6 +21272,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1213',v:'0.99.1213',datum:'2027-01-01',titel:'Mitteilungen',kurz:'Offene Anfrage',punkte:[{t:'Ein unvollständiger Link verdrängt beim Neustart keine gespeicherte Anfrage mehr.'}]},
   {id:'0.99.1212',v:'0.99.1212',datum:'2027-01-01',titel:'Health',kurz:'Uhrenhilfe',punkte:[{t:'Mit Health-Freigabe findest du jetzt auch in der Jugend die Anleitung für deine Uhr.'}]},
   {id:'0.99.1211',v:'0.99.1211',datum:'2027-01-01',titel:'Run Club',kurz:'Aktive Laufkarte',punkte:[{t:'Beim Screenshot-Lauf siehst du vor dem Speichern, wenn die Startzeit für deine Karte fehlt.'}]},
   {id:'0.99.1210',v:'0.99.1210',datum:'2027-01-01',titel:'Run Club',kurz:'Startzeit ergänzen',punkte:[{t:'Auch an Ruhetagen kannst du unter Gemeinsamer Lauf die Startzeit älterer Screenshot-Läufe ergänzen.'}]},

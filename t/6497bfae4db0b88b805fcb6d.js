@@ -1594,10 +1594,16 @@ function svzWiederholen(){
     }};
   }catch{return null}
 }
+function svzDefektesZiel(h){
+  const ziel=String(h||'').replace(/^#/,'');
+  if(ziel.startsWith('meldung='))return !svzParse(ziel)?.ids;
+  return ziel.startsWith('frage=')&&!/^frage=[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}(?::(?:ja|nein))?$/i.test(ziel);
+}
 async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
   const start=window.SVBC?.startMitteilung;
   const pending=svzWiederholen();
-  if(start){
+  if(start&&svzDefektesZiel(start))delete window.SVBC.startMitteilung;
+  else if(start){
     pending?.discard();
     delete window.SVBC.startMitteilung;
     // Zwischen Boot-Snapshot und Router kann ein weiterer Push eintreffen.
@@ -1613,6 +1619,10 @@ async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
     return svZiel(ziel,'start');
   }
   let h=(location.hash||'').slice(1);
+  if(svzDefektesZiel(h)){
+    try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
+    h='';
+  }
   if(/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ pending?.discard();try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(e){} void svzMerkzettel(h); return svZiel(h,'adresse'); }
   // A slow cache lookup must never displace a newer tap or cross accounts.
   const choice=SVZ.wahl,owner=typeof SVU!=='undefined'&&SVU?.id;
@@ -1620,7 +1630,7 @@ async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
   if(choice!==SVZ.wahl||window.__svbcOut||(owner&&owner!==SVU?.id)){
     pending?.discard();return false;
   }
-  if(m){pending?.discard();return svZiel(m,'merkzettel')}
+  if(m&&!svzDefektesZiel(m)){pending?.discard();return svZiel(m,'merkzettel')}
   return pending?pending.restore():false;
 }
 
