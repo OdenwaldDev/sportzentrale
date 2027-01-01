@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1224',v:'0.99.1224',datum:'2027-01-01',titel:'Health',kurz:'Schlafverlauf',punkte:[{t:'Du siehst, wie viele Nächte in deinen Vergleich einfließen. Widersprüchliche Tageswerte bleiben offen.'}]},
   {id:'0.99.1223',v:'0.99.1223',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Terminwahl',punkte:[{t:'Bei einer unterbrochenen Verbindung kannst du deine Antwort prüfen, ohne sie erneut abzusenden.'}]},
   {id:'0.99.1222',v:'0.99.1222',datum:'2027-01-01',titel:'Kommunikation',kurz:'Projektsuche',punkte:[{t:'Beim Tippen bleiben das Suchfeld aktiv und die Werkzeuge geöffnet.'}]},
   {id:'0.99.1221',v:'0.99.1221',datum:'2027-01-01',titel:'Organisation',kurz:'Neuigkeiten',punkte:[{t:'Die Leitungsansicht prüft beim Zurückkehren sofort, welche Hinweise älter als sieben Tage sind.'}]},

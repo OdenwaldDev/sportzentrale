@@ -864,7 +864,9 @@ function hzVerlauf(uid,active,canStart=true){
    };
    const row=add(box,'div','');row.dataset.messreihe=key;
    add(row,'b',label);add(row,'strong',format(now));
-   const bars=add(row,'span','');bars.setAttribute('aria-hidden','true');
+   const bars=add(row,'span','');
+   bars.setAttribute('role','img');
+   bars.setAttribute('aria-label',label+' · '+values.map((n,i)=>date(days[i])+' '+(Number.isFinite(n)?format([n]):'ohne Messwert')).join(', '));
    const max=Math.max(1,...prev,...now);
    values.forEach((v,i)=>{
     const bar=add(bars,'i','');
@@ -878,7 +880,7 @@ function hzVerlauf(uid,active,canStart=true){
     const diff=Math.abs(v.differenz).toLocaleString('de-DE');
     const delta=v.differenz===0?(v.art==='Ziel'?'Ziel erreicht':'wie üblich'):diff+' min '+(v.differenz>0?'mehr':'weniger');
     add(detail,'summary',date(days[13])+' · '+format([values[13]])+' · '+delta);
-    const basis=v.art==='Ziel'?'Dein Schlafziel auf diesem Gerät':'Dein Median der vorigen 13 Tage';
+    const basis=v.art==='Ziel'?'Dein Schlafziel auf diesem Gerät':'Dein Median der vorigen 13 Tage · '+values.slice(0,13).filter(Number.isFinite).length+' Nächte';
     add(detail,'small',basis+' · '+v.min.toLocaleString('de-DE')+' min. Verglichen wird nur die Schlafdauer.');
    }
   }
@@ -914,17 +916,20 @@ function hzVerlauf(uid,active,canStart=true){
   };
  }
  function archiveDays(rows,today){
-  return rows.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d?.tag)&&d.tag<today&&
-   Number.isFinite(Date.parse(d.tag+'T00:00:00Z'))&&new Date(d.tag+'T00:00:00Z').toISOString().slice(0,10)===d.tag)
-   // Dieselben Grenzen wie im Tagesarchiv. Defekte Teilwerte einzeln verwerfen.
-   .map(d=>{
-    const row={tag:d.tag};
-    for(const [key,min,max] of [['schlaf_min',1,1500],['ruhepuls',1,300],['aktiv_kcal',0,100000]]){
-     const n=d[key];
-     if(Number.isInteger(n)&&n>=min&&n<=max)row[key]=n;
-    }
-    return row;
-   }).filter(row=>Object.keys(row).length>1)
+  const tage=new Map();
+  for(const d of rows){
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(d?.tag)||d.tag>=today||
+      !Number.isFinite(Date.parse(d.tag+'T00:00:00Z'))||new Date(d.tag+'T00:00:00Z').toISOString().slice(0,10)!==d.tag)continue;
+   const row=tage.get(d.tag)||{tag:d.tag};
+   tage.set(d.tag,row);
+   for(const [key,min,max] of [['schlaf_min',1,1500],['ruhepuls',1,300],['aktiv_kcal',0,100000]]){
+    const n=d[key];
+    if(!Number.isInteger(n)||n<min||n>max)continue;
+    // Konflikte bleiben auch bei einer dritten Kopie unklar. Andere Messwerte erhalten.
+    row[key]=key in row&&row[key]!==n?null:n;
+   }
+  }
+  return [...tage.values()].filter(row=>Object.values(row).some(Number.isFinite))
    .sort((a,b)=>b.tag.localeCompare(a.tag));
  }
  root.latest=async valid=>{
