@@ -1112,6 +1112,8 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null,onWatchSample=n
     if(current!==link)return;
     if(suspended()){
      if(link.sleeping)return;
+     // Während der Sperre darf die Uhr nicht abgefragt werden. Nur aktive Suchzeit zählen.
+     if(link.retryUntil)link.remaining=Math.max(0,Math.min(link.retryUntil-Date.now(),link.retryTick-performance.now()));
      link.sleeping=true;link.epoch++;link.busy=false;
      clearTimeout(link.expiry);
      value.hidden=true;value.textContent='';status.textContent='';
@@ -1119,6 +1121,11 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null,onWatchSample=n
     }
     if(!link.sleeping)return;
     link.sleeping=false;
+    if(link.remaining!==undefined){
+     link.retryUntil=Date.now()+link.remaining;
+     link.retryTick=performance.now()+link.remaining;
+     delete link.remaining;
+    }
     status.textContent='Suche Uhr …';void poll();
    };
    const unwatch=fwGurtWach(wake);
