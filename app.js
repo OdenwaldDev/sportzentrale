@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1210', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1211', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21262,6 +21262,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1211',v:'0.99.1211',datum:'2027-01-01',titel:'Run Club',kurz:'Aktive Laufkarte',punkte:[{t:'Beim Screenshot-Lauf siehst du vor dem Speichern, wenn die Startzeit für deine Karte fehlt.'}]},
   {id:'0.99.1210',v:'0.99.1210',datum:'2027-01-01',titel:'Run Club',kurz:'Startzeit ergänzen',punkte:[{t:'Auch an Ruhetagen kannst du unter Gemeinsamer Lauf die Startzeit älterer Screenshot-Läufe ergänzen.'}]},
   {id:'0.99.1207',v:'0.99.1207',datum:'2027-01-01',titel:'Health',kurz:'Uhr einrichten',punkte:[{t:'Wähle deine Uhr und folge den Schritten für deine Hersteller-App.'}]},
   {id:'0.99.1206',v:'0.99.1206',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Kontowechsel',punkte:[{t:'Beim Kontowechsel verwirft Fit-Inn verspätete Antworten deiner Uhr.'}]},
@@ -86449,10 +86450,11 @@ const P696Spiel = (() => {
       if(gespeichert)return;
       const weg=form.weg.value,gruppe=weg==='screenshot'&&form.mitlaufen.value==='gruppe';
       form.querySelector('[data-gruppe]').hidden=!gruppe;
+      const karte=weg==='screenshot'&&!!form.querySelector('[data-aktivekarte]');
       form.uhrzeit.required=gruppe;
-      form.querySelector('[data-startlabel]').textContent=gruppe?'Startzeit':'Startzeit (optional)';
+      form.querySelector('[data-startlabel]').textContent=gruppe?'Startzeit':karte?'Startzeit für deine Karte':'Startzeit (optional)';
       if(gruppe&&!stand&&neu.hidden)void laden();
-      haupt.textContent=gruppe?'Gruppenlauf eintragen':'Eintragen';
+      haupt.textContent=gruppe?'Gruppenlauf eintragen':karte&&!form.uhrzeit.value?'Ohne Karte eintragen':'Eintragen';
       form.querySelectorAll('[data-teil]').forEach(x=>x.hidden=x.dataset.teil!==weg);
       const m=Number(form.minuten.value)||0;
       haupt.disabled=form.hasAttribute('aria-busy')||(weg==='sport'&&m<min);

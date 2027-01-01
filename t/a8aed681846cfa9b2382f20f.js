@@ -670,10 +670,11 @@ const P696Spiel = (() => {
       if(gespeichert)return;
       const weg=form.weg.value,gruppe=weg==='screenshot'&&form.mitlaufen.value==='gruppe';
       form.querySelector('[data-gruppe]').hidden=!gruppe;
+      const karte=weg==='screenshot'&&!!form.querySelector('[data-aktivekarte]');
       form.uhrzeit.required=gruppe;
-      form.querySelector('[data-startlabel]').textContent=gruppe?'Startzeit':'Startzeit (optional)';
+      form.querySelector('[data-startlabel]').textContent=gruppe?'Startzeit':karte?'Startzeit für deine Karte':'Startzeit (optional)';
       if(gruppe&&!stand&&neu.hidden)void laden();
-      haupt.textContent=gruppe?'Gruppenlauf eintragen':'Eintragen';
+      haupt.textContent=gruppe?'Gruppenlauf eintragen':karte&&!form.uhrzeit.value?'Ohne Karte eintragen':'Eintragen';
       form.querySelectorAll('[data-teil]').forEach(x=>x.hidden=x.dataset.teil!==weg);
       const m=Number(form.minuten.value)||0;
       haupt.disabled=form.hasAttribute('aria-busy')||(weg==='sport'&&m<min);
