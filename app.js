@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1207', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1210', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21262,6 +21262,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1210',v:'0.99.1210',datum:'2027-01-01',titel:'Run Club',kurz:'Startzeit ergänzen',punkte:[{t:'Auch an Ruhetagen kannst du unter Gemeinsamer Lauf die Startzeit älterer Screenshot-Läufe ergänzen.'}]},
   {id:'0.99.1207',v:'0.99.1207',datum:'2027-01-01',titel:'Health',kurz:'Uhr einrichten',punkte:[{t:'Wähle deine Uhr und folge den Schritten für deine Hersteller-App.'}]},
   {id:'0.99.1206',v:'0.99.1206',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Kontowechsel',punkte:[{t:'Beim Kontowechsel verwirft Fit-Inn verspätete Antworten deiner Uhr.'}]},
   {id:'0.99.1204',v:'0.99.1204',datum:'2027-01-01',titel:'Run Club',kurz:'GPS-Aufzeichnung',punkte:[{t:'Free Run und Laufchallenge sichern deine aufgezeichneten Laufpunkte auf unterstützten Geräten zuverlässiger.'}]},
@@ -87481,7 +87482,7 @@ const P696Spiel = (() => {
     // Der lokale Stand kann nach einem Lauf noch hinterherhinken. Erst beim Öffnen prüft der Server den heutigen Lauf.
     const gemeinsam=sp.teilnahme&&!s.vorschau&&sp.offen&&!sp.pause&&!sp.vorbei?
       '<button type="button" class="p696sp-k p696sp-zeile" '+(lauf?'data-gemeinsam':'data-gemeinsam-info')+' data-spiel="gemeinsam">'+ikon('kamera')+
-      '<div><b>Gemeinsamer Lauf</b><span class="p696sp-leise klein">'+(lauf?'Mit anderen gelaufen?':'Nach deinem heutigen Challenge-Lauf')+'</span>'+
+      '<div><b>Gemeinsamer Lauf</b><span class="p696sp-leise klein">'+(lauf?'Mit anderen gelaufen?':'Mitläufer oder Startzeit ergänzen')+'</span>'+
       (gemWoche?'<span class="p696sp-leise klein" data-gemzahl>'+gemWoche+'</span><span class="p696sp-leise klein" data-lager-info>Trainingslager zählt extra.</span>':'')+'</div><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>':'';
     const ab=s.abschluss;
     const abschluss=ab&&(ab.summe||ab.duell)&&!localStorage.getItem(abschlussKey(d,ab.woche))&&!sonntag.length?'<div class="p696sp-k p696sp-zeile p696sp-packkarte" data-abschluss><div><p class="p696sp-lbl">Wochenabschluss · Woche '+esc(ab.woche_nr)+'</p><b>'+
@@ -87864,8 +87865,43 @@ const P696Spiel = (() => {
     const uid=P696Tracker.owner();
     const g=await P696Tracker.rpc('p696_spiel',{c:d.id,aktion:'gemeinsam_stand',p:{}},uid);
     if(!dlg.open||uid!==P696Tracker.owner())return;
+    function startErgaenzen(sub,mitHeute){
+      const nachtrag=sub.querySelector('[data-startnachtrag]');
+      nachtrag.onclick=async()=>{
+        if(nachtrag.disabled||uid!==P696Tracker.owner())return;
+        nachtrag.disabled=true;
+        const aktuell=()=>sub.open&&dlg.open&&uid===P696Tracker.owner();
+        const status=sub.querySelector('.p696sp-status');
+        try{
+          const offen=await P696Tracker.rpc('p696_startnachtrag',{c:d.id},uid);
+          if(!aktuell())return;
+          if(!offen.length){status.textContent='Kein bestätigter Screenshot-Lauf ohne Startzeit.';return;}
+          const optionen=offen.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.tag.split('-').reverse().join('.')+' · '+(x.meter/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' km · '+Math.floor(x.sekunden/60)+':'+String(x.sekunden%60).padStart(2,'0'))+'</option>').join('');
+          const edit=blatt(sub,'Startzeit ergänzen','<label>Lauf<select name="lauf">'+optionen+'</select></label><label>Startzeit · deutsche Zeit<input type="time" step="60" name="start" required></label><p class="p696sp-hinweis">Übernimm die Uhrzeit aus deiner Aufzeichnung. Sie lässt sich nur einmal ergänzen.</p>',async f=>{
+            if(!aktuell()||!edit.open)return false;
+            if(!f.get('start'))throw Error('Bitte gib die Startzeit ein.');
+            const r=await P696Tracker.rpc('p696_startnachtrag',{c:d.id,eid:f.get('lauf'),zeit:f.get('start')},uid);
+            if(!aktuell()||!r?.ok)return false;
+            sub.geaendert=true;status.textContent='Startzeit gespeichert.';
+            if(!mitHeute)return;
+            try{
+              const neu=await P696Tracker.rpc('p696_spiel',{c:d.id,aktion:'gemeinsam_stand',p:{}},uid);
+              if(!aktuell())return;
+              Object.assign(g,neu);
+              for(const x of leute){const y=neu.mitspieler?.find(m=>m.id===x.id);if(y)Object.assign(x,y);}
+              if(!g.start_fehlt)sub.querySelector('[data-startfehlt]')?.remove();
+              zeichne();
+            }catch{if(aktuell())status.textContent='Startzeit gespeichert. Öffne den gemeinsamen Lauf erneut.';}
+          },'Startzeit speichern');
+          edit.ohneNeuladen=true;
+        }catch{if(aktuell())status.textContent='Läufe konnten nicht geladen werden. Bitte erneut versuchen.';}
+        finally{if(aktuell())nachtrag.disabled=false;}
+      };
+    }
     if(g.lauf_heute!==true){
-      blatt(dlg,'Gemeinsamer Lauf','<p data-gemeinsam-hinweis>Tragt heute beide euren Challenge-Lauf ein. Danach kannst du hier deine Mitläufer auswählen. Ein gemeinsames Foto reicht.</p>');
+      const info=blatt(dlg,'Gemeinsamer Lauf','<p data-gemeinsam-hinweis>Nach deinem heutigen Lauf kannst du Mitläufer auswählen.</p><button type="button" class="p696sp-neben" data-startnachtrag>Startzeit ergänzen</button>');
+      info.nurBeiAenderung=true;
+      startErgaenzen(info,false);
       return;
     }
     const leute=(g.mitspieler||[]).slice().sort((a,b)=>(b.laeuft_heute-a.laeuft_heute)||String(a.name).localeCompare(b.name,'de')),mit=new Set((g.mein?.mit||[]).filter(id=>leute.some(x=>x.id===id)));
@@ -87891,36 +87927,7 @@ const P696Spiel = (() => {
         const pk=(r.packs||[]).find(x=>!x.tag||!r.tag||x.tag===r.tag),da=(r.mitspieler||[]).filter(x=>mit.has(x.id));
         msg(pk?'Eingetragen. Dein Bonus-Pack wartet.':r.gruppe>1&&gemVoll(r)?'Eingetragen. Ein Pack gibt es dafür nicht mehr, du hattest diese Woche schon '+Number(r.woche_max)+'.':r.start_fehlt||da.length&&da.every(andereZeit)?'Eingetragen. Ein Pack gibt es dafür nicht, weil eure Läufe nicht zur selben Zeit waren oder eine Startzeit fehlt.':'Eingetragen. Das Pack kommt, sobald das Foto da ist oder die Strecke passt.');
         if(pk)sub.danach=()=>packOeffnen(dlg,d,pk,refresh,msg);},'Übernehmen',refresh);
-    const nachtrag=sub.querySelector('[data-startnachtrag]');
-    nachtrag.onclick=async()=>{
-      if(nachtrag.disabled||uid!==P696Tracker.owner())return;
-      nachtrag.disabled=true;
-      const aktuell=()=>sub.open&&dlg.open&&uid===P696Tracker.owner();
-      const status=sub.querySelector('.p696sp-status');
-      try{
-        const offen=await P696Tracker.rpc('p696_startnachtrag',{c:d.id},uid);
-        if(!aktuell())return;
-        if(!offen.length){status.textContent='Kein bestätigter Screenshot-Lauf ohne Startzeit.';return;}
-        const optionen=offen.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.tag.split('-').reverse().join('.')+' · '+(x.meter/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' km · '+Math.floor(x.sekunden/60)+':'+String(x.sekunden%60).padStart(2,'0'))+'</option>').join('');
-        const edit=blatt(sub,'Startzeit ergänzen','<label>Lauf<select name="lauf">'+optionen+'</select></label><label>Startzeit · deutsche Zeit<input type="time" step="60" name="start" required></label><p class="p696sp-hinweis">Übernimm die Uhrzeit aus deiner Aufzeichnung. Sie lässt sich nur einmal ergänzen.</p>',async f=>{
-          if(!aktuell()||!edit.open)return false;
-          if(!f.get('start'))throw Error('Bitte gib die Startzeit ein.');
-          const r=await P696Tracker.rpc('p696_startnachtrag',{c:d.id,eid:f.get('lauf'),zeit:f.get('start')},uid);
-          if(!aktuell()||!r?.ok)return false;
-          sub.geaendert=true;status.textContent='Startzeit gespeichert.';
-          try{
-            const neu=await P696Tracker.rpc('p696_spiel',{c:d.id,aktion:'gemeinsam_stand',p:{}},uid);
-            if(!aktuell())return;
-            Object.assign(g,neu);
-            for(const x of leute){const y=neu.mitspieler?.find(m=>m.id===x.id);if(y)Object.assign(x,y);}
-            if(!g.start_fehlt)sub.querySelector('[data-startfehlt]')?.remove();
-            zeichne();
-          }catch{if(aktuell())status.textContent='Startzeit gespeichert. Öffne den gemeinsamen Lauf erneut.';}
-        },'Startzeit speichern');
-        edit.ohneNeuladen=true;
-      }catch{if(aktuell())status.textContent='Läufe konnten nicht geladen werden. Bitte erneut versuchen.';}
-      finally{if(aktuell())nachtrag.disabled=false;}
-    };
+    startErgaenzen(sub,true);
     sub.nurBeiAenderung=true;
     sub.querySelector('form').insertAdjacentHTML('beforeend','<p class="p696sp-fuss">Das Bonus-Pack kommt zusätzlich zum Pack für den Lauf.</p>');
     const suche=sub.querySelector('input[name=suche]'),treffer=sub.querySelector('[data-treffer]'),chips=sub.querySelector('[data-gewaehlt]');

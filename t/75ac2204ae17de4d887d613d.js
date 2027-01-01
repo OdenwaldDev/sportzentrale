@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1210',v:'0.99.1210',datum:'2027-01-01',titel:'Run Club',kurz:'Startzeit ergänzen',punkte:[{t:'Auch an Ruhetagen kannst du unter Gemeinsamer Lauf die Startzeit älterer Screenshot-Läufe ergänzen.'}]},
   {id:'0.99.1207',v:'0.99.1207',datum:'2027-01-01',titel:'Health',kurz:'Uhr einrichten',punkte:[{t:'Wähle deine Uhr und folge den Schritten für deine Hersteller-App.'}]},
   {id:'0.99.1206',v:'0.99.1206',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Kontowechsel',punkte:[{t:'Beim Kontowechsel verwirft Fit-Inn verspätete Antworten deiner Uhr.'}]},
   {id:'0.99.1204',v:'0.99.1204',datum:'2027-01-01',titel:'Run Club',kurz:'GPS-Aufzeichnung',punkte:[{t:'Free Run und Laufchallenge sichern deine aufgezeichneten Laufpunkte auf unterstützten Geräten zuverlässiger.'}]},
