@@ -283,13 +283,13 @@ function hzEquipment(home,uid){
         <h2 id="hzClubTitle">Equipment</h2>
         <div data-sortiment hidden>
           <a class="hz-shopcard" data-shop href="${shop}" target="_blank" rel="noopener noreferrer"><img src="kit/clubshop-stadion.webp" alt=""><span><small>11teamsports</small>Clubshop</span><b aria-hidden="true">↗</b></a>
-          <a class="hz-shopcard hz-drop" data-kollektion href="${shop}merlebaescher-jungs-lifestyle-collection/" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="kit/lifestyle-stadion.webp" alt=""><span><small>Merlebäscher Jungs &amp; Mädels</small>Lifestyle</span><b aria-hidden="true">↗</b></a>
+          <a class="hz-shopcard hz-drop" data-kollektion href="${shop}merlebaescher-jungs-lifestyle-collection/" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="kit/lifestyle-stadion.webp" alt=""><span><small>Merlebäscher<br>Jungs &amp; Mädels</small>Lifestyle</span><b aria-hidden="true">↗</b></a>
           <button type="button" data-aendern>Clubstatus ändern</button>
         </div>
         <section data-frage hidden>
           <div class="hz-fragebild"></div>
-          <h3>Bist du schon beim SV/BSC Clubshop registriert?</h3>
-          <p>Nur mit deinem verknüpften 11teamsports-Konto zählt dein Einkauf für den Verein.</p>
+          <h3>Schon mit dem Clubshop verbunden?</h3>
+          <p>Verknüpfe dein 11teamsports-Konto, damit dein Einkauf für den SV/BSC zählt.</p>
           <div data-antwort><button type="button" value="ja">Ja</button><button type="button" value="nein">Noch nicht</button></div>
           <small>Deine Angabe sehen die Vereinsadmins.</small>
         </section>
@@ -381,7 +381,9 @@ function hzEquipment(home,uid){
   };
   const target=card.querySelector('[data-beitritt]');
   let seq=0;
-  const valid=()=>!window.__svbcOut&&card.isConnected&&card.open&&SVU?.id===uid&&HZ.bereichUid===uid&&home.dataset.bereich==='gesundheit';
+  const valid=()=>!window.__svbcOut&&card.isConnected&&card.open&&SVU?.id===uid&&HZ.bereichUid===uid&&home.dataset.bereich==='gesundheit'&&
+    (!window.SVBC?.user?.id||window.SVBC.user.id===uid)&&(!window.SVBC?.profile?.id||window.SVBC.profile.id===uid);
+  page.addEventListener('click',e=>{if(!valid()){e.preventDefault();e.stopImmediatePropagation();page.close()}},true);
   async function load(){
     const n=++seq;target.replaceChildren();
     if(!valid())return;
@@ -422,8 +424,11 @@ function hzEquipment(home,uid){
   const neuAufbauen=()=>{
     if(!card.isConnected){document.removeEventListener('visibilitychange',sicht);removeEventListener('pageshow',zurueck);return}
     if(!page.open)return;
-    page.close();
-    requestAnimationFrame(()=>{if(card.isConnected&&SVU?.id===uid&&!window.__svbcOut)card.open=true});
+    if(!valid()){page.close();return}
+    // Offenes Modal behalten. Kein Wettlauf zwischen close und erneutem toggle.
+    if(!el('hilfe').hidden){load();return}
+    if(!el('sortiment').hidden)return;
+    status();
   };
   const sicht=()=>{
     if(document.visibilityState==='hidden'){weg=!!page.open;return}
