@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1214',v:'0.99.1214',datum:'2027-01-01',titel:'Health',kurz:'Gerätehilfe',punkte:[{t:'Die Anleitung deiner Uhr zeigt ein durchgehendes Bild auf Handy und Desktop.'}]},
   {id:'0.99.1213',v:'0.99.1213',datum:'2027-01-01',titel:'Mitteilungen',kurz:'Offene Anfrage',punkte:[{t:'Ein unvollständiger Link verdrängt beim Neustart keine gespeicherte Anfrage mehr.'}]},
   {id:'0.99.1212',v:'0.99.1212',datum:'2027-01-01',titel:'Health',kurz:'Uhrenhilfe',punkte:[{t:'Mit Health-Freigabe findest du jetzt auch in der Jugend die Anleitung für deine Uhr.'}]},
   {id:'0.99.1211',v:'0.99.1211',datum:'2027-01-01',titel:'Run Club',kurz:'Aktive Laufkarte',punkte:[{t:'Beim Screenshot-Lauf siehst du vor dem Speichern, wenn die Startzeit für deine Karte fehlt.'}]},
