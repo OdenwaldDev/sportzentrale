@@ -1424,10 +1424,12 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswa
   if(!aktuell()||!auswahlOffen())return;
   if(!nachpflege && zgErledigt.has(id)){kToast(zgEntschiedenText);return;}
   const M = svModal(`<div class="zk" id="zk"${K.frei?'':' data-antrag="'+svEsc(id)+'"'}>
-    <p class="zk-auge">${K.frei ? 'Schon freigegeben als ' + svEsc(zgName(K.rolle_jetzt)) : 'Neue Anfrage'} · ${svEsc(typeof svAgo === 'function' ? svAgo(P.am) : '')}</p>
+    <p class="zk-auge">${K.frei ? 'Schon freigegeben als ' + svEsc(zgName(K.rolle_jetzt)) : 'Neue Anfrage'}${P.am&&typeof svAgo==='function'?' · '+svEsc(svAgo(P.am)):''}</p>
     <h2>${svEsc(P.name || P.email)}</h2>
-    <p class="zk-sub">hat eingetragen:</p>
-    <dl class="zk-wer">${zeile('Vorname', P.vorname)}${zeile('Name', P.nachname)}${zeile('E-Mail', P.email)}${zeile('Handynummer', P.tel)}${P.art && P.art !== 'sonstiges' || P.team ? zeile('Ich bin', [ZG_ART_T[P.art], P.team].filter(Boolean).join(' · ')) : ''}</dl>
+    ${P.art && P.art !== 'sonstiges' || P.team ? '<dl class="zk-wer zk-angabe">'+zeile('Ich bin', [ZG_ART_T[P.art], P.team].filter(Boolean).join(' · '))+'</dl>' : ''}
+    <details class="zk-kontakt"${!P.bestaetigt||K.doppelt||!P.name?' open':''}><summary>Kontaktdaten</summary>
+      <dl class="zk-wer">${zeile('Vorname', P.vorname)}${zeile('Name', P.nachname)}${zeile('E-Mail', P.email)}${zeile('Handynummer', P.tel)}</dl>
+    </details>
     ${P.bestaetigt ? '' : '<p class="zk-hinweis">Die E-Mail-Adresse ist noch nicht bestätigt.</p>'}
     ${K.doppelt ? `<p class="zk-hinweis">Es gibt schon ein Konto mit diesem Namen (${svEsc(zgName(K.doppelt.rolle))}, Adresse bei ${svEsc(K.doppelt.wo)}). Bitte prüfen, ob das alte Konto noch gebraucht wird.</p>` : ''}
     <h3 id="zkKorbTitel">Im Korb</h3>
@@ -1507,7 +1509,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswa
     M.querySelector('#zkRechteHilfe').hidden=spielerrolle;
     M.querySelector('#zkKorb').hidden=spielerrolle||!zkHuete.length;
     M.querySelector('#zkKorbTitel').hidden=spielerrolle||!zkHuete.length;
-    { const hw = M.querySelector('#zkRolleHinweis'); if(hw){ const t = Z.rolle === 'spieler' ? (eigeneNamen() ? 'Eigene Mannschaft: '+eigeneNamen()+'. Der Kaderplatz gibt die Mannschaft zum Ansehen frei.' : 'Über den Kaderplatz wird die eigene Mannschaft automatisch zum Ansehen freigegeben.') + ' Für freigeschaltete Mannschaften erscheint die Laufchallenge automatisch.'
+    { const hw = M.querySelector('#zkRolleHinweis'); if(hw){ hw.classList.toggle('zk-teaminfo',spielerrolle); const t = Z.rolle === 'spieler' ? 'Der Kaderplatz bestimmt das Team. Die Laufchallenge erscheint bei Freischaltung.'
         : Z.rolle === 'helfer' ? 'Helfer sehen ihre Einsätze. Mannschaftsrechte gibt es nur für zugeordnete Teams.' : Z.rolle === 'viewer' ? 'Gäste sehen Termine, Rankings und Teile des Scoutings. Für Spieler, Helfer, Abteilungsleiter und Stellvertreter gibt es eigene Rollen.'
         : Z.rolle.startsWith('f:') ? zgName(Z.rolle) + ': Tipp unten die Bereiche an, die die Person ' + (Z.rolle === 'f:leitung' ? 'leitet' : 'vertritt') + '. Dort bekommt sie alles, was zur Funktion gehört. Dazu sieht sie, was jeder Gast sieht.' : ''; hw.textContent = t; hw.hidden = !t; } }
     R.innerHTML = bereiche().map(b => { const on = an(b.key), ab = on !== std(b.key);
@@ -1526,7 +1528,10 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswa
     if(!fehlt)vergleich.hidden=true;
     const hinweis=kandidat?.konto?'Dieser Kaderplatz ist bereits mit einem anderen Konto verbunden. Vergleiche die beiden Anmeldungen.'
       :kaderWaehlbar?'Wähle für den Spielerzugang den passenden Kadereintrag.':'Es gibt keinen auswählbaren Kadereintrag. Prüfe den Vereinskader und öffne die Anfrage erneut.';
-    S.textContent = fehlt?hinweis:`${K.frei ? 'Bestätigen' : 'Freigeben'} als ${zgName(Z.rolle)} mit ${n === 1 ? 'einem Bereich' : n + ' Bereichen'}?`;
+    const teamText=spielerrolle&&spieler&&eigeneNamen();
+    S.textContent = fehlt?hinweis:teamText
+      ? (K.frei?'Bestätigen':'Freigeben')+' als Spieler · '+teamText+(n?' mit '+(n===1?'einem Bereich':n+' Bereichen'):'')+'?'
+      :`${K.frei ? 'Bestätigen' : 'Freigeben'} als ${zgName(Z.rolle)} mit ${n === 1 ? 'einem Bereich' : n + ' Bereichen'}?`;
   };
   sel.onchange = () => { Z.rolle = sel.value; for(const key of Object.keys(Z.hand))if(!erlaubt(key))delete Z.hand[key]; aufgabenZeigen(); malen(); };
   M.querySelectorAll('[data-zkh]').forEach(c => c.onchange = () => { Z[c.dataset.zkh] = c.checked; });

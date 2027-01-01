@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1147',v:'0.99.1147',datum:'2027-01-01',titel:'Spielerfreigabe',kurz:'Kader und Mannschaft',punkte:[{t:'Die Freigabe zeigt die Mannschaft aus dem Kader. Bei einem möglichen Doppelkonto sind die Kontaktdaten direkt sichtbar.',r:'admin'}]},
   {id:'0.99.1146',v:'0.99.1146',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Dein Kursplatz',punkte:[{t:'Orange zeigt deinen Platz auf der Warteliste. Sobald dein Platz im Athletikkurs feststeht, kannst du den Termin im Kalender speichern.',r:'team'}]},
   {id:'0.99.1145',v:'0.99.1145',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Genauere Wochenwerte',punkte:[{t:'Kurze Strecken siehst du in Metern, Schlaf in Stunden und Minuten. Ein Strich steht für einen fehlenden Messwert.',r:'team'}]},
   {id:'0.99.1144',v:'0.99.1144',datum:'2027-01-01',titel:'Fit-Inn',kurz:'Deine Wochenwerte',punkte:[{t:'Im Trainingsplan findest du Aktivität, Erholung und Körperwerte in drei Gruppen. Tippe auf einen Wert für den Wochenverlauf.',r:'team'}]},
