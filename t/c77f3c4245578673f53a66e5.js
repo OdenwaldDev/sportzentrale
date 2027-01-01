@@ -577,6 +577,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1196',v:'0.99.1196',datum:'2027-01-01',titel:'Run Club',kurz:'Jugendrunde',punkte:[{t:'Unter Mehr kannst du Erinnerungen für Sonderkarten ein- und ausschalten.'}]},
+  {id:'0.99.1195',v:'0.99.1195',datum:'2027-01-01',titel:'Run Club',kurz:'Auf der Strecke',punkte:[{t:'Nach dem Stopp erreichst du Weiterlaufen und Beenden direkt am unteren Rand. Beim Sortieren siehst du die Plätze wechseln.'}]},
   {id:'0.99.1194',v:'0.99.1194',datum:'2027-01-01',titel:'Run Club',kurz:'Tabelle',punkte:[{t:'Mit den Pfeiltasten wechselst du zwischen den Wertungen. Die Duellregeln findest du direkt unter den Paarungen.'}]},
   {id:'0.99.1193',v:'0.99.1193',datum:'2027-01-01',titel:'Heute',kurz:'Neuigkeiten',punkte:[{t:'Bei einem Rollenwechsel verschwinden alte Hinweise auch dann, wenn die Verbindung abbricht.'}]},
   {id:'0.99.1192',v:'0.99.1192',datum:'2027-01-01',titel:'Run Club',kurz:'Laufabgleich',punkte:[{t:'Bei einer vorübergehenden Speichersperre versucht die App erneut, deine gespeicherten Challenge-Läufe zu übertragen.'}]},

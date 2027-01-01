@@ -810,6 +810,10 @@
           sub.querySelector('[role=status]').textContent='Letzter Standort wird geholt …';
           await T.beenden();
         },'Ja, Lauf beenden');
+        sub.classList.add('rc-stop');
+        const weiter=sub.querySelector('[data-zu]');
+        weiter.textContent='Weiterlaufen';
+        weiter.focus({preventScroll:true});
         sub.ohneNeuladen=true;sub.addEventListener('close',()=>{render();live();},{once:true});return;
       }
       if(cmd==='leer'){await T.discard();render();return;}

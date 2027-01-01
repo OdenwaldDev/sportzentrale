@@ -649,11 +649,21 @@
     btn.setAttribute('aria-pressed',String(umgekehrt));
     if(!bewegen)return;
     const danach=zeilen.map(li=>li.getBoundingClientRect().top);
+    // Lange Listen nicht über die ganze Seite fliegen lassen. Kurze Wege
+    // bleiben exakt, neu eingeblendete Zeilen klappen am Ziel ein.
     zeilen.forEach((li,i)=>{
-      const dy=vorher.get(li)-danach[i];
-      if(!dy||!li.animate)return;
-      li._rangBewegung=li.animate([{transform:'translateY('+dy+'px)',opacity:.35},{transform:'translateY(0)',opacity:1}],{duration:280,easing:'cubic-bezier(.2,.8,.2,1)'});
+      const weg=vorher.has(li)?vorher.get(li)-danach[i]:0;
+      const dy=Math.max(-144,Math.min(144,weg));
+      if(!li.animate||danach[i]>innerHeight+150||danach[i]<-150)return;
+      li._rangBewegung=li.animate([
+        {transform:'perspective(540px) translateY('+dy+'px) rotateX('+(dy<0?48:-48)+'deg)',opacity:.18},
+        {transform:'perspective(540px) translateY(0) rotateX(0deg)',opacity:1}
+      ],{duration:390,delay:Math.min(i,7)*23,fill:'backwards',easing:'cubic-bezier(.2,.82,.22,1)'});
     });
+    if(podest&&!umgekehrt)podest.animate?.([
+      {transform:'perspective(680px) rotateX(-20deg) translateY(16px)',opacity:0},
+      {transform:'none',opacity:1}
+    ],{duration:390,easing:'cubic-bezier(.2,.82,.22,1)'});
   }
   const turnierStand=new WeakMap(),turnierLaedt=new WeakSet();
   function turnierErlaubt(d,s){

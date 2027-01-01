@@ -959,8 +959,9 @@
         }
       }
     }
-    const ask=(text,no="Abbrechen",yes="Bestätigen")=>new Promise(resolve=>{
+    const ask=(text,no="Abbrechen",yes="Bestätigen",stop=false)=>new Promise(resolve=>{
       const q=document.createElement('dialog');q.className='p696-sheet';
+      if(stop){q.classList.add('rc-stop');q.setAttribute('aria-label',text)}
       q.innerHTML='<h3>'+esc(text)+'</h3><form method="dialog">'+
         '<button class="p696-btn" value="no" autofocus>'+esc(no)+'</button><button class="p696-btn" value="yes">'+esc(yes)+'</button></form>';
       modal.append(q);
@@ -1162,7 +1163,7 @@
         }
         if(cmd==='resume'&&r?.free)await T.weiter();
         if(cmd==='end'){
-          if(!await ask('Lauf beenden?','Weiterlaufen','Beenden'))return;
+          if(!await ask('Lauf beenden?','Weiterlaufen','Beenden',true))return;
           if(junior){
             if(!started||ended)return;
             const suggestion=jrMeters;

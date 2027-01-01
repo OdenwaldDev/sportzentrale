@@ -908,6 +908,23 @@ const P696Spiel = (() => {
     stand.style.fontVariantNumeric='tabular-nums';
     stand.setAttribute('aria-label',goldTxt(bis)+' Gold');
     const plus=sub.querySelector('.goldkarte:not(.schatz) .p696sp-plus');
+    // Die Ziffern rollen auf den bestätigten Kontostand. Keine eigene Buchung.
+    const rollen=()=>{
+      if(!stand.animate||!document.createElement)return;
+      const end=goldTxt(bis),alt=goldTxt(von).padStart(end.length);
+      const teile=[...end].map((z,i)=>{
+        if(z===alt[i]||!/[0-9]/.test(z))return z;
+        const fenster=document.createElement('span'),band=document.createElement('span');
+        fenster.className='rc-gold-digit';fenster.setAttribute('aria-hidden','true');
+        band.textContent=[(Number(z)+8)%10,(Number(z)+9)%10,z].join('\n');
+        fenster.append(band);
+        band.animate([{transform:'translateY(0)'},{transform:'translateY(-66.6667%)'}],
+          {duration:240+Math.min(i,6)*28,easing:'cubic-bezier(.16,.76,.25,1)',fill:'forwards'});
+        return fenster;
+      });
+      stand.replaceChildren(...teile,' Gold');
+      setTimeout(()=>{if(stand.isConnected&&gleich())stand.textContent=goldTxt(bis)+' Gold'},440);
+    };
     let start;
     const frame=jetzt=>{
       if(!sub.open||!stand.isConnected||!gleich())return;
@@ -918,7 +935,7 @@ const P696Spiel = (() => {
       stand.textContent=goldTxt(von+Math.floor((bis-von)*fortschritt))+' Gold';
       if(plus&&Number.isSafeInteger(r.gold)&&r.gold>0)plus.textContent='+'+goldTxt(Math.floor(r.gold*fortschritt));
       if(t<1)requestAnimationFrame(frame);
-      else if(!ruhig()&&!document.hidden)stand.animate?.([{color:'#ffcf69',textShadow:'0 0 13px #ffc14a99'},{color:'inherit',textShadow:'none'}],{duration:280,easing:'ease-out'});
+      else if(!ruhig()&&!document.hidden){rollen();stand.animate?.([{color:'#ffcf69',textShadow:'0 0 13px #ffc14a99'},{color:'inherit',textShadow:'none'}],{duration:280,easing:'ease-out'});}
     };
     requestAnimationFrame(frame);
   }

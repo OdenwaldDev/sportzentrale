@@ -1080,6 +1080,34 @@ function jkWinter696(k,d){
    else window.svKontoAlbum?.(active);
   };
  }
+ function laufaktionen(host){
+  const b=document.createElement('button'),hint=document.createElement('small');
+  b.type='button';b.disabled=true;b.textContent='Laufaktionen';b.hidden=true;
+  hint.setAttribute('aria-live','polite');
+  host.append(b,hint);
+  let current=null;
+  async function sync(an=null){
+   if(!valid()||!host.isConnected)return;
+   b.disabled=true;
+   try{
+    const {data,error}=await SVB.sb.rpc('j696_spielmitteilungen',{an});
+    if(!valid()||!host.isConnected)return;
+    if(error||typeof data?.an!=='boolean')throw Error();
+    if(!data.berechtigt){host.remove();return}
+    current=data.an;
+    b.hidden=false;b.setAttribute('role','switch');b.setAttribute('aria-checked',String(current));
+    b.setAttribute('aria-label','Push für Laufaktionen');
+    b.textContent='Laufaktionen · '+(current?'An':'Aus');
+    hint.textContent=current?'Push für Sonderkarten.':'Per Push an Sonderkarten erinnern.';
+   }catch{
+    if(!valid()||!host.isConnected)return;
+    current=null;b.hidden=false;b.removeAttribute('role');b.removeAttribute('aria-checked');b.removeAttribute('aria-label');
+    b.textContent='Laufaktionen erneut laden';hint.textContent='Einstellung nicht bestätigt.';
+   }finally{b.disabled=false}
+  }
+  b.onclick=()=>sync(current===null?null:!current);
+  void sync();
+ }
  async function load(a='stand',tag=null,meter=null){
   if(!valid()||busy)return;
   const offen=out.querySelector('.jr-team')?.open;
@@ -1127,7 +1155,14 @@ function jkWinter696(k,d){
     (r.team>0?'<button type="button" class="jr-share" aria-pressed="false" aria-label="Mein Anteil am Teamstand">Du · '+km(summe)+' km</button>':'<span>Du · '+km(summe)+' km</span>')+'</div></div></details></div></div>'+
     start+(start?'<details class="jr-manual"'+(entwurf||r.konflikt||a==='lauf'?' open':'')+'><summary>Strecke eintragen</summary>':'')+
     (r.gestartet?'<div><label for="jr696-km">Heute insgesamt in km</label><div class="jr-input"><input id="jr696-km" type="text" inputmode="decimal" value="'+(heute?km(heute.meter):'')+'" placeholder="3,5">'+btn('lauf',heute?'Ändern':'Speichern')+'</div><small role="status">'+(r.konflikt?'Stand geändert. Bitte prüfe die aktuelle Tagesstrecke.':a==='lauf'?'Tagesstrecke gespeichert.':'')+'</small></div>':'<p>Am 28.12. geht’s los.</p>')+(start?'</details>':'')+
-    '<button type="button" class="jr-locker">Meine Kabine <span aria-hidden="true">↗</span></button>'+(karten?'<div class="jr-stack">'+karten+'</div>':'')+'<details><summary>Mehr</summary>'+btn('stand','Aktualisieren')+(r.karte?btn('karte_aus','Meine Karte deaktivieren'):'')+'<details><summary>Teilnahme beenden</summary><p>Deine Strecken und Packs werden entfernt. Du kannst dieser Runde nicht erneut beitreten.</p>'+btn('austreten','Austreten und löschen')+'</details></details>';
+    '<button type="button" class="jr-locker">Meine Kabine <span aria-hidden="true">↗</span></button>'+(karten?'<div class="jr-stack">'+karten+'</div>':'')+'<details><summary>Mehr</summary><div data-j-reminders></div>'+btn('stand','Aktualisieren')+(r.karte?btn('karte_aus','Meine Karte deaktivieren'):'')+'<details><summary>Teilnahme beenden</summary><p>Deine Strecken und Packs werden entfernt. Du kannst dieser Runde nicht erneut beitreten.</p>'+btn('austreten','Austreten und löschen')+'</details></details>';
+   const reminders=out.querySelector('[data-j-reminders]');
+   const more=reminders.closest('details');
+   more.ontoggle=()=>{
+    if(!more.open||!valid())return;
+    more.ontoggle=null;
+    laufaktionen(reminders);
+   };
    if(start){
     const button=out.querySelector('.jr-start');
     button.onclick=()=>{
