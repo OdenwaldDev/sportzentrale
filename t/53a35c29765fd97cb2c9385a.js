@@ -376,8 +376,8 @@
       const send=async()=>{
         const client=window.SVBC.sb,session=(await client.auth.getSession()).data?.session;
         if(!valid()||controller.signal.aborted||session?.user?.id!==uid||!session.access_token||
-          typeof jkSportBerechtigt!=='function'||!jkSportBerechtigt(uid))return null;
-        const {data,error}=await client.rpc('j696_sonderlauf',payload)
+          (junior&&(typeof jkSportBerechtigt!=='function'||!jkSportBerechtigt(uid))))return null;
+        const {data,error}=await client.rpc(festTag(Date.parse(payload.p_start))?'ml_festlauf':'j696_sonderlauf',payload)
           .setHeader('Authorization','Bearer '+session.access_token).abortSignal(controller.signal);
         return error?null:data;
       };
@@ -392,10 +392,11 @@
       }catch{}finally{clearTimeout(timeout)}
       return 'Kartenprüfung noch offen.';
     }
+    const festTag=at=>Number.isFinite(at)&&['28.03.2027','31.10.2027'].includes(new Date(at).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric'}));
     function juniorCard(){
       if(!junior||!started||!ended||jrEvidence<1869)return '';
       const day=new Date(started).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric'});
-      if(!['01.01.2027','06.01.2027'].includes(day))return '';
+      if(!festTag(started)&&!['01.01.2027','06.01.2027'].includes(day))return '';
       const seconds=Math.floor((ended-started)/1000);
       if(seconds<=0||seconds*1000>jrEvidence*(jrEvidence>=5000?660:510)||jrEvidence>6.5*seconds)return '';
       return check('jrCard','Sonderkarte holen · Startzeit, GPS-Distanz und Dauer prüfen lassen. Ohne Route.',false);
@@ -843,6 +844,7 @@
       const more=(saved?action('prepareNext','Nächster Lauf'):hasResult?action('lastResult','Zum letzten Ergebnis'):'')+(!junior&&!saved?action('health','Health öffnen'):'')+options;
       area.innerHTML='<div class="rc-run-launch">'+primary+laufMenue(more,'fr-settings',settingsOpen)+'</div>'+(saved?'':'<p class="fr-tip">'+tip+'</p>')+goalProgress()+
         (junior&&saved?'<section class="jr-finish"><strong>'+freeKm(finishedRun.m)+' km</strong><span>'+clock(finishedRun.s)+' · '+pace(finishedRun.m,finishedRun.s)+' /km</span>'+(pendingCard?action('retryCard','Karte erneut prüfen'):'')+(canOffer(finishedRun)?action('juniorTeam','Für die Challenge prüfen'):'')+'</section>':'')+
+        (!junior&&saved&&pendingCard?action('retryCard','Karte erneut prüfen'):'')+
         (!junior&&!saved?'<div data-heart></div>':'')+
         (!junior&&records?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers fr-records">'+records+'</div><p>Ab 5 km · durchgehende GPS-Strecken inklusive Pausen</p>':'')+
         (recent.length?'<h3 data-run-history tabindex="-1">Deine Entwicklung</h3>'+freeWeekChart()+freeMonths(history,Date.now())+(history.length>1&&history.length!==freeWeek(history,Date.now()).count||history.length>3?'<p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+' Läufe'+(recent.length<history.length?' · Letzte 3':'')+'</p>':'')+recent.map((x,index)=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+freeKm(x.m)+' km</b>'+'<div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+(pace(x.m,x.s)==='–'?'':' · '+pace(x.m,x.s)+' min/km')+'</summary>'+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>'<span class="fr-feeling">'+y+'</span>').join('')+'<p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
@@ -896,7 +898,8 @@
         area.innerHTML=(junior?'':'<div data-free-map hidden></div>')+'<div data-metrics></div>'+(done?
           (junior?'<label>Strecke in km <input inputmode="decimal" placeholder="z. B. 3,5" name="km"></label>':'')+
           (gaps?'<p class="p696sp-leise klein" data-free-gaps role="status">'+esc(gaps)+'</p>':'')+
-          juniorCard()+'<details class="fr-review"><summary>Lauf bewerten · optional</summary>'+choice('e','Belastung',effort)+choice('f','Gefühl danach',mood)+'</details>'+action('save','Lauf speichern',true)+pulseReview(r,s)+action('drop','Verwerfen'):
+          (junior?juniorCard():!superview&&festTag(Date.parse(r.data.beginn))&&m>=1869&&s*1000<=m*(m>=5000?660:510)?
+            check('jrCard','Sonderkarte holen · Startzeit, GPS-Distanz und Dauer prüfen lassen. Ohne Route.',false):'')+'<details class="fr-review"><summary>Lauf bewerten · optional</summary>'+choice('e','Belastung',effort)+choice('f','Gefühl danach',mood)+'</details>'+action('save','Lauf speichern',true)+pulseReview(r,s)+action('drop','Verwerfen'):
           '<div data-gps><p role="status"></p>'+(junior?'':'<span data-live-beat hidden></span>')+'</div>'+'<button type="button" class="p696-btn primary" data-go="end" aria-label="Lauf beenden"></button>'+(junior?'':'<button type="button" class="fr-live-toggle" aria-label="Laufoptionen" aria-expanded="false" aria-controls="fr-live-tools"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2"/></svg></button><div id="fr-live-tools" inert><div data-heart></div><div data-share></div><div data-screen></div></div>'));
         if(junior){
           modal.classList.toggle('jr-clock-on',!done);
@@ -1014,7 +1017,7 @@
           }
           return;
         }
-        if(cmd==='retryCard'&&junior&&pendingCard&&finishedRun){
+        if(cmd==='retryCard'&&pendingCard&&finishedRun){
           const result=await claimJuniorCard();
           if(valid()){show();say(result)}
           return;
@@ -1217,8 +1220,8 @@
             throw Error('Speichern fehlgeschlagen. Lass den Lauf offen und prüfe den Gerätespeicher.');
           }
           history=next;finishedRun=item;
-          pendingCard=junior&&jrEvidence>0&&area.querySelector('[name=jrCard]')?.checked
-            ?{p_start:new Date(started).toISOString(),p_meter:jrEvidence,p_sekunden:s}:null;
+          pendingCard=(junior?jrEvidence>0:!superview&&festTag(item.at))&&area.querySelector('[name=jrCard]')?.checked
+            ?{p_start:new Date(item.at).toISOString(),p_meter:junior?jrEvidence:Math.round(m),p_sekunden:s}:null;
           const award=pendingCard?await claimJuniorCard():'';
           if(!valid())return;
           if(!junior){
@@ -1233,7 +1236,7 @@
           void reconcileBest();
           const similar=history.slice(1).find(x=>Math.abs(x.m-m)<m*.15);
           const delta=similar?Math.round(1000*(s/m-similar.s/similar.m)):0;
-          say((junior?'Gespeichert · '+freeKm(m)+' km in '+clock(s)+'\u00a0min. '+award+' ':'Gespeichert. ')+(similar?'Bei ähnlicher Strecke '+(delta===0?'gleiches Tempo.':Math.abs(delta)+' s/km '+(delta>0?'langsamer.':'schneller.'))+' ':'')+(beatMs>=5000?pulseMean(s)+' · '+pulseCoverage(s)+'. ':'')+(e==='2'||f==='2'?'Fordernder Lauf. Plane Zeit für Erholung ein.':''));
+          say((junior?'Gespeichert · '+freeKm(m)+' km in '+clock(s)+'\u00a0min. '+award+' ':'Gespeichert. '+award+' ')+(similar?'Bei ähnlicher Strecke '+(delta===0?'gleiches Tempo.':Math.abs(delta)+' s/km '+(delta>0?'langsamer.':'schneller.'))+' ':'')+(beatMs>=5000?pulseMean(s)+' · '+pulseCoverage(s)+'. ':'')+(e==='2'||f==='2'?'Fordernder Lauf. Plane Zeit für Erholung ein.':''));
         }
         if(cmd==='save'||cmd==='drop'){if(junior)clearJuniorTimer(uid);else if(r?.free)await T.discard();started=ended=0;bindPulseSession(null);if(valid()){
           show();area.parentElement.scrollTop=0;

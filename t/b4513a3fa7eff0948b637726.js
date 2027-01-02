@@ -1037,11 +1037,11 @@ window.svLadeRing=function(anchor,seconds,active,done=false){
 };
 
 const fiWrestling=(()=>{
- const ids=['donner','nachtwache','el_bomba','disco','eisenherz','koenig','orkan','atlas','kobra','finale'];
- const names=['Hulk Hogan','The Undertaker','The Rock','Macho Man','Bret Hart','John Cena','Stone Cold','Rey Mysterio','Ric Flair','Ultimate Warrior'];
+ const ids=['donner','nachtwache','el_bomba','disco','eisenherz','koenig','orkan','atlas','kobra','finale','piper','andre'];
+ const names=['Hulk Hogan','The Undertaker','The Rock','Macho Man','Bret Hart','John Cena','Stone Cold','Rey Mysterio','Ric Flair','Ultimate Warrior','Roddy Piper','André the Giant'];
  function slots(rows){
-  if(!Array.isArray(rows)||rows.length!==ids.length)return null;
-  rows=ids.map(id=>rows.find(r=>r?.motiv===id));
+  if(!Array.isArray(rows)||![10,12].includes(rows.length))return null;
+  rows=ids.map((id,i)=>rows.find(r=>r?.motiv===id)||(rows.length===10&&i>=10?{motiv:id,gezogen:false,meins:false}:null));
   if(rows.some(r=>typeof r?.gezogen!=='boolean'||typeof r.meins!=='boolean'||r.meins&&!r.gezogen))return null;
   return rows.map((r,i)=>{
    if(!r.gezogen)return '<span class="ml-missing" aria-label="Unentdeckt">?</span>';
@@ -1232,11 +1232,11 @@ window.svRingside=function(valid,onXP,training){
    }
    const {data,error}=jugend?{data:pack.unikate}:await Promise.race([SVB.sb.rpc('fitinn_moerlini_unikate',{}),timeout]);
    if(!current())return;
-   if(error||!Array.isArray(data)||!ids.every(id=>data.some(r=>r.motiv===id)))throw error;
-   const rows=ids.map(id=>data.find(r=>r.motiv===id));
+   if(error||!Array.isArray(data)||!fiWrestling.slots(data))throw error;
+   const rows=ids.map(id=>data.find(r=>r.motiv===id)||{motiv:id,gezogen:false,meins:false});
    loadingBook=false;
    if(shared){
-    // Die Bank behält die spielbaren Karten. Im Heft landen nur die zehn
+    // Die Bank behält die spielbaren Karten. Im Heft landen nur die zwölf
     // Wrestling-Unikate aus der bereits geprüften Antwort des eigenen Teams.
     wrestling=fiWrestling.slots(rows);
     if(!wrestling)throw Error('Unvollständiges Album');
@@ -1249,7 +1249,7 @@ window.svRingside=function(valid,onXP,training){
     if(!current())return;
     returnToAlbum=null;
     grid.replaceChildren();grid.classList.remove('detail');
-    info.textContent=rows.filter(r=>r.meins).length+' von 10 gesammelt · '+rows.filter(r=>r.gezogen).length+' entdeckt';
+    info.textContent=rows.filter(r=>r.meins).length+' von 12 gesammelt · '+rows.filter(r=>r.gezogen).length+' entdeckt';
     rows.forEach((r,i)=>{
      const nr=String(i+1).padStart(2,'0');
      if(!r.gezogen){const slot=document.createElement('span');slot.textContent=nr;slot.setAttribute('aria-label',nr+' · Unentdeckt');grid.append(slot);return}
@@ -1332,7 +1332,7 @@ window.svKontoAlbum=async function(valid,wrestling,source){
   const {data,error}=await Promise.race([SVB.sb.rpc('ml_konto',{}),new Promise((_,no)=>{cancel=no;timer=setTimeout(no,8000)})]);
   if(!dlg.open||!valid())return;
   if(error||!data)throw error;
-  const ids=['fussballgott','fallrueckzieher','flutlicht','panenka','libero','kanone','zauberer','titelheld','regentanz','koenig'];
+  const ids=['fussballgott','fallrueckzieher','flutlicht','panenka','libero','kanone','zauberer','titelheld','regentanz','koenig','trick','samba'];
   dlg.querySelector('output').textContent='Bomber · '+data.unikate.filter(x=>x.meins).length+' von '+ids.length+' Unikaten';
   const page=document.createElement('section');dlg.append(page);
   function slot(id,index,seen,own){
@@ -1340,9 +1340,9 @@ window.svKontoAlbum=async function(valid,wrestling,source){
    if(!seen){el.textContent=String(index+(id==='silvester'?3:1)).padStart(2,'0');el.setAttribute('role','img');el.setAttribute('aria-label','Noch nicht gesammelt');return}
    const special=id==='neujahr2027',ny=id==='silvester',ring=id.startsWith('w');
    const im=new Image();
-   im.src=special?'https://svbsc.kaderwerk.pro/project696/media/696-null.webp?v=1134':'project696/media/696-'+(ny?'silvester-26':id)+'.webp';
+   im.src=special?'https://svbsc.kaderwerk.pro/project696/media/696-null.webp?v=1134':(window.Capacitor?.isNativePlatform?.()?'https://svbsc.kaderwerk.pro/':'')+'project696/media/696-'+(ny?'silvester-26':id)+'.webp';
    if(ny){im.style.objectFit='cover';im.style.objectPosition=index*50+'% center';im.style.aspectRatio='2 / 3'}
-   const title=special?'Fresh New Start':id==='dreikoenige'?'Drei Könige':ny?['Raketenstart','Bleifüße','Katerlauf'][index]:ring?fiWrestling.names[index]:['Frankreich 98','Brasilien 02','Holland 88 · Volley','Deutschland 90','Kolumbien 90','Italien 94','England 02','Argentinien 86','Holland 88 · Kopfball','Portugal 04'][index];
+   const title=special?'Fresh New Start':id==='dreikoenige'?'Drei Könige':ny?['Raketenstart','Bleifüße','Katerlauf'][index]:ring?fiWrestling.names[index]:['Frankreich 98','Brasilien 02','Holland 88 · Volley','Deutschland 90','Kolumbien 90','Italien 94','England 02','Argentinien 86','Holland 88 · Kopfball','Portugal 04','Brasilien 02 · Trick','Brasilien 70'][index];
    im.alt=title+' · '+(own?'In deiner Sammlung':'Im Verein entdeckt');el.append(im);
    if(own)el.className='besitz';
    el.onclick=()=>{const view=document.createElement('dialog');view.className='ringbuch';view.innerHTML='<section class="detail"><button type="button">Zurück</button></section>';
@@ -1354,7 +1354,7 @@ window.svKontoAlbum=async function(valid,wrestling,source){
   function chapter(title){
    const heading=document.createElement('h2');heading.textContent=title;heading.style.gridColumn='1/-1';page.append(heading);
   }
-  reserve(10);
+
   if(!Array.isArray(wrestling)){
   chapter('Sonderkarten · Winter');
   slot('neujahr2027',0,data.neujahr2027===true,data.neujahr2027===true);
@@ -1365,11 +1365,11 @@ window.svKontoAlbum=async function(valid,wrestling,source){
   for(const name of ['Frühling','Sommer','Herbst']){chapter('Sonderkarten · '+name);reserve(0)}
   }else{
   chapter('Kraft und Ausdauer');
-  for(let i=0;i<10;i++){
+  for(let i=0;i<12;i++){
    const found=Array.isArray(data.wrestling)&&data.wrestling.find(r=>r?.motiv===fiWrestling.ids[i]);
    slot('w'+i,i,found?.gezogen===true,found?.meins===true);
   }
-  reserve(10);
+
   }
  }catch{
   if(!dlg.open||!valid())return;

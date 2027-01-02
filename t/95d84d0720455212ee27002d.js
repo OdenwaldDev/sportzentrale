@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1298',v:'0.99.1298',datum:'2027-01-02',titel:'Zwölf Icons pro Serie',kurz:'Mörlini',punkte:[{t:'Die beiden Icon-Serien sind komplett. An Aktionstagen gibt es für einen gültigen Lauf eine Sonderkarte ohne Losglück.'}]},
   {id:'0.99.1297',v:'0.99.1297',datum:'2027-01-02',titel:'Mörlini',kurz:'Zwölf Plätze pro Serie',punkte:[{t:'Vom Cover direkt zu neuen Karten. Im Run Club sammelst du nach Jahreszeit, im Pump Club findest du Kraft und Ausdauer. Icons entdeckst du in beiden Heften.'}]},
   {id:'0.99.1296',v:'0.99.1296',datum:'2027-01-02',titel:'Spielerfreigaben',kurz:'Hinweise',punkte:[{t:'Beim Öffnen und bei Netzrückkehr räumt die App erledigte Einzelhinweise zu Spieleranfragen auf.'}]},
   {id:'0.99.1295',v:'0.99.1295',datum:'2027-01-02',titel:'Neue Laufprüfung',kurz:'Run Club',punkte:[{t:'Ist alles erledigt, meldet sich der Run Club auch am selben Tag wieder, sobald ein neuer Lauf zur Prüfung ansteht.'}]},

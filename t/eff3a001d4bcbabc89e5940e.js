@@ -376,10 +376,11 @@
   const unikatSerie=[
     ['fussballgott','Frankreich ’98'],['fallrueckzieher','Brasilien ’02'],['flutlicht','Holland ’88 · Volley'],
     ['panenka','Deutschland ’90'],['libero','Kolumbien ’90'],['kanone','Italien ’94'],['zauberer','England ’02'],
-    ['titelheld','Argentinien ’86'],['regentanz','Holland ’88 · Kopfball'],['koenig','Portugal ’04']
+    ['titelheld','Argentinien ’86'],['regentanz','Holland ’88 · Kopfball'],['koenig','Portugal ’04'],['trick','Brasilien ’02 · Trick'],['samba','Brasilien ’70']
   ];
   function unikatDruck(i){
-    return '<span class="ub-druck ub-serie ub-n'+i+'" style="--motiv:url(project696/media/696-u'+i+'.webp)" role="img" aria-label="Bomber · '+unikatSerie[i][1]+' · Unikat 1/1"><i aria-hidden="true"></i></span>';
+    const media=window.Capacitor?.isNativePlatform?.()?'https://svbsc.kaderwerk.pro/':'';
+    return '<span class="ub-druck ub-serie ub-n'+i+'" style="--motiv:url('+media+'project696/media/696-u'+i+'.webp)" role="img" aria-label="Bomber · '+unikatSerie[i][1]+' · Unikat 1/1"><i aria-hidden="true"></i></span>';
   }
   window.sv696Druck=key=>Object.hasOwn(SONDER,key)?heimdruck(key):'';
   // Kontoübergreifende Geräteanzeige, ohne lokale Besitz- oder Lesekopie.
@@ -397,7 +398,7 @@
         button.append(badge);
       }
       button.setAttribute('aria-label','Mörlini öffnen'+(data.neu.length?', '+data.neu.length+' neu':''));
-      return data.neu;
+      return Object.assign(data.neu,{feste:data.feste||[]});
     }catch{/* Offline bleibt das Buch benutzbar. */}
   };
   window.sv696AlbumStart=async(valid,uid,wrestling,source)=>{
@@ -457,10 +458,21 @@
     const pump=s.pump===true,club=pump?'pump':'run';
     const source=s.source||dlg.querySelector('[data-sammelbuch],.rc-book')||cover;
     const alive=()=>sub.open&&dlg.open&&owner===albumOwner(s)&&states.get(d)===s;
+    function festkarten(keys){
+      if(pump)return;
+      for(const [key,file,title] of [['fruehling:1','eierlauf','Eierlauf'],['herbst:1','spuksprint','Spuksprint']]){
+        const slot=book.querySelector('[data-ml-key="'+key+'"]');
+        if(!keys.includes(key)||!slot||slot.querySelector('img'))continue;
+        const img=new Image();img.className='ml-null';img.alt=title;img.setAttribute('aria-label',title);
+        img.src='https://svbsc.kaderwerk.pro/project696/media/696-'+file+'.webp';
+        slot.replaceChildren(slot.querySelector('small'),img);
+      }
+      bindSlots();
+    }
     let newYearSlot,kingsSlot;
     if(pump){
       const kraft=chapter('Kraft und Ausdauer',s.wrestling,'kraft');
-      const ids='donner nachtwache el_bomba disco eisenherz koenig orkan atlas kobra finale'.split(' ');
+      const ids='donner nachtwache el_bomba disco eisenherz koenig orkan atlas kobra finale piper andre'.split(' ');
       kraft.querySelectorAll('.ml-slot').forEach((el,i)=>{if(ids[i])el.dataset.mlKey='kraft:'+ids[i]});
     }else{
       const seasons=[
@@ -564,7 +576,7 @@
     };
     book.addEventListener("lostpointercapture",book.onpointercancel);
     paint();book.focus({preventScroll:true});
-    void window.svAlbumNeu(source,club,alive).then(keys=>{if(keys&&alive()){unseen=new Set(keys);markPage()}});
+    void window.svAlbumNeu(source,club,alive).then(keys=>{if(keys&&alive()){unseen=new Set(keys);festkarten(keys.feste);paint()}});
     if((!s.vorschau&&s.spiel?.teilnahme)||spielerBlick(d,s)||d.admin===true&&s.spielleitung===true)unikatAlbum(dlg,d,s,sub,initialUniques);else last.querySelector('.ub-buch').innerHTML=unikatPlaetze();
     if(s.verein||s.vorschau||!s.spiel?.teilnahme)return sub;
     let loadId=0;
@@ -654,7 +666,7 @@
           : P696Tracker.rpc('p696_bomber_unikate',{c:d.id});
         const data=await Promise.race([request,new Promise((_,no)=>timer=setTimeout(()=>no(Error()),9000))]);
         if(!aktuell()||nr!==token)return;
-        const karten=unikatSerie.map(([id])=>data.find(x=>x.motiv===id));
+        const karten=unikatSerie.map(([id],i)=>data.find(x=>x.motiv===id)||(i>=10&&data.length===10?{motiv:id,gezogen:false,meins:false}:null));
         if(karten.some(x=>typeof x?.gezogen!=='boolean'))throw Error();
         const n=karten.filter(x=>x.gezogen).length;
         box.innerHTML=(n?'':'<p>Öffne ein Pack und entdecke das erste Unikat.</p>')+'<div class="ub-stand"><b>Icons · '+n+' / 12 entdeckt</b><span>'+karten.filter(x=>x.meins).length+' von dir</span></div><div class="ub-raster">'+karten.map((x,i)=>{
