@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1281', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1282', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21468,6 +21468,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1282',v:'0.99.1282',datum:'2027-01-02',titel:'Schichtpläne exportieren',kurz:'Orga',punkte:[{t:'Wenn ein Schichtplan fehlt, meldet sich die App und stoppt den Export. Auch ein Kontowechsel bricht den Export ab.'}]},
   {id:'0.99.1281',v:'0.99.1281',datum:'2027-01-02',titel:'Freigaben nach der Rückkehr',kurz:'Heute',punkte:[{t:'Die Startseite blendet Freigaben aus, wenn die Sitzung beim Öffnen nicht mehr zum Konto passt.'}]},
   {id:'0.99.1280',v:'0.99.1280',datum:'2027-01-02',titel:'Fit-Inn-Termine',kurz:'Athletik',punkte:[{t:'Wenn du das Konto wechselst, schließt sich die bisherige Terminwahl automatisch.'}]},
   {id:'0.99.1279',v:'0.99.1279',datum:'2027-01-02',titel:'Letzte Messung',kurz:'Health',punkte:[{t:'Dein Wochenvergleich zeigt beim Öffnen den jüngsten Tag mit Messwerten. Alle 14 Tage sind für Screenreader beschriftet.'}]},
@@ -33536,23 +33537,26 @@ function exVcfText(K){
 function exB64Blob(b64, mime){ return sxBlob(b64, mime); }
 // Alle gewählten Formate erzeugen: [{name, blob}]
 async function exDateien(Q, fmts, aktuell=()=>true){
-  const out = [], R = {}; const bericht = async f => { const k = f === 'pdf' ? 'pdf' : 'tab'; return R[k] || (R[k] = await Q.bericht(f)); };
+  const out = [], R = {}; const bericht = async f => { const k = f === 'pdf' ? 'pdf' : 'tab'; return R[k] || (R[k] = await Q.bericht(f,aktuell)); };
   for(const f of fmts){
     if(!aktuell())return [];
-    if(f === 'pdf'){ const r = await bericht('pdf'); out.push({ name: exName(r.titel, 'pdf'), blob: exB64Blob(await sxPdf(r), EX_FMT.pdf.mime) }); }
-    else if(f === 'xlsx'){ const r = await bericht('xlsx'); out.push({ name: exName(r.titel, 'xlsx'), blob: exB64Blob(await sxXlsx(r), EX_FMT.xlsx.mime) }); }
-    else if(f === 'csv'){ const r = await bericht('csv'); r.sections.forEach(s => out.push({ name: exName(r.titel + (r.sections.length > 1 ? ' ' + s.t : ''), 'csv'), blob: new Blob([exCsv(s)], { type: EX_FMT.csv.mime }) })); }
-    else if(f === 'ics' && Q.ics){ const E = await Q.ics(); if(E.length) out.push({ name: exName(Q.titel, 'ics'), blob: new Blob([exIcsText(Q.titel, E)], { type: EX_FMT.ics.mime }) }); }
-    else if(f === 'vcf' && Q.vcf){ const K = await Q.vcf(); if(K.length) out.push({ name: exName(Q.titel + ' Kontakte', 'vcf'), blob: new Blob([exVcfText(K)], { type: EX_FMT.vcf.mime }) }); }
+    if(f === 'pdf'){ const r = await bericht('pdf'); if(!aktuell())return []; out.push({ name: exName(r.titel, 'pdf'), blob: exB64Blob(await sxPdf(r), EX_FMT.pdf.mime) }); }
+    else if(f === 'xlsx'){ const r = await bericht('xlsx'); if(!aktuell())return []; out.push({ name: exName(r.titel, 'xlsx'), blob: exB64Blob(await sxXlsx(r), EX_FMT.xlsx.mime) }); }
+    else if(f === 'csv'){ const r = await bericht('csv'); if(!aktuell())return []; r.sections.forEach(s => out.push({ name: exName(r.titel + (r.sections.length > 1 ? ' ' + s.t : ''), 'csv'), blob: new Blob([exCsv(s)], { type: EX_FMT.csv.mime }) })); }
+    else if(f === 'ics' && Q.ics){ const E = await Q.ics(aktuell); if(!aktuell())return []; if(E.length) out.push({ name: exName(Q.titel, 'ics'), blob: new Blob([exIcsText(Q.titel, E)], { type: EX_FMT.ics.mime }) }); }
+    else if(f === 'vcf' && Q.vcf){ const K = await Q.vcf(); if(!aktuell())return []; if(K.length) out.push({ name: exName(Q.titel + ' Kontakte', 'vcf'), blob: new Blob([exVcfText(K)], { type: EX_FMT.vcf.mime }) }); }
   }
-  return out; }
+  return aktuell()?out:[]; }
 function exLaden(D, erlaubt){ D.forEach((x, i) => setTimeout(() => { if(!erlaubt())return; const a = document.createElement('a'); a.href = URL.createObjectURL(x.blob); a.download = x.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }, i * 350)); }
 
 /* ---------- Dialog ---------- */
 // Q: { titel, sub, bericht: async () => R (wie sxPdf/sxXlsx), formate: [...], ics?: async () => [...], vcf?: async () => [...], vorwahl?: [...] }
 function exDialog(Q){
   const owner=typeof SVU!=='undefined'&&SVU?.id;
-  const erlaubt=()=>!!owner&&!window.__svbcOut&&SVU?.id===owner&&(!Q.quelle||exDarf(Q.quelle));
+  const erlaubt=()=>!!owner&&!window.__svbcOut&&SVU?.id===owner&&
+    [window.__SVBC_USER,window.SVBC?.user,window.SVBC?.profile].every(x=>!x?.id||x.id===owner)&&
+    (typeof SVR==='undefined'||(!SVR.inaktiv&&(!SVR.konto||SVR.konto==='svbc-rechte-'+owner)))&&
+    (!Q.quelle||exDarf(Q.quelle));
   const F = (Q.formate || ['pdf', 'xlsx']).filter(f => EX_FMT[f]), an = new Set(Q.vorwahl || [F[0]]);
   svModal(`<div class="mhead ex-titel"><div class="rm-ic" style="width:46px;height:46px">${SVI('download')}</div><div class="ex-kt"><h2 style="margin:0">${exE(Q.titel)}</h2>${Q.sub ? `<div class="msub">${exE(Q.sub)}</div>` : ''}</div></div>
     <p class="ex-hw">Wähle ein oder mehrere Formate.</p>
@@ -33590,17 +33594,42 @@ function exDialog(Q){
 }
 
 /* ---------- Quellen je Bereich ---------- */
+async function exVeranstaltungen(aktuell){
+  const liste=(await exRpc('vst_uebersicht'))?.liste;
+  if(!aktuell())throw Error('Export abgebrochen.');
+  if(!Array.isArray(liste))throw Error('Die Veranstaltungsliste konnte nicht geladen werden.');
+  const heute=exHeute();
+  return liste.filter(x=>(x.bis||x.datum)>=heute);
+}
+async function exSchichtplaene(termine,aktuell){
+  const daten=[];
+  for(const termin of termine){
+    if(!aktuell())throw Error('Export abgebrochen.');
+    let detail;
+    try{detail=await exRpc('vst_laden',{p_id:termin.id});}catch{}
+    if(!aktuell())throw Error('Export abgebrochen.');
+    if(!detail||!Array.isArray(detail.schichten)||!termin.id||detail.id!==termin.id)throw Error('Ein Schichtplan fehlt. Bitte starte den Export erneut.');
+    daten.push(detail);
+  }
+  return daten;
+}
 const EX_QUELLEN = [
   { k:'vst', gruppe:'Veranstaltungen und Helfer', tab:'veranstaltungen', titel:'Veranstaltungen mit Schichtplan', text:'Alle kommenden Veranstaltungen, alle Schichten mit Bereich, Aufgabe und wer eingetragen ist', formate:['pdf', 'xlsx', 'csv', 'ics'],
-    bericht: async f => { const L = (await exRpc('vst_uebersicht')).liste || [], h = exHeute(), K = L.filter(x => (x.bis || x.datum) >= h);
-      const D = []; let fehlt = 0; for(const x of K){ try{ D.push(await exRpc('vst_laden', { p_id: x.id })); }catch(e){ fehlt++; } }
+    bericht: async (f,aktuell=()=>true) => { const K=await exVeranstaltungen(aktuell);
+      const D=await exSchichtplaene(K,aktuell);
       const nm = n => f === 'pdf' ? vstKurz(n) : n;
       const S = []; D.forEach(d => (d.schichten || []).forEach(s => S.push([exD(s.von || d.datum), d.titel, s.von ? vstUhr(s.von) + (s.bis ? ' bis ' + vstUhr(s.bis) : '') : '', ((d.bereiche || []).find(b => b.id === s.b) || {}).titel || '', s.st, s.auf || '', s.h.map(p => nm(p.n)).join(', '), String(Math.max(0, s.p - s.h.length))])));
-      return { titel:'Veranstaltungen', sub:'Kommende Veranstaltungen, Stand ' + exD(h) + (fehlt ? `. ${fehlt} ${fehlt === 1 ? 'Veranstaltung' : 'Veranstaltungen'} gerade nicht geladen, bitte später nochmal.` : ''),
+      return { titel:'Veranstaltungen', sub:'Kommende Veranstaltungen, Stand ' + exD(exHeute()),
         sections:[{ t:'Übersicht', cols:['Datum', 'Veranstaltung', 'Ort', 'Stand', 'Plätze besetzt', 'Plätze gesamt', 'Punkte offen'], rows: K.map(x => [exD(x.datum), x.titel, x.ort || '', VST_STATUS[x.status] || x.status, x.zahlen.belegt, x.zahlen.plaetze, x.zahlen.punkte - x.zahlen.erledigt]) },
           { t:'Schichtplan', cols:['Datum', 'Veranstaltung', 'Zeit', 'Bereich', 'Station', 'Aufgabe', 'Wer', 'Frei'], rows: S }] }; },
-    ics: async () => { const L = (await exRpc('vst_uebersicht')).liste || [], h = exHeute(), E = [];
-      for(const x of L.filter(x => (x.bis || x.datum) >= h)){ try{ const d = await exRpc('vst_laden', { p_id: x.id }); E.push(...vstIcs(d)); if(!(d.schichten || []).some(s => s.von)) E.push({ id:'vst-' + d.id, titel:d.titel, von:d.datum, bis:d.bis, ort:d.ort }); }catch(e){} } return E; } },
+    ics: async (aktuell=()=>true) => {
+      const K=await exVeranstaltungen(aktuell),D=await exSchichtplaene(K,aktuell),E=[];
+      for(const d of D){
+        E.push(...vstIcs(d));
+        if(!(d.schichten||[]).some(s=>s.von))E.push({id:'vst-'+d.id,titel:d.titel,von:d.datum,bis:d.bis,ort:d.ort});
+      }
+      return E;
+    } },
   { k:'helfer', gruppe:'Veranstaltungen und Helfer', tab:'helfer', titel:'Helferpool', text:'Alle, die mithelfen wollen: Kontakt, Bereiche, Alter, Idee, wann eingeladen', formate:['xlsx', 'csv', 'pdf', 'vcf'],
     bericht: async () => { const H = ((await exRpc('helferpool_liste')).helfer || []);
       return { titel:'Helferpool', sub: H.length + ' Personen, Stand ' + exD(exHeute()), sections:[{ t:'Helfer', cols:['Vorname', 'Nachname', 'Handy', 'E-Mail', 'Bereiche', 'Alter', 'Idee', 'Eingeladen'],
