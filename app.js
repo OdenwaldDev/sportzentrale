@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1273', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1274', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21468,6 +21468,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1274',v:'0.99.1274',datum:'2027-01-02',titel:'Shop-Finanzen',kurz:'Kommunikation',punkte:[{t:'Beim Wechsel des Zeitraums bleiben die neuesten Zahlen im Blick. Unvollständige Abfragen kannst du erneut laden.'}]},
   {id:'0.99.1273',v:'0.99.1273',datum:'2027-01-02',titel:'Merchandise',kurz:'Kommunikation',punkte:[{t:'Du erkennst, ob noch kein Drop angelegt ist oder der Abruf fehlgeschlagen ist. Bei einem Fehler kannst du direkt neu laden.'}]},
   {id:'0.99.1272',v:'0.99.1272',datum:'2027-01-02',titel:'Geburtstage und Sitzungen',kurz:'Heute',punkte:[{t:'Mehrere Geburtstage am selben Tag siehst du als Anzahl. Öffne die Liste für alle Namen.'}]},
   {id:'0.99.1271',v:'0.99.1271',datum:'2027-01-02',titel:'Aufgaben und Termine',kurz:'Heute',punkte:[{t:'Jede offene Frage zählt einzeln. Wenn Fragen oder Termine nicht geladen werden, siehst du das schon vor dem Öffnen.'}]},
@@ -29847,17 +29848,31 @@ const SF_MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov'
    sfAn() sagt, ob die Ansicht gerade offen ist. */
 function sfAn(){ return typeof MER !== 'undefined' && typeof svCurTab === 'function' && svCurTab() === 'merch' && MER.sicht === 'shopfin'; }
 
-async function sfLaden(){ if(!SF.von){ [SF.von,SF.bis]=sfZeitraum(SF.zr); } SF.d=await svtRpc('shop_finanzen',{p_von:SF.von,p_bis:SF.bis}); return SF.d; }
-
+function sfKonto(){
+  const uid=typeof SVU!=='undefined'&&SVU?.id;
+  return uid&&!window.__svbcOut&&sfDarf()&&[window.SVBC?.user,window.SVBC?.profile,window.__SVBC_USER].every(x=>!x?.id||x.id===uid)?uid:null;
+}
+let sfStand=0;
 async function sfRender(B){
-  if(!sfDarf()){ B.innerHTML='<div class="card"><div class="empty">Die Shop-Finanzen sehen Admin, Vorstand und wer den Shop betreut.</div></div>'; return; }
+  const stand=++sfStand, uid=sfKonto();
+  SF.d=null;
+  if(SF.uid!==uid)Object.assign(SF,{uid,zr:'jahr',von:null,bis:null});
+  const aktuell=()=>stand===sfStand&&B.isConnected&&sfAn()&&uid===sfKonto();
+  if(!uid){ B.innerHTML='<div class="card"><div class="empty">Die Shop-Finanzen sehen Admin, Vorstand und wer den Shop betreut.</div></div>'; return; }
   B.innerHTML='<div class="card"><div class="empty">Lade Shop-Finanzen …</div></div>';
-  try{ await sfLaden(); }catch(e){
-    if(!B.isConnected||!sfAn()||!sfDarf())return;
+  if(!SF.von)[SF.von,SF.bis]=sfZeitraum(SF.zr);
+  try{
+    const daten=await svtRpc('shop_finanzen',{p_von:SF.von,p_bis:SF.bis});
+    if(!aktuell())return;
+    if(!Number.isInteger(daten?.kpi?.bestellungen)||!Number.isFinite(daten.kpi.brutto)||
+      !Array.isArray(daten.monate))throw new Error('Unvollständige Shop-Finanzen');
+    SF.d=daten;
+  }catch(e){
+    if(!aktuell())return;
     B.innerHTML='<div class="card"><p role="status">Shop-Finanzen konnten nicht geladen werden.</p><button class="btn" type="button">Erneut laden</button></div>';
     B.querySelector('button').onclick=()=>sfRender(B);return;
   }
-  if(!sfAn()||!B.isConnected||!sfDarf())return;
+  if(!aktuell())return;
   const D=SF.d, K=D.kpi||{}, P=D.partner||{};
   const zr=[['jahr','Dieses Jahr'],['saison','Saison'],['30','30 Tage'],['vorjahr','Vorjahr']];
   const tile=(t,v,s,cls)=>`<div class="sf-t${cls?' '+cls:''}"><span>${t}</span><b>${v}</b>${s?`<small>${s}</small>`:''}</div>`;
@@ -29891,8 +29906,9 @@ async function sfRender(B){
       ${D.linien.map(l=>`<tr><td>${svEsc(SF_LINIE[l.linie]||l.linie)}</td><td>${l.teile}</td><td>${sfEur(l.netto)}</td><td>${sfEur(l.einsatz)}</td><td><b>${sfEur(l.netto-l.einsatz)}</b></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Noch nichts verkauft.</div>'}</div>
   <div class="card"><h3 class="trh">Top-Produkte nach Rohertrag</h3>${(D.produkte||[]).length?`<div class="sf-tab"><table><thead><tr><th>Produkt</th><th>Teile</th><th>Netto</th><th>Rohertrag</th></tr></thead><tbody>
       ${D.produkte.map(p=>`<tr><td>${svEsc(p.titel)} <small>${svEsc(SF_LINIE[p.linie]||p.linie||'')}${p.ohne_ek?' · ohne EK':''}</small></td><td>${p.teile}</td><td>${sfEur(p.netto)}</td><td><b>${sfEur(p.netto-p.einsatz)}</b></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Noch nichts verkauft.</div>'}</div>`;
-  B.querySelectorAll('[data-sfzr]').forEach(b=>b.onclick=()=>{ SF.zr=b.dataset.sfzr; [SF.von,SF.bis]=sfZeitraum(SF.zr); sfRender(B).then(()=>B.querySelector('[data-sfzr][aria-pressed=true]')?.focus({preventScroll:true})); });
+  B.querySelectorAll('[data-sfzr]').forEach(b=>b.onclick=()=>{ if(!aktuell())return; SF.zr=b.dataset.sfzr; [SF.von,SF.bis]=sfZeitraum(SF.zr); sfRender(B).then(()=>B.querySelector('[data-sfzr][aria-pressed=true]')?.focus({preventScroll:true})); });
   const dat=()=>{
+    if(!aktuell())return;
     const v=B.querySelector('#sfVon').value,b=B.querySelector('#sfBis').value;
     if(!v||!b||v>b){
       B.querySelector('.sf-datum-fehler').textContent='Bitte einen gültigen Zeitraum wählen. Die Zahlen gelten noch für die vorherige Auswahl.';
@@ -29901,9 +29917,9 @@ async function sfRender(B){
     SF.zr='frei';SF.von=v;SF.bis=b;sfRender(B);
   };
   B.querySelector('#sfVon').onchange=dat; B.querySelector('#sfBis').onchange=dat;
-  B.querySelector('#sfXlsx').onclick=()=>sfExport('xlsx'); B.querySelector('#sfCsv').onclick=()=>sfExport('csv');
+  B.querySelector('#sfXlsx').onclick=()=>sfExport('xlsx',aktuell); B.querySelector('#sfCsv').onclick=()=>sfExport('csv',aktuell);
   const backup=B.querySelector('#sfBackup');
-  if(backup)backup.onclick=()=>{if(sfBackupDarf())sfBackups(B.querySelector('#sfBk'))};
+  if(backup)backup.onclick=()=>{if(sfBackupDarf())sfBackups(B.querySelector('#sfBk'),aktuell)};
 }
 
 const SF_COLS={
@@ -29914,13 +29930,18 @@ const SF_COLS={
   sammelbestellungen:[['nummer','Sammelbestellung'],['datum','Datum'],['status','Status'],['bestellungen','Bestellungen'],['teile','Teile'],['summe_vk','Verkauf €'],['summe_ek','Einkauf €'],['rechnung_nr','Rechnung Nr.'],['rechnung_betrag','Rechnung €'],['bezahlt_am','Bezahlt am']]};
 const SF_EURO=/€/;
 function sfZeile(r,cols){ return cols.map(([k,l])=>{ const v=r[k]; if(v==null||v==='')return ''; return SF_EURO.test(l)&&typeof v==='number'?Math.round(v)/100:(k==='status'||k==='linie')&&SF_LINIE[v]?SF_LINIE[v]:v; }); }
-async function sfExport(art){
+async function sfExport(art,aktuell){
+  if(!aktuell())return;
   try{ kToast('Export wird erstellt …');
-    const E=await svtRpc('shop_finanz_export',{p_von:SF.von,p_bis:SF.bis}), name=`Shop-Finanzen ${E.von} bis ${E.bis}`;
+    const E=await svtRpc('shop_finanz_export',{p_von:SF.von,p_bis:SF.bis});
+    if(!aktuell())return;
+    const name=`Shop-Finanzen ${E.von} bis ${E.bis}`;
     if(art==='csv'){ const C=SF_COLS.bestellungen, q=v=>{ const s=typeof v==='number'?String(v).replace('.',','):String(v); return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
       const txt='﻿'+[C.map(c=>c[1]).join(';'),...E.bestellungen.map(r=>sfZeile(r,C).map(q).join(';'))].join('\r\n');
       spoDownload(new Blob([txt],{type:'text/csv;charset=utf-8'}),name+'.csv'); kToast('✓ CSV geladen'); return; }
-    const X=await vrXlsx(), wb=X.utils.book_new(), K=(SF.d&&SF.d.kpi)||{};
+    const X=await vrXlsx();
+    if(!aktuell())return;
+    const wb=X.utils.book_new(), K=(SF.d&&SF.d.kpi)||{};
     const ueb=[['Shop-Finanzen SV/BSC Mörlenbach'],[`Zeitraum ${E.von} bis ${E.bis}`],[],['Kennzahl','Betrag €'],
       ['Umsatz brutto',(K.brutto||0)/100],['davon MwSt',(K.mwst||0)/100],['Umsatz netto',(K.netto||0)/100],['Wareneinsatz netto',(K.einsatz||0)/100],['Rohertrag',(K.rohertrag||0)/100],
       ['Versand eingenommen',(K.versand||0)/100],['Rabatte',(K.rabatt||0)/100],['Bezahlt',(K.bezahlt||0)/100],['Offen',(K.offen||0)/100],['Bestellungen (Anzahl)',K.bestellungen||0],['Stornos (Anzahl)',(K.storniert||{}).anzahl||0]];
@@ -29930,19 +29951,22 @@ async function sfExport(art){
     for(const t of ['bestellungen','positionen','sammelbestellungen']){ const C=SF_COLS[t]; add(t[0].toUpperCase()+t.slice(1),[C.map(c=>c[1]),...(E[t]||[]).map(r=>sfZeile(r,C))],C.map(c=>({wch:Math.max(10,c[1].length+2)}))); }
     const b64=X.write(wb,{type:'base64',bookType:'xlsx'}), s=atob(b64), u=new Uint8Array(s.length); for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
     spoDownload(new Blob([u],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),name+'.xlsx'); kToast('✓ Excel geladen');
-  }catch(e){ kToast('⚠️ '+(e.message||e)); }
+  }catch(e){ if(aktuell())kToast('Export fehlgeschlagen.'); }
 }
 
-async function sfBackups(box){
+async function sfBackups(box,aktuell){
+  const erlaubt=()=>aktuell()&&box?.isConnected&&sfBackupDarf();
+  if(!erlaubt())return;
   box.innerHTML='<p class="note">Lade Sicherungen …</p>';
-  let L; try{ L=await svtRpc('shop_backups_liste',{}); }catch(e){ box.innerHTML=`<p class="note">⚠️ Sicherungen sehen nur Admins und wer die Shop-Einstellungen ändern darf.</p>`; return; }
+  let L; try{ L=await svtRpc('shop_backups_liste',{}); if(!erlaubt())return; }catch(e){ if(!erlaubt())return; box.innerHTML=`<p class="note">⚠️ Sicherungen sehen nur Admins und wer die Shop-Einstellungen ändern darf.</p>`; return; }
   const zeit=t=>{ try{ return new Date(t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } };
   box.innerHTML=`<div class="sf-bk"><p class="note">Jede Nacht um 2:23 Uhr sichert die Sportzentrale den ganzen Shop: Produkte, Größen, Bestellungen, Rabatte, Einstellungen. Nächtliche Sicherungen bleiben 35 Tage, eigene ein Jahr. Für den Notfall außerhalb der Datenbank: ab und zu eine Sicherung herunterladen und ablegen.</p>
     <div class="btnrow"><button type="button" class="btn sm" id="sfBkNeu">💾 Jetzt sichern</button></div>
     ${L.length?`<div class="sf-tab"><table><thead><tr><th>Wann</th><th>Art</th><th>Zeilen</th><th>Größe</th><th></th></tr></thead><tbody>${L.slice(0,12).map(b=>`<tr><td>${zeit(b.at)}</td><td>${b.art==='hand'?'von Hand':'nachts'}</td><td>${b.zeilen}</td><td>${Math.max(1,Math.round(b.bytes/1024))} KB</td><td><button type="button" class="btn ghost sm" data-sfbk="${b.id}">${SVI('download')} Laden</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="note">Noch keine Sicherung vorhanden.</p>'}</div>`;
-  box.querySelector('#sfBkNeu').onclick=async()=>{ try{ const r=await svtRpc('shop_backup_jetzt',{}); kToast(`✓ Gesichert: ${r.zeilen} Zeilen`); sfBackups(box); }catch(e){ kToast('⚠️ '+(e.message||e)); } };
-  box.querySelectorAll('[data-sfbk]').forEach(b=>b.onclick=async()=>{ try{ const d=await svtRpc('shop_backup_holen',{p_id:+b.dataset.sfbk});
-      spoDownload(new Blob([JSON.stringify(d)],{type:'application/json'}),`Shop-Sicherung ${String(d.erstellt||'').slice(0,10)}.json`); kToast('✓ Sicherung geladen'); }catch(e){ kToast('⚠️ '+(e.message||e)); } });
+  box.querySelector('#sfBkNeu').onclick=async()=>{ if(!erlaubt())return; try{ const r=await svtRpc('shop_backup_jetzt',{}); if(!erlaubt())return; kToast(`✓ Gesichert: ${r.zeilen} Zeilen`); sfBackups(box,aktuell); }catch(e){ if(erlaubt())kToast('Sicherung fehlgeschlagen.'); } };
+  box.querySelectorAll('[data-sfbk]').forEach(b=>b.onclick=async()=>{ if(!erlaubt())return; try{ const d=await svtRpc('shop_backup_holen',{p_id:+b.dataset.sfbk});
+      if(!erlaubt())return;
+      spoDownload(new Blob([JSON.stringify(d)],{type:'application/json'}),`Shop-Sicherung ${String(d.erstellt||'').slice(0,10)}.json`); kToast('✓ Sicherung geladen'); }catch(e){ if(erlaubt())kToast('Sicherung fehlgeschlagen.'); } });
 }
 
 (function(){ try{ const s=document.createElement('style'); s.id='svm56css'; s.textContent="/* Sportzentrale Beta 0.59 · Shop-Finanzen */\n.sf-kopf{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px;}\n.sf-kopf>div:first-child{flex:1 1 260px;min-width:0;}\n.sf-zr{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}\n.sf-zr .chip.on{background:var(--blue,#2f6bff)!important;color:#fff!important;border-color:transparent!important;}\n.sf-d{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--ink3);}\n.sf-d input{font:inherit;color:var(--ink);background:rgba(148,163,196,.06);border:1px solid var(--line2);border-radius:10px;padding:5px 8px;max-width:150px;}\n.sf-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:6px 0 14px;}\n.sf-t{padding:12px 14px;border-radius:16px;border:1px solid var(--line2);background:rgba(148,163,196,.06);min-width:0;}\n.sf-t span{display:block;font-size:12.5px;color:var(--ink3);}\n.sf-t b{display:block;font-size:22px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums;}\n.sf-t small{display:block;font-size:12px;color:var(--ink3);margin-top:3px;line-height:1.35;}\n.sf-t.gut{border-color:rgba(74,222,128,.45);}\n.sf-t.gut b{color:#4ade80;}\n.sf-t.p{border-color:rgba(247,113,28,.5);}\n.sf-t.p b{color:#f7a35c;}\n.sf-h{list-style:none;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(247,163,92,.08);border:1px solid rgba(247,163,92,.3);display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.4;}\n.sf-x{flex-wrap:wrap;gap:8px;}\n.sf-bk{margin-top:12px;padding-top:10px;border-top:1px solid var(--line2);}\n.sf-m{display:flex;flex-direction:column;gap:8px;}\n.sf-mr{display:grid;grid-template-columns:56px 1fr auto;grid-template-rows:auto auto;column-gap:10px;align-items:center;font-variant-numeric:tabular-nums;}\n.sf-mr>span{font-size:12.5px;color:var(--ink3);grid-row:1/3;}\n.sf-mr>b{font-size:13.5px;text-align:right;}\n.sf-mr>small{grid-column:3;font-size:11.5px;color:var(--ink3);text-align:right;}\n.sf-bar{position:relative;height:14px;border-radius:7px;background:rgba(148,163,196,.08);overflow:hidden;grid-row:1/3;}\n.sf-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:linear-gradient(90deg,#2f6bff,#18b1fc);}\n.sf-bar i.r{top:auto;height:5px;background:#4ade80;}\n.sf-tab{overflow-x:auto;}\n.sf-tab table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;}\n.sf-tab th{text-align:left;font-size:11.5px;font-weight:650;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em;padding:6px 8px;border-bottom:1px solid var(--line2);white-space:nowrap;}\n.sf-tab td{padding:7px 8px;border-bottom:1px solid var(--line2);vertical-align:top;}\n.sf-tab td small{display:block;color:var(--ink3);font-size:11.5px;}\n.sf-tab th:not(:first-child),.sf-tab td:not(:first-child){text-align:right;}\nhtml[data-theme=\"hell\"] .sf-t.gut b{color:#15803d;}\nhtml[data-theme=\"hell\"] .sf-t.p b{color:#c2570c;}\n#panel-merch .sf-kopf .note{margin:5px 0}\n#panel-merch .sf-zr{width:100%;min-width:0}\n#panel-merch .sf-zr .chip{flex:1 1 100px}\n#panel-merch .sf-d{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}\n#panel-merch .sf-d label{display:grid;gap:4px;color:#bed0c4}\n#panel-merch .sf-d input{width:100%;padding:6px}\n#panel-merch .sf-datum-fehler{color:#ffbe87;overflow-wrap:anywhere}\n#panel-merch .sf-datum-fehler:empty{display:none}\n#panel-merch .sf-tab{max-width:100%}\n#panel-merch .sf-tab td:first-child{min-width:110px}\n#panel-merch .sf-h{padding:10px 12px 10px 28px;color:#ffca9d}\n@media(max-width:360px){#panel-merch .sf-d{grid-template-columns:minmax(0,1fr)}}\n@media(max-width:600px){#panel-merch .sf-zr .chip{flex-basis:calc(50% - 4px)}}\n"; document.head.appendChild(s); }catch(e){} })();
