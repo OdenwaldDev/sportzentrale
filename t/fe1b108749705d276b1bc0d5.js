@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1309',v:'0.99.1309',datum:'2027-01-02',titel:'Läufe von der Uhr abgleichen',kurz:'Run Club',punkte:[{t:'Die Uhr meldet einen Lauf später? Auch Laufband-, GPX- und TCX-Einträge werden vor dem Import auf Überschneidungen geprüft.'}]},
   {id:'0.99.1308',v:'0.99.1308',datum:'2027-01-02',titel:'Papierkorb erneut laden',kurz:'Bildarchiv',punkte:[{t:'Bei einer Netzpause kannst du den Papierkorb erneut laden. Während du ein Bild zurückholst, bleibt Löschen gesperrt.'}]},
   {id:'0.99.1307',v:'0.99.1307',datum:'2027-01-02',titel:'Bilder zurückholen',kurz:'Studio',punkte:[{t:'Entfernte Bilder findest du im Papierkorb des Bildarchivs. Die Datei bleibt für gespeicherte Folien erhalten.'}]},
   {id:'0.99.1306',v:'0.99.1306',datum:'2027-01-02',titel:'Bilder im Studio',kurz:'Kommunikation',punkte:[{t:'Vor dem Löschen prüft das Studio erneut, ob das Bild inzwischen auf einer Folie zu sehen ist.'}]},

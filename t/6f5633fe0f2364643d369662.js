@@ -86,7 +86,7 @@
     // Wie p696_run: [Start, Ende). Nur sameWorkout darf einen Treffer bestätigen.
     return to>from&&end>start&&from<end&&start<to;
   }
-  const sourceName=key=>({gps:'Handy-GPS',healthkit:'Apple Health',healthconnect:'Health Connect'})[key]||'Tracker';
+  const sourceName=key=>({gps:'Handy-GPS',manuell:'Laufband (manuell)',ftms:'Laufband',gpx:'GPX',tcx:'TCX',healthkit:'Apple Health',healthconnect:'Health Connect'})[key]||'Tracker';
   function watchComparison(run,conflicts,message){
     function line(key,at,meters,seconds,state){
       const distance=Number.isFinite(meters)&&meters>0?'<b>'+esc(km(meters))+' km</b>':'';
@@ -102,10 +102,10 @@
     return rows.some(x=>(x.quelle!==row.quelle||x.extern!==row.extern)&&overlappingWorkout(row,x));
   }
   function workoutHold(row,history){
-    const candidates=(history||[]).filter(x=>['gps','healthkit','healthconnect'].includes(x.quelle)&&
+    const candidates=(history||[]).filter(x=>['gps','healthkit','healthconnect','manuell','ftms','tcx','gpx'].includes(x.quelle)&&
       ['verified','pending','review'].includes(x.status)&&x.zeit>0&&
       (x.quelle!=='gps'||(!row.indoor&&!x.indoor)));
-    const same=candidates.filter(x=>sameWorkout(row,{beginn:x.am,ende:new Date(Date.parse(x.am)+x.zeit*1000)}));
+    const same=candidates.filter(x=>['gps','healthkit','healthconnect'].includes(x.quelle)&&sameWorkout(row,{beginn:x.am,ende:new Date(Date.parse(x.am)+x.zeit*1000)}));
     // Ein später Uhrenstart kann fast die gesamte GPS-Zeit abdecken. Solche
     // Fälle weder als sicheren Treffer quittieren noch als neuen Lauf werten.
     const conflicts=candidates.filter(x=>!same.includes(x)&&overlappingWorkout(row,{beginn:x.am,ende:Date.parse(x.am)+x.zeit*1000}));
@@ -120,8 +120,8 @@
     if(freeOverlap(row,local))return 'Überschneidung mit Free Run · keine Challenge-Wertung';
     if(pendingGps(row,local))return local.some(x=>x.phase!=='queued'&&pendingGps(row,[x]))
       ?'Handy-Lauf noch offen. Nach dem Abschluss erneut vergleichen.':'Handy-GPS wartet auf Übertragung';
-    if(row.extern&&local.some(x=>x.phase==='queued'&&!x.abgelehnt&&x.data.quelle===row.quelle&&x.data.extern===row.extern))return 'Bereits zur Übertragung vorgemerkt';
-    if(local.some(x=>x.phase==='queued'&&!x.abgelehnt&&['healthkit','healthconnect'].includes(x.data?.quelle)&&overlappingWorkout(row,x.data)))return 'Für diesen Zeitraum ist bereits ein Lauf vorgemerkt';
+    if(row.extern&&local.some(x=>x.phase==='queued'&&!x.abgelehnt&&x.data?.quelle===row.quelle&&x.data.extern===row.extern))return 'Bereits zur Übertragung vorgemerkt';
+    if(local.some(x=>x.phase==='queued'&&!x.abgelehnt&&['healthkit','healthconnect','manuell','ftms','tcx','gpx'].includes(x.data?.quelle)&&overlappingWorkout(row,x.data)))return 'Für diesen Zeitraum ist bereits ein Lauf vorgemerkt';
     return '';
   }
   function watchExportCheck(snapshot,receipt){
