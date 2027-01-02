@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1249',v:'0.99.1249',datum:'2027-01-02',titel:'Gewichtstipps',kurz:'Fit-Inn',punkte:[{t:'Deine Pause bleibt auch bei langsamer Verbindung erhalten. Solange ihr Status unklar ist, bleiben Gewichtstipps aus.'}]},
   {id:'0.99.1248',v:'0.99.1248',datum:'2027-01-02',titel:'Im Ziel',kurz:'Run Club',punkte:[{t:'Die Bestätigung bleibt sichtbar, bis dein Laufergebnis geladen ist.'}]},
   {id:'0.99.1247',v:'0.99.1247',datum:'2027-01-02',titel:'Lauf gesichert',kurz:'Run Club',punkte:[{t:'Bei einer unterbrochenen Antwort prüft die App den Lauf erneut. Du siehst, ob die Bestätigung noch fehlt.'}]},
   {id:'0.99.1246',v:'0.99.1246',datum:'2027-01-02',titel:'Kommunikation',kurz:'Studio',punkte:[{t:'Die Projektsuche erscheint ab dem ersten Projekt. Spielpaarungen sind auf schmalen Bildschirmen leichter lesbar.'}]},

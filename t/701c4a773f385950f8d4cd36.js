@@ -1,3 +1,6 @@
+      const k = document.createElement('div'); k.className = 'dga-start'; k.innerHTML = '<button type="button" class="btn" id="dgaStart">Ausgabe abhaken</button><span>Wer hat seine Ware schon? Alphabetisch zum Abhaken.</span>';
+      const h = box.querySelector('#drzBox') || box.querySelector('.drp-h'); box.insertBefore(k, h || null);
+      k.querySelector('button').onclick = () => dgaOeffnen(DRP.slug); }catch(e){ console.warn('Ausgabe', e); } }; }
 // Direkter Link #ausgabe=<drop>: wie #drops (svm137) über svZiel und hashchange, wartet bis die Anmeldung fertig ist.
 function dgaAusAdresse(h){ const m = /^#?ausgabe=([a-z0-9-]{1,60})$/.exec(String(h || '')); if(!m) return false; const t0 = Date.now();
   const los = () => { const g = document.getElementById('gate');

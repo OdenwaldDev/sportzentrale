@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1248', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1249', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21297,6 +21297,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1249',v:'0.99.1249',datum:'2027-01-02',titel:'Gewichtstipps',kurz:'Fit-Inn',punkte:[{t:'Deine Pause bleibt auch bei langsamer Verbindung erhalten. Solange ihr Status unklar ist, bleiben Gewichtstipps aus.'}]},
   {id:'0.99.1248',v:'0.99.1248',datum:'2027-01-02',titel:'Im Ziel',kurz:'Run Club',punkte:[{t:'Die Bestätigung bleibt sichtbar, bis dein Laufergebnis geladen ist.'}]},
   {id:'0.99.1247',v:'0.99.1247',datum:'2027-01-02',titel:'Lauf gesichert',kurz:'Run Club',punkte:[{t:'Bei einer unterbrochenen Antwort prüft die App den Lauf erneut. Du siehst, ob die Bestätigung noch fehlt.'}]},
   {id:'0.99.1246',v:'0.99.1246',datum:'2027-01-02',titel:'Kommunikation',kurz:'Studio',punkte:[{t:'Die Projektsuche erscheint ab dem ersten Projekt. Spielpaarungen sind auf schmalen Bildschirmen leichter lesbar.'}]},
@@ -82289,9 +82290,11 @@ async function fbLaden(neu){
   const lauf={owner,p:null};FBG.lauf=lauf;
   lauf.p=(async()=>{
     try{const sb=typeof fiSb==='function'?fiSb():null;if(!sb)return null;
-      const [{data,error},ru]=await Promise.all([sb.rpc('fitinn_begleiter'),Promise.resolve(sb.rpc('fitinn_begleiter_ruhe',{})).catch(()=>({}))]);if(error)throw error;
-      if(SVU?.id!==owner)return null;FBG.owner=owner;FBG.d=data&&typeof data==='object'?{...data,ruhe:ru?.data?.bis||null}:data;return FBG.d;}
-    catch{if(SVU?.id===owner){FBG.owner=owner;FBG.d=null}return null}
+      const [{data,error},ru]=await Promise.all([sb.rpc('fitinn_begleiter'),sb.rpc('fitinn_begleiter_ruhe',{})]);
+      // Ohne bestätigten Pausenstatus keine Gewichtstipps aus alten Daten übernehmen.
+      if(error||ru?.error||!Object.hasOwn(ru?.data??{},'bis'))throw error||ru?.error||Error('Pausenstatus fehlt');
+      if(SVU?.id!==owner||FBG.lauf!==lauf)return null;FBG.owner=owner;FBG.d=data&&typeof data==='object'?{...data,ruhe:ru?.data?.bis||null}:data;return FBG.d;}
+    catch{if(SVU?.id===owner&&FBG.lauf===lauf){FBG.owner=owner;FBG.d=null}return null}
     finally{if(FBG.lauf===lauf)FBG.lauf=null}
   })();
   return lauf.p;
@@ -82347,11 +82350,14 @@ async function fbKarte(box,o={}){
     if(SVU?.id!==owner||!card.isConnected)return;sperren(true);
     try{const {data,error}=await fiSb().rpc(fn,args);if(error)throw error;
       if(SVU?.id!==owner)return;
+      if(fn==='fitinn_begleiter_ruhe'&&data?.bis!==null)throw Error('Aufhebung nicht bestätigt');
+      FBG.lauf=null;
       const alt=FBG.owner===owner?FBG.d:null;
       FBG.owner=owner;FBG.d=fn==='fitinn_begleiter_ruhe'?{...(alt||{}),ruhe:data?.bis||null}:(data&&typeof data==='object'?{...data,ruhe:alt?.ruhe??null}:data);
+      if(!card.isConnected)return;
       const neu=fbHtml(FBG.d,o);card.innerHTML=neu||'<p class="fb-msg" role="status" aria-live="polite"></p>';fbBinden();
       const m=msg();if(m)m.textContent=data?.hinweis||meldung;if(!neu)setTimeout(()=>{if(!fbHtml(FBG.d,o))card.remove()},4000);
-      if(typeof o.danach==='function')setTimeout(o.danach,1200);}
+      if(typeof o.danach==='function')setTimeout(()=>{if(SVU?.id===owner&&box.isConnected)o.danach()},1200);}
     catch{sperren(false);const m=msg();if(m)m.textContent='Hat nicht geklappt. Versuch es gleich noch einmal.'}
   };
   const fbBinden=()=>{
@@ -82415,13 +82421,14 @@ function fbBefindenBinden(sec){
     const tage=14;
     sec.querySelectorAll('[data-fb-bef]').forEach(x=>x.disabled=true);
     try{const {data,error}=await fiSb().rpc('fitinn_begleiter_ruhe',{p_tage:tage});if(error)throw error;
-      if(SVU?.id!==owner||!sec.isConnected)return;
-      const bis=fbDatum(data?.bis);
+      if(SVU?.id!==owner)return;
+      if(!data?.bis)throw Error('Pause nicht bestätigt');
+      const bis=fbDatum(data.bis);
       msg.textContent=art==='weh'
         ?'Hör auf, wenn etwas weh tut, und sprich mit Niklas, bevor du wieder mehr Gewicht nimmst. Bei starken oder anhaltenden Schmerzen geh zum Arzt. Bis '+bis+' schlägt dir der Begleiter kein Mehrgewicht vor.'
         :'Alles klar. Bis '+bis+' schlägt dir der Begleiter kein Mehrgewicht vor. Ruhetage gehören dazu.';
       FBG.lauf=null;if(FBG.owner===owner&&FBG.d)FBG.d={...FBG.d,ruhe:data?.bis||null,ziele:Object.fromEntries(Object.entries(FBG.d.ziele||{}).filter(([,z])=>!(Number(z?.kg)>Number(z?.kg_alt??0)))),vorschlaege:(FBG.d.vorschlaege||[]).filter(v=>v.art!=='steigern')};
-    }catch{if(sec.isConnected){msg.textContent='Nicht gespeichert. Versuch es gleich noch einmal.';sec.querySelectorAll('[data-fb-bef]').forEach(x=>{x.disabled=false;x.setAttribute('aria-pressed','false')})}}
+    }catch{if(SVU?.id===owner&&sec.isConnected){msg.textContent='Nicht gespeichert. Versuch es gleich noch einmal.';sec.querySelectorAll('[data-fb-bef]').forEach(x=>{x.disabled=false;x.setAttribute('aria-pressed','false')})}}
   });
 }
 if(typeof fwAbschluss==='function'){
