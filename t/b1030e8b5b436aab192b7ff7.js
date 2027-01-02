@@ -649,12 +649,17 @@ function juniorGpsSession(uid,valid,onMeters){
   async function start(){
     stop();
     const id=generation;
-    if(!await allowed()||id!==generation||!current()||document.hidden)return false;
+    // Auch während der Freigabeprüfung beendet ein App-Wechsel diesen Start.
+    document.addEventListener('visibilitychange',visibility);
+    window.addEventListener('pagehide',fail);
+    const granted=await allowed();
+    if(id!==generation)return false;
+    if(!granted||!current()||document.hidden){stop();return false;}
     const renew=async()=>{
       if(id!==generation)return;
       const ok=await allowed();
       if(id!==generation)return;
-      if(!ok)return fail();
+      if(!ok||Date.now()>=until)return fail();
       until=Date.now()+35000;timer=setTimeout(renew,30000);
     };
     let nachAusfall=0;
@@ -689,8 +694,6 @@ function juniorGpsSession(uid,valid,onMeters){
       until=Date.now()+35000;
       watch=navigator.geolocation.watchPosition(point,signalFehler,
         {enableHighAccuracy:true,maximumAge:0,timeout:30000});
-      document.addEventListener('visibilitychange',visibility);
-      window.addEventListener('pagehide',fail);
       timer=setTimeout(renew,30000);
       return true;
     }catch{stop();return false;}

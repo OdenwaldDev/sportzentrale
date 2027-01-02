@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1265', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1266', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21467,6 +21467,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1266',v:'0.99.1266',datum:'2027-01-02',titel:'GPS im Jugendbereich',kurz:'Run Club',punkte:[{t:'Wenn du während der Startprüfung die App wechselst, bleibt GPS bei der Rückkehr aus. Die Stoppuhr läuft weiter.'}]},
   {id:'0.99.1265',v:'0.99.1265',datum:'2027-01-02',titel:'Lauf bei gesperrtem Standort',kurz:'Run Club',punkte:[{t:'Wenn du GPS ausschaltest oder den Standortzugriff entziehst, pausiert dein Lauf. Deine bisherige Strecke bleibt erhalten.'}]},
   {id:'0.99.1264',v:'0.99.1264',datum:'2027-01-02',titel:'GPS im Jugendbereich',kurz:'Run Club',punkte:[{t:'Bei kurzem Signalverlust bleibt die Strecke im geöffneten Laufdialog erhalten. Die Messung läuft weiter, sobald GPS zurück ist.'}]},
   {id:'0.99.1263',v:'0.99.1263',datum:'2027-01-02',titel:'Gerätestatus',kurz:'Run Club',punkte:[{t:'Die Geräteanzeige bleibt nach dem Abgleich aktuell. Beim Zurücksetzen verschwindet der letzte Puls sofort.'}]},
@@ -91364,12 +91365,17 @@ function juniorGpsSession(uid,valid,onMeters){
   async function start(){
     stop();
     const id=generation;
-    if(!await allowed()||id!==generation||!current()||document.hidden)return false;
+    // Auch während der Freigabeprüfung beendet ein App-Wechsel diesen Start.
+    document.addEventListener('visibilitychange',visibility);
+    window.addEventListener('pagehide',fail);
+    const granted=await allowed();
+    if(id!==generation)return false;
+    if(!granted||!current()||document.hidden){stop();return false;}
     const renew=async()=>{
       if(id!==generation)return;
       const ok=await allowed();
       if(id!==generation)return;
-      if(!ok)return fail();
+      if(!ok||Date.now()>=until)return fail();
       until=Date.now()+35000;timer=setTimeout(renew,30000);
     };
     let nachAusfall=0;
@@ -91404,8 +91410,6 @@ function juniorGpsSession(uid,valid,onMeters){
       until=Date.now()+35000;
       watch=navigator.geolocation.watchPosition(point,signalFehler,
         {enableHighAccuracy:true,maximumAge:0,timeout:30000});
-      document.addEventListener('visibilitychange',visibility);
-      window.addEventListener('pagehide',fail);
       timer=setTimeout(renew,30000);
       return true;
     }catch{stop();return false;}
