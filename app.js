@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1303', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1304', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -8035,10 +8035,31 @@ async function sc2Quittieren(owner,rows){
   }
   if(owner===SVU?.id&&canScout())window.dispatchEvent(Object.assign(new Event('sv-news-read'),{owner,readIds}));
 }
+function sc2KontoAktuell(){
+  if(SVU?.id&&!window.__svbcOut&&canScout()&&(!SC2.owner||SC2.owner===SVU.id))return true;
+  clearTimeout(SC2.ablauf);
+  document.getElementById('sc2Home')?.remove();
+  document.getElementById('sc2Box')?.remove();
+  return false;
+}
+function sc2WiederDa(){
+  if(document.hidden||!document.querySelector('#sc2Home,#sc2Box')||!sc2KontoAktuell())return;
+  const rows=sc2Offen();
+  const ids=JSON.stringify(rows.map(m=>m.id));
+  const box=document.getElementById('sc2Box');
+  if(box&&box.dataset.meldungen!==ids)sc2ScoutBox();
+  const home=document.getElementById('sc2Home');
+  if(home&&home.dataset.meldungen!==ids)sc2HomeCard();
+  sc2Ablauf(rows);
+}
+window.addEventListener('pageshow',sc2WiederDa);
+window.addEventListener('sv-native-resume',sc2WiederDa);
+document.addEventListener('visibilitychange',sc2WiederDa);
 function sc2ScoutBox(){
-  const P=document.getElementById('panel-scout'); if(!P||!canScout())return;
+  const P=document.getElementById('panel-scout'); if(!P||!sc2KontoAktuell())return;
   let el=document.getElementById('sc2Box'); if(!el){ el=document.createElement('div'); el.id='sc2Box'; const s=document.getElementById('rdStrip'); if(s)s.after(el); else P.prepend(el); }
   const unread=sc2Offen(),visible=unread.slice(0,6),owner=SVU.id,F=[...SC2.follow].map(trP).filter(Boolean), J=SC2.jobs.slice(0,6);
+  el.dataset.meldungen=JSON.stringify(unread.map(m=>m.id));
   sc2Ablauf(unread);
   const last=pid=>SC2.meld.find(m=>m.user_id===owner&&m.player_id===pid&&m.art==='scout_update');
   el.innerHTML=`${unread.length?`<div class="card sc2meld"><div class="svc-h"><h3>${SVI('bell')} Neu für dich <span class="pill on">${unread.length}</span></h3>${visible.some(m=>!sc2Aufgabe(m))?'<button class="btn ghost sm" id="sc2Read" aria-label="Sichtbare Hinweise als gelesen markieren">Hinweise gelesen</button>':''}</div>
@@ -8075,11 +8096,12 @@ function sc2ScoutBox(){
 }
 function sc2HomeCard(){
   const host=document.getElementById('vrHome')||document.getElementById('svAct');
-  if(!host||!canScout()){document.getElementById('sc2Home')?.remove();return}
+  if(!host||!sc2KontoAktuell()){document.getElementById('sc2Home')?.remove();return}
   let el=document.getElementById('sc2Home'); const U=sc2Offen();
   sc2Ablauf(U);
   if(!U.length){ if(el)el.remove(); return; }
   if(!el){ el=document.createElement('div'); el.id='sc2Home'; host.before(el); }
+  el.dataset.meldungen=JSON.stringify(U.map(m=>m.id));
   el.innerHTML=`<div class="card kbhome" data-sc2h><div><span class="trpill">${SVI('bell')} ${U.every(m=>/^scout_/.test(m.art))?'Scouting':'Meldungen'}</span><b>${U.length===1?svEsc(U[0].titel):U.length+' neue Meldungen'}</b><small>${svEsc(U.length===1?(U[0].text||''):U.slice(0,2).map(m=>m.titel).join(' · '))}</small></div></div>`;
   el.querySelector('[data-sc2h]').onclick=()=>{ if(U[0].user_id!==SVU?.id||!canScout())return; const current=sc2Offen(),ids=U.filter(m=>current.includes(m)).slice(0,10).map(m=>m.id); if(!ids.length){sc2HomeCard();return} if(typeof svMeldungZeigen==='function')svMeldungZeigen(ids); else goTab('scout'); };   // Tipp zeigt genau diese Meldungen
 }
@@ -21496,6 +21518,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1304',v:'0.99.1304',datum:'2027-01-02',titel:'Aktuelle Hinweise',kurz:'Leitung',punkte:[{t:'Beim Zurückkehren verschwinden Scouting-Hinweise nach sieben Tagen auch ohne Netz aus der Übersicht.'}]},
   {id:'0.99.1303',v:'0.99.1303',datum:'2027-01-02',titel:'Spielerfreigabe beim Start',kurz:'Anfragen',punkte:[{t:'Beim Öffnen einer Anfrage wartet die App auf deine Vereinsrechte. Fehlen sie, bleibt die Meldung ungelesen.'}]},
   {id:'0.99.1302',v:'0.99.1302',datum:'2027-01-02',titel:'Kursplatz nach Netzpause',kurz:'Fit-Inn',punkte:[{t:'Bei Netzrückkehr prüft Fit-Inn deine offene Antwort im sichtbaren Terminfenster automatisch.'}]},
   {id:'0.99.1301',v:'0.99.1301',datum:'2027-01-02',titel:'Private Messwerte',kurz:'Fit-Inn',punkte:[{t:'Beim Zurückkehren auf eine zwischengespeicherte Seite bleiben deine Schlafwerte ausgeblendet, bis du sie wieder aufrufst.'}]},
