@@ -470,7 +470,12 @@ function hzNeuigkeiten(home,hello){
   try{
    let q=SVB.sb.from('meldungen').select('id,titel,created_at',cursor?{}:{count:'exact'}).eq('user_id',uid).is('gelesen_at',null).order('id',{ascending:false});
    // Nur die Vorschau eingrenzen. Zähler und Folgeseiten verwenden denselben Filter.
-   if(leitung)q=q.gte('created_at',new Date(Date.now()-7*86400000).toISOString());
+   if(leitung){
+    q=q.gte('created_at',new Date(Date.now()-7*86400000).toISOString());
+    // Erledigte Aufgaben schon vor Zählung und Seitenlimit auslassen.
+    // Andere Hinweise und ältere Meldungen ohne Typ bleiben erhalten.
+    q=q.or('data->>typ.is.null,data->>typ.not.in.(spielerstart,jugendfreigabe,zugang,p696_pruefung),data->>erledigt.is.null,data->>erledigt.neq.true');
+   }
    if(cursor)q=q.lt('id',cursor);
    const size=cursor?6:Math.min(990,Math.max(6,rows.length));
    // Auch noch nicht geladene Seiten aus dem exakten Gesamtzähler herausnehmen.
