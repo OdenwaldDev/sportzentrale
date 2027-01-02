@@ -867,7 +867,8 @@ function hzVerlauf(uid,active,canStart=true){
    add(row,'b',label);add(row,'strong',format(now));
    const plot=add(row,'div','');plot.className='hz-tage';
    const bars=add(plot,'span','');
-   bars.setAttribute('aria-hidden','true');
+   bars.setAttribute('role','img');
+   bars.setAttribute('aria-label',label+' · '+values.map((n,i)=>date(days[i])+' '+(Number.isFinite(n)?format([n]):'ohne Messwert')).join(', '));
    const max=Math.max(1,...prev,...now);
    values.forEach((v,i)=>{
     const bar=add(bars,'i','');
@@ -889,14 +890,13 @@ function hzVerlauf(uid,active,canStart=true){
     bars.querySelector('[data-auswahl]')?.removeAttribute('data-auswahl');
     bars.children[i].setAttribute('data-auswahl','');
    }
-   reihen.push({control,markDay});
+   reihen.push({control,markDay,values});
    control.addEventListener('input',()=>{
     for(const reihe of reihen){
      if(reihe.control!==control)reihe.control.value=control.value;
      reihe.markDay();
     }
    });
-   markDay();
    add(row,'small','Vorwoche '+format(prev)+' · '+prev.length+'/7');
    add(row,'small',now.length+'/7 Tage');
    if(v&&v.art!=='Vergleichswert'){
@@ -908,7 +908,14 @@ function hzVerlauf(uid,active,canStart=true){
     add(detail,'small',basis+' · '+v.min.toLocaleString('de-DE')+' min. Verglichen wird nur die Schlafdauer.');
    }
   }
-  if(box.querySelector('[data-messreihe]'))body.append(box);
+  if(reihen.length){
+   // Nur sichtbare Reihen bestimmen den gemeinsamen Einstieg. Fehlende Tage
+   // bleiben auswählbar, auch wenn gestern noch kein Tracker synchronisiert hat.
+   let startTag=days.length-1;
+   while(startTag>0&&!reihen.some(r=>Number.isFinite(r.values[startTag])))startTag--;
+   for(const r of reihen){r.control.value=String(startTag);r.markDay()}
+   body.append(box);
+  }
   // Nur bereits geladene Tage verwenden. Erst vergleichen, wenn das Kalenderfenster vollständig abgefragt ist.
   const row=box.querySelector('[data-messreihe="aktiv_kcal"]');
   const start=Date.parse(today)-28*86400000;
