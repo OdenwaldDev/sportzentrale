@@ -18,6 +18,11 @@
           b.textContent='Antwort prüfen';
           b.onclick=()=>{if(b.isConnected&&pruefen===b)void senden(art,dabei,slot,fokus,true);};
           pruefen=b;
+          beiNetz=()=>{
+            if(!document.hidden&&aktuell()&&!fiJugend()&&pruefen===b&&b.isConnected&&!speichert)
+              void senden(art,dabei,slot,fokus,true);
+          };
+          window.addEventListener('online',beiNetz);
           feedback.after(b);
         }
       }

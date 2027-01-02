@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1302',v:'0.99.1302',datum:'2027-01-02',titel:'Kursplatz nach Netzpause',kurz:'Fit-Inn',punkte:[{t:'Bei Netzrückkehr prüft Fit-Inn deine offene Antwort im sichtbaren Terminfenster automatisch.'}]},
   {id:'0.99.1301',v:'0.99.1301',datum:'2027-01-02',titel:'Private Messwerte',kurz:'Fit-Inn',punkte:[{t:'Beim Zurückkehren auf eine zwischengespeicherte Seite bleiben deine Schlafwerte ausgeblendet, bis du sie wieder aufrufst.'}]},
   {id:'0.99.1300',v:'0.99.1300',datum:'2027-01-02',titel:'Karte nach Neustart prüfen',kurz:'Run Club',punkte:[{t:'Bei unveränderter GPS-Strecke kannst du eine offene Sonderkarte bis 24 Stunden nach Start im Free Run erneut prüfen.'}]},
   {id:'0.99.1299',v:'0.99.1299',datum:'2027-01-02',titel:'Karte erneut prüfen',kurz:'Free Run',punkte:[{t:'Kurz offline gewesen? Öffne Free Run in derselben Sitzung erneut und tippe auf „Karte erneut prüfen“. Dein Lauf ist schon gespeichert.'}]},

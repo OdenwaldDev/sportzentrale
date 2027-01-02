@@ -1240,10 +1240,15 @@ function fiUmfrage(d,kopf){
     [window.__SVBC_USER,window.SVBC?.user,window.SVBC?.profile].every(x=>!x?.id||x.id===owner);
   const aktuell=()=>!veraltet&&dialog.isConnected&&!!dialog.closest('#overlay.open')&&kontoPasst();
   // Auch ohne weiteren Klick dürfen alte Termine und Kalenderlinks nicht stehen bleiben.
+  let beiNetz=null;
+  function netzAus(){
+    if(beiNetz)window.removeEventListener('online',beiNetz);
+    beiNetz=null;
+  }
   let anfrage;
   const guard=setInterval(()=>{
     if(dialog.isConnected&&kontoPasst()&&dialog.closest('#overlay.open'))return;
-    clearInterval(guard);
+    clearInterval(guard);netzAus();
     veraltet=true;
     if(!kontoPasst())anfrage?.abort();
     if(!dialog.isConnected)return;
@@ -1315,7 +1320,7 @@ function fiUmfrage(d,kopf){
   let pruefen=null;
   async function senden(art,dabei,slot,fokus,nurLesen=false){
     if(!aktuell()||speichert||fiJugend())return;
-    speichert=true;
+    speichert=true;netzAus();
     pruefen?.remove();
     pruefen=null;
     let leseFehler=false;

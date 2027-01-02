@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1301', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1302', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21496,6 +21496,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1302',v:'0.99.1302',datum:'2027-01-02',titel:'Kursplatz nach Netzpause',kurz:'Fit-Inn',punkte:[{t:'Bei Netzrückkehr prüft Fit-Inn deine offene Antwort im sichtbaren Terminfenster automatisch.'}]},
   {id:'0.99.1301',v:'0.99.1301',datum:'2027-01-02',titel:'Private Messwerte',kurz:'Fit-Inn',punkte:[{t:'Beim Zurückkehren auf eine zwischengespeicherte Seite bleiben deine Schlafwerte ausgeblendet, bis du sie wieder aufrufst.'}]},
   {id:'0.99.1300',v:'0.99.1300',datum:'2027-01-02',titel:'Karte nach Neustart prüfen',kurz:'Run Club',punkte:[{t:'Bei unveränderter GPS-Strecke kannst du eine offene Sonderkarte bis 24 Stunden nach Start im Free Run erneut prüfen.'}]},
   {id:'0.99.1299',v:'0.99.1299',datum:'2027-01-02',titel:'Karte erneut prüfen',kurz:'Free Run',punkte:[{t:'Kurz offline gewesen? Öffne Free Run in derselben Sitzung erneut und tippe auf „Karte erneut prüfen“. Dein Lauf ist schon gespeichert.'}]},
@@ -65355,10 +65356,15 @@ function fiUmfrage(d,kopf){
     [window.__SVBC_USER,window.SVBC?.user,window.SVBC?.profile].every(x=>!x?.id||x.id===owner);
   const aktuell=()=>!veraltet&&dialog.isConnected&&!!dialog.closest('#overlay.open')&&kontoPasst();
   // Auch ohne weiteren Klick dürfen alte Termine und Kalenderlinks nicht stehen bleiben.
+  let beiNetz=null;
+  function netzAus(){
+    if(beiNetz)window.removeEventListener('online',beiNetz);
+    beiNetz=null;
+  }
   let anfrage;
   const guard=setInterval(()=>{
     if(dialog.isConnected&&kontoPasst()&&dialog.closest('#overlay.open'))return;
-    clearInterval(guard);
+    clearInterval(guard);netzAus();
     veraltet=true;
     if(!kontoPasst())anfrage?.abort();
     if(!dialog.isConnected)return;
@@ -65430,7 +65436,7 @@ function fiUmfrage(d,kopf){
   let pruefen=null;
   async function senden(art,dabei,slot,fokus,nurLesen=false){
     if(!aktuell()||speichert||fiJugend())return;
-    speichert=true;
+    speichert=true;netzAus();
     pruefen?.remove();
     pruefen=null;
     let leseFehler=false;
@@ -65504,6 +65510,11 @@ function fiUmfrage(d,kopf){
           b.textContent='Antwort prüfen';
           b.onclick=()=>{if(b.isConnected&&pruefen===b)void senden(art,dabei,slot,fokus,true);};
           pruefen=b;
+          beiNetz=()=>{
+            if(!document.hidden&&aktuell()&&!fiJugend()&&pruefen===b&&b.isConnected&&!speichert)
+              void senden(art,dabei,slot,fokus,true);
+          };
+          window.addEventListener('online',beiNetz);
           feedback.after(b);
         }
       }
