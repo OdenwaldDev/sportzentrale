@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1292', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1293', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21486,6 +21486,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1293',v:'0.99.1293',datum:'2027-01-02',titel:'GPS nach einer Unterbrechung',kurz:'Run Club',punkte:[{t:'Die App prüft den automatischen Stopp mit aktuellen GPS-Punkten. So kann das Handy ältere Messungen nachliefern, während du schon weiterläufst.'}]},
   {id:'0.99.1292',v:'0.99.1292',datum:'2027-01-02',titel:'Lauf schon erfasst?',kurz:'Run Club',punkte:[{t:'Bei ähnlicher Strecke und Zeit fragt die App vor dem Nachtrag, ob du ein zweites Mal gelaufen bist.'}]},
   {id:'0.99.1291',v:'0.99.1291',datum:'2027-01-02',titel:'Vereinszeit auf Reisen',kurz:'Kalender',punkte:[{t:'Geburtstage und Termine wechseln auch im Ausland zur Ortszeit von Mörlenbach.'}]},
   {id:'0.99.1290',v:'0.99.1290',datum:'2027-01-02',titel:'Sitzungen am neuen Tag',kurz:'Orga',punkte:[{t:'Die Sitzungskarte aktualisiert sich um Mitternacht oder beim nächsten Öffnen der App.'}]},
@@ -83808,13 +83809,19 @@ const P696Tracker = (() => {
       window.dispatchEvent(new CustomEvent('p696auto',{detail:info}));
     }finally{autoBusy=false;}
   }
+  // During replay the latest saved point can still precede a batch of movement.
+  function liveStillstand(){
+    if(!spielt(run))return standZuLang();
+    const t=run.data.punkte.at(-1)?.[0],age=Date.now()/1000-t;
+    return age>=0&&age<8&&standZuLang(t);
+  }
   function stillPruefen(){
     if(spielt(run)){
       // Der Zeitgeber stand still (Handy gesperrt): Die alte Standzeit sagt nichts, erst eine neue Messung abwarten.
       const t=Date.now()/1000;if(takt&&t-takt>90)zurueckAm=t;takt=t;
       if(document.hidden&&rewatch)return;
     }
-    if(active&&run&&standZuLang())void autoStop();
+    if(active&&run&&liveStillstand())void autoStop();
   }
   const limitNotice='Aufzeichnungszeit beendet. Du kannst die bisherige Strecke speichern.';
   function recordingLimit(row,challengeEnd){
@@ -84117,7 +84124,7 @@ const P696Tracker = (() => {
       if(prior&&p[0]-prior[0]>90)zurueckAm=p[0];
       const s=E.genau(p)?E.schritt(prior,p,grenze(run)):null;
       points.push(p);if(E.genau(p))moved(p);
-      if(!closing&&standZuLang(p[0])){void autoStop();return;}
+      if(!closing&&liveStillstand()){void autoStop();return;}
       if(s?.zaehlt)run.preview=(run.preview||0)+s.m;
       run.instant=s?.zaehlt&&!s.luecke?s.dt*1000/s.m:null;run.moving=dauer(run,p[0]);
     }else{

@@ -305,13 +305,19 @@ const P696Tracker = (() => {
       window.dispatchEvent(new CustomEvent('p696auto',{detail:info}));
     }finally{autoBusy=false;}
   }
+  // During replay the latest saved point can still precede a batch of movement.
+  function liveStillstand(){
+    if(!spielt(run))return standZuLang();
+    const t=run.data.punkte.at(-1)?.[0],age=Date.now()/1000-t;
+    return age>=0&&age<8&&standZuLang(t);
+  }
   function stillPruefen(){
     if(spielt(run)){
       // Der Zeitgeber stand still (Handy gesperrt): Die alte Standzeit sagt nichts, erst eine neue Messung abwarten.
       const t=Date.now()/1000;if(takt&&t-takt>90)zurueckAm=t;takt=t;
       if(document.hidden&&rewatch)return;
     }
-    if(active&&run&&standZuLang())void autoStop();
+    if(active&&run&&liveStillstand())void autoStop();
   }
   const limitNotice='Aufzeichnungszeit beendet. Du kannst die bisherige Strecke speichern.';
   function recordingLimit(row,challengeEnd){
@@ -614,7 +620,7 @@ const P696Tracker = (() => {
       if(prior&&p[0]-prior[0]>90)zurueckAm=p[0];
       const s=E.genau(p)?E.schritt(prior,p,grenze(run)):null;
       points.push(p);if(E.genau(p))moved(p);
-      if(!closing&&standZuLang(p[0])){void autoStop();return;}
+      if(!closing&&liveStillstand()){void autoStop();return;}
       if(s?.zaehlt)run.preview=(run.preview||0)+s.m;
       run.instant=s?.zaehlt&&!s.luecke?s.dt*1000/s.m:null;run.moving=dauer(run,p[0]);
     }else{
