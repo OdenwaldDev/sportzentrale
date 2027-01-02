@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1283', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1284', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21468,6 +21468,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1284',v:'0.99.1284',datum:'2027-01-02',titel:'Rechnungen teilen',kurz:'Partner',punkte:[{t:'Brutto und Netto sind leichter zu erkennen. Die App prüft vor dem Teilen, ob dein Konto und der Dialog noch aktiv sind.'}]},
   {id:'0.99.1283',v:'0.99.1283',datum:'2027-01-02',titel:'Zusagen im Blick',kurz:'Partner',punkte:[{t:'Die Filter lassen sich aufklappen. Lange Firmennamen haben mehr Platz und verspätete Antworten überschreiben die aktuelle Auswahl nicht mehr.'}]},
   {id:'0.99.1282',v:'0.99.1282',datum:'2027-01-02',titel:'Schichtpläne exportieren',kurz:'Orga',punkte:[{t:'Wenn ein Schichtplan fehlt, meldet sich die App und stoppt den Export. Auch ein Kontowechsel bricht den Export ab.'}]},
   {id:'0.99.1281',v:'0.99.1281',datum:'2027-01-02',titel:'Freigaben nach der Rückkehr',kurz:'Heute',punkte:[{t:'Die Startseite blendet Freigaben aus, wenn die Sitzung beim Öffnen nicht mehr zum Konto passt.'}]},
@@ -57984,6 +57985,19 @@ function zuZeigen(B){
 }
 
 // ---------- Zusage eintragen oder ändern ----------
+// svModal verwendet denselben Container für alle Dialoge. Nur das eigene Blatt darf reagieren.
+function zuDialog(M){
+  const blatt=M.querySelector('.vt-sheet'), konto=zuKonto(), daten=ZU.d;
+  const aktuell=()=>{
+    if(!blatt?.isConnected||!M.contains(blatt)||!M.closest('#overlay.open'))return false;
+    if(konto&&zuKonto()===konto&&daten&&ZU.d===daten&&SPO.view==='zusagen')return true;
+    blatt.replaceChildren(); closeOverlay(); return false;
+  };
+  blatt.addEventListener('click',e=>{
+    if(!aktuell()){e.preventDefault();e.stopImmediatePropagation();}
+  },true);
+  return aktuell;
+}
 function zuForm(z, fertig){
   const neu = !z, D = ZU.d, F = (SPO.S || []).slice().sort((a, b) => String(a.firma).localeCompare(String(b.firma), 'de')); z = z || {};
   const M = svModal(`<div class="vt-sheet"><h2>${neu ? 'Zusage eintragen' : 'Zusage ändern'}</h2><p class="msub">Saison ${zuE(D.saison_text)}. Hat eine Firma fest zugesagt, trägst du sie hier ein, auch wenn der Vertrag noch nicht unterschrieben ist.</p>
@@ -57997,16 +58011,17 @@ function zuForm(z, fertig){
       <label>Rechnung gewünscht bis<input type="date" id="zfR" value="${zuE(z.rechnung_bis || '')}"></label>
       <label class="vt-breit">Notiz<input id="zfNo" maxlength="1000" value="${zuE(z.notiz || '')}"></label></div>
     <p class="vt-hin" id="zfH"></p><div class="btnrow"><button type="button" class="btn" id="zfOk">Speichern</button>${!neu && !z.rechnung ? '<button type="button" class="btn ghost" id="zfWeg">Zusage löschen</button>' : ''}</div></div>`);
+  const aktuell=zuDialog(M);
   const g = id => M.querySelector(id), H = g('#zfH'), ok = g('#zfOk');
   if(neu){ const s = g('#zfS'), l = g('#zfNL'); s.onchange = () => { l.style.display = s.value ? 'none' : ''; }; }
   const wg = g('#zfWeg'); if(wg) wg.onclick = async () => { if(wg.dataset.sicher !== '1'){ wg.dataset.sicher = '1'; wg.textContent = 'Wirklich löschen?'; return; }
-    try{ await svtRpc('partner_zusage_weg', { p_id:z.id }); closeOverlay(); kToast('Zusage gelöscht'); fertig && fertig(); }catch(e){ H.textContent = String((e && e.message) || e); } };
+    try{ await svtRpc('partner_zusage_weg', { p_id:z.id }); if(!aktuell())return; closeOverlay(); kToast('Zusage gelöscht'); fertig && fertig(); }catch(e){ H.textContent = String((e && e.message) || e); } };
   ok.onclick = async () => { H.textContent = ''; const bt = g('#zfB').value.trim().replace(/\s|€/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
     if(bt && !/^\d+(\.\d{1,2})?$/.test(bt)){ H.textContent = 'Bitte den Betrag als Zahl eintragen, zum Beispiel 496 oder 496,50.'; return; }
     ok.disabled = true;
     try{ await svtRpc('partner_zusage_setzen', { p:{ id:z.id || null, saison:D.saison, sponsor:neu ? (g('#zfS').value || null) : null, firma_neu:neu && !g('#zfS').value ? g('#zfN').value : null,
         stufe:g('#zfT').value, kennung:g('#zfK').value, betrag_netto:bt, zugesagt_am:g('#zfD').value || null, rechnung_bis:g('#zfR').value || null, notiz:g('#zfNo').value } });
-      closeOverlay(); kToast('✓ Zusage gespeichert'); if(typeof spoLoad === 'function'){ try{ spoLoad(true); }catch(e){} } fertig && fertig(); }
+      if(!aktuell())return; closeOverlay(); kToast('✓ Zusage gespeichert'); if(typeof spoLoad === 'function'){ try{ spoLoad(true); }catch(e){} } fertig && fertig(); }
     catch(e){ ok.disabled = false; H.textContent = String((e && e.message) || e); } };
 }
 
@@ -58024,9 +58039,10 @@ function zuRechnung(z, fertig){
     <label class="svt-form"><span>Zahlbar bis</span><input type="date" id="zrF"></label>
     <p class="vt-hin" id="zrH"></p><div class="btnrow"><button type="button" class="btn" id="zrOk" ${fehlt.length ? 'disabled' : ''}>Rechnung anlegen</button></div></div>`);
   const t = new Date(); t.setDate(t.getDate() + 14); const p = n => String(n).padStart(2, '0'); M.querySelector('#zrF').value = `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}`;
+  const aktuell=zuDialog(M);
   const ok = M.querySelector('#zrOk'), H = M.querySelector('#zrH');
   ok.onclick = async () => { if(zuKonto()!==konto||ZU.d!==D)return; ok.disabled = true; H.textContent = '';
-    try{ const r = await svtRpc('partner_vorab_rechnung', { p_zusage:z.id, p_faellig:M.querySelector('#zrF').value || null }); if(zuKonto()!==konto||ZU.d!==D)return; closeOverlay(); kToast('✓ Rechnung ' + r.nr + ' ist angelegt');
+    try{ const r = await svtRpc('partner_vorab_rechnung', { p_zusage:z.id, p_faellig:M.querySelector('#zrF').value || null }); if(!aktuell())return; closeOverlay(); kToast('✓ Rechnung ' + r.nr + ' ist angelegt');
       if(typeof PE !== 'undefined') PE.d = null; if(fertig) await fertig(); if(zuKonto()!==konto||ZU.d?.saison!==D.saison)return; const n = (ZU.d.zusagen || []).find(x => x.id === z.id); if(n && n.rechnung) zuSenden(n, fertig); }
     catch(e){ ok.disabled = false; H.textContent = String((e && e.message) || e); } };
 }
@@ -58034,30 +58050,33 @@ function zuRechnung(z, fertig){
 // ---------- Rechnung als PDF, WhatsApp, Mail ----------
 function zuRechnungDaten(z){ const r = z.rechnung;
   return { id:r.id, nr:r.nr, datum:r.datum, art:'rechnung', empfaenger:r.empfaenger || {}, positionen:r.positionen || [], netto:r.netto, ust_satz:r.ust_satz, brutto:r.brutto, faellig:r.faellig, zweck:r.zweck, zeit_von:null, zeit_bis:null, vertrag:null }; }
-async function zuPdfBlob(z){ await sxScript('vendor/jspdf.umd.min.js', () => window.jspdf && window.jspdf.jsPDF);
+async function zuPdfBlob(z,aktuell){ await sxScript('vendor/jspdf.umd.min.js', () => window.jspdf && window.jspdf.jsPDF);
+  if(!aktuell())return null;
   const doc = PLIB.rechnungPdf(window.jspdf.jsPDF, zuRechnungDaten(z), PLIB.partnerKonto(ZU.d.verein || {}), null); return doc.output('blob'); }
 function zuText(z){ const r = z.rechnung, vn = (ZU.d.verein && ZU.d.verein.name) || 'SV/BSC Mörlenbach';
   return `Guten Tag${z.ansprech ? ' ' + z.ansprech : ''},\n\nvielen Dank für die Zusage zur Partnerschaft in der Saison ${ZU.d.saison_text}. Anbei die Rechnung ${r.nr} über ${zuEur(r.brutto)} (${zuEur(r.netto)} netto)${r.faellig ? ', zahlbar bis ' + zuTag(r.faellig) : ''}.\n\nHerzliche Grüße\n${vn}`; }
 function zuSenden(z, fertig){
   if(!z || !z.rechnung) return; const r = z.rechnung, D = ZU.d, mail = z.rechnung.empfaenger && z.rechnung.empfaenger.email;
-  const M = svModal(`<div class="vt-sheet"><h2>Rechnung ${zuE(r.nr)}</h2><p class="msub">${zuE(z.firma)} · ${zuEur(r.brutto)} brutto · ${zuEur(r.netto)} netto</p>
-    <p>Hier gibst du die Rechnung heraus. Die App verschickt nichts selbst: Du wählst, wohin sie geht, und hakst danach ab.</p>
+  const M = svModal(`<div class="vt-sheet zu-versand"><small>Rechnung</small><h2>${zuE(r.nr)}</h2>
+    <p class="msub">${zuE(z.firma)}</p>
+    <div class="zu-betraege"><strong>${zuEur(r.brutto)} brutto</strong><span>${zuEur(r.netto)} netto</span></div>
     <div class="zu-wege">
-      <button type="button" class="btn" id="zsWa">Per WhatsApp teilen</button>
-      <button type="button" class="btn ghost" id="zsPdf">PDF laden oder drucken</button>
+      <button type="button" class="btn" id="zsWa">${navigator.share&&navigator.canShare?'PDF teilen':'WhatsApp öffnen'}</button>
+      <button type="button" class="btn ghost" id="zsPdf">PDF laden</button>
       ${mail ? '<button type="button" class="btn ghost" id="zsMail">E-Mail vorbereiten</button>' : ''}
     </div>
-    <p class="note">${mail ? 'Bei der E-Mail öffnet sich dein Mailprogramm. Das geladene PDF hängst du dort selbst an.' : 'Für die Firma ist keine E-Mail-Adresse hinterlegt.'} Bei WhatsApp öffnet sich das Teilen-Menü deines Geräts mit der PDF-Datei. Am Computer wird die Datei geladen und WhatsApp Web geöffnet.</p>
+    <p class="note">${mail ? 'Für E-Mail zuerst das PDF laden und selbst anhängen.' : 'Für die Firma ist keine E-Mail-Adresse hinterlegt.'} Bei WhatsApp Web das PDF selbst anhängen.</p>
     <p class="vt-hin" id="zsH"></p>
-    <div class="zu-raus">${z.raus_am ? `<span class="vt-ok">${SVI('check')} Als verschickt vermerkt am ${zuTag(z.raus_am)}</span>` : D.geld ? '<button type="button" class="btn ghost" id="zsRaus">Ist raus, als verschickt abhaken</button>' : ''}</div></div>`);
+    <div class="zu-raus">${z.raus_am ? `<span class="vt-ok">${SVI('check')} Als verschickt vermerkt am ${zuTag(z.raus_am)}</span>` : D.geld ? '<button type="button" class="btn ghost" id="zsRaus">Als verschickt markieren</button>' : ''}</div></div>`);
+  const aktuell=zuDialog(M);
   const H = M.querySelector('#zsH'), b = id => M.querySelector(id);
   const lauf = async (fn, btn) => { btn.disabled = true; H.textContent = ''; try{ await fn(); }catch(e){ if(!(e && e.name === 'AbortError')) H.textContent = String((e && e.message) || e); } finally { btn.disabled = false; } };
-  b('#zsPdf').onclick = ev => lauf(async () => { spoDownload(await zuPdfBlob(z), r.nr + '.pdf'); }, ev.currentTarget);
-  b('#zsWa').onclick = ev => lauf(async () => { const blob = await zuPdfBlob(z), file = new File([blob], r.nr + '.pdf', { type:'application/pdf' }), text = zuText(z);
-    if(navigator.canShare && navigator.canShare({ files:[file] })){ await navigator.share({ files:[file], title:'Rechnung ' + r.nr, text }); }
+  b('#zsPdf').onclick = ev => lauf(async () => { const blob=await zuPdfBlob(z,aktuell); if(blob&&aktuell())spoDownload(blob,r.nr+'.pdf'); }, ev.currentTarget);
+  b('#zsWa').onclick = ev => lauf(async () => { const blob=await zuPdfBlob(z,aktuell); if(!blob||!aktuell())return; const file = new File([blob], r.nr + '.pdf', { type:'application/pdf' }), text = zuText(z);
+    if(navigator.share && navigator.canShare && navigator.canShare({ files:[file] })){ await navigator.share({ files:[file], title:'Rechnung ' + r.nr, text }); }
     else { spoDownload(blob, r.nr + '.pdf'); window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); H.textContent = 'Die PDF-Datei ist geladen. Hänge sie in WhatsApp an die Nachricht.'; } }, ev.currentTarget);
   const ml = b('#zsMail'); if(ml) ml.onclick = () => { window.location.href = 'mailto:' + encodeURIComponent(mail).replace(/%40/g, '@') + '?subject=' + encodeURIComponent('Rechnung ' + r.nr + ' Partnerschaft ' + D.saison_text) + '&body=' + encodeURIComponent(zuText(z)); };
-  const rs = b('#zsRaus'); if(rs) rs.onclick = () => lauf(async () => { await svtRpc('partner_zusage_schritt', { p_id:z.id, p_schritt:'raus', p_ja:true }); closeOverlay(); kToast('✓ Als verschickt vermerkt'); fertig && fertig(); }, rs);
+  const rs = b('#zsRaus'); if(rs) rs.onclick = () => lauf(async () => { await svtRpc('partner_zusage_schritt', { p_id:z.id, p_schritt:'raus', p_ja:true }); if(!aktuell())return; closeOverlay(); kToast('✓ Als verschickt vermerkt'); fertig && fertig(); }, rs);
 }
 
 // ---------- Scan oder PDF zur Rechnung ablegen ----------
@@ -58069,19 +58088,23 @@ function zuHoch(z, fertig){
       <label>Bezeichnung<input id="zhN" maxlength="160" placeholder="z. B. Rechnung unterschrieben, Scan"></label></div>
     <p class="note">Bei einer unterschriebenen Rechnung setzt die App den passenden Haken von selbst.</p>
     <p class="vt-hin" id="zhH"></p><div class="btnrow"><button type="button" class="btn" id="zhOk">Ablegen</button></div></div>`);
+  const aktuell=zuDialog(M);
   const F = M.querySelector('#zhF'), N = M.querySelector('#zhN'), H = M.querySelector('#zhH'), ok = M.querySelector('#zhOk');
   F.onchange = () => { const f = F.files[0]; if(f && !N.value.trim()) N.value = f.name.replace(/\.pdf$/i, ''); };
   ok.onclick = async () => { const f = F.files[0]; H.textContent = '';
     if(!f){ H.textContent = 'Bitte eine Datei wählen.'; return; } if(f.size > 6e6){ H.textContent = 'Die Datei ist zu groß (höchstens 6 MB).'; return; } if(!N.value.trim()){ H.textContent = 'Bitte eine Bezeichnung eintragen.'; return; }
     ok.disabled = true;
-    try{ const u = new Uint8Array(await f.arrayBuffer()); let s = ''; for(let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
-      await svtRpc('partner_zusage_dok_hoch', { p:{ zusage:z.id, art:M.querySelector('#zhA').value, name:N.value.trim(), b64:btoa(s) } }); closeOverlay(); kToast('✓ Liegt in der Ablage'); fertig && fertig(); }
+    try{ const u = new Uint8Array(await f.arrayBuffer()); if(!aktuell())return; let s = ''; for(let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+      await svtRpc('partner_zusage_dok_hoch', { p:{ zusage:z.id, art:M.querySelector('#zhA').value, name:N.value.trim(), b64:btoa(s) } }); if(!aktuell())return; closeOverlay(); kToast('✓ Liegt in der Ablage'); fertig && fertig(); }
     catch(e){ ok.disabled = false; H.textContent = String((e && e.message) || e); } };
 }
 async function zuDok(id, b){
+  const konto=zuKonto(),daten=ZU.d;
+  const aktuell=()=>konto&&zuKonto()===konto&&daten&&ZU.d===daten&&SPO.view==='zusagen'&&b?.isConnected;
+  if(!aktuell())return;
   if(b) b.disabled = true;
-  try{ const d = await svtRpc('partner_zusage_dok_pdf', { p_id:id }); const s = atob(d.data), u = new Uint8Array(s.length); for(let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); spoDownload(new Blob([u], { type:'application/pdf' }), d.name); }
-  catch(e){ svtErr(e); } finally { if(b) b.disabled = false; }
+  try{ const d = await svtRpc('partner_zusage_dok_pdf', { p_id:id }); if(!aktuell())return; const s = atob(d.data), u = new Uint8Array(s.length); for(let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); spoDownload(new Blob([u], { type:'application/pdf' }), d.name); }
+  catch(e){ if(aktuell())svtErr(e); } finally { if(b) b.disabled = false; }
 }
 
 // Reiter einhängen: hinter der Zentrale, nur für alle, die Zusagen sehen dürfen (der Server prüft es noch einmal)
@@ -58089,7 +58112,7 @@ if(typeof SPO_REITER !== 'undefined' && !SPO_REITER.some(r => r[0] === 'zusagen'
 if(typeof S120_GRUPPEN !== 'undefined'){ const g = S120_GRUPPEN.find(x => x[0] === 'start'); if(g && !g[2].includes('zusagen')) g[2].splice(1, 0, 'zusagen'); }
 if(typeof spoBody === 'function'){ const _b = spoBody; spoBody = function(){ if(SPO.view === 'zusagen'){ const B = document.getElementById('spoB'); if(B){ ZU.laden = null; ZU.d = null; ZU.fehler = ""; zuZeigen(B); } return; } return _b.apply(this, arguments); }; }
 
-(function(){var s=document.createElement('style');s.textContent="/* Beta 0.99.167 · Zusagen für die neue Saison */\n.zu-zeile{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;}\n.zu-zaehl{display:inline-flex;gap:5px;align-items:baseline;font-size:12.5px;padding:5px 10px;border-radius:99px;border:1px solid var(--line);color:var(--ink2);}\n.zu-zaehl b{font-size:13.5px;color:inherit;font-variant-numeric:tabular-nums;}\n.zu-sum{border-color:#e8741f;}\n.zu-top{border-radius:12px;padding:12px 14px;margin:0 0 14px;background:color-mix(in srgb,#e8741f 9%,transparent);font-size:14px;line-height:1.45;}\n.zu-top ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:4px;}\n.zu-top li.e3 b{color:#c2300c;}\n.zu-lk{font:inherit;text-align:left;background:none;border:0;padding:4px 0;color:inherit;cursor:pointer;min-height:34px;}\n.zu-lk b{font-weight:800;}\n.zu-gr{margin:18px 0 8px;font-size:15px;display:flex;gap:10px;align-items:baseline;}\n.zu-gr small{font-size:13px;font-weight:700;color:var(--ink3);font-variant-numeric:tabular-nums;}\n.zu-k{border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;min-width:0;}\n.zu-k.zu-rot{border-color:#c2300c;box-shadow:inset 3px 0 0 #c2300c;}\n.zu-k.zu-fertig{border-color:#1f8a4c;box-shadow:inset 3px 0 0 #1f8a4c;}\n.zu-k header{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;}\n.zu-k header>div{min-width:0;}\n.zu-k h4{margin:0;font-size:16.5px;line-height:1.25;overflow-wrap:anywhere;}\n.zu-k header p{margin:2px 0 0;font-size:13px;color:var(--ink3);overflow-wrap:anywhere;}\n.zu-r{text-align:right;flex:none;display:grid;}\n.zu-r b{font-size:15px;font-variant-numeric:tabular-nums;}\n.zu-r small{font-size:12px;color:var(--ink3);}\n.zu-hin{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:13.5px;}\n.zu-hin li{padding-left:14px;position:relative;}\n.zu-hin li::before{content:\"\";position:absolute;left:0;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--ink3);}\n.zu-hin li.e3{color:#c2300c;font-weight:700;}\n.zu-hin li.e3::before{background:#c2300c;}\n.zu-hin li.e2{color:#c2570c;}\n.zu-hin li.e2::before{background:#e8741f;}\n.zu-schritte{margin:0;padding:0;list-style:none;display:grid;gap:2px;}\n.zu-schritte li{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px dashed var(--line);font-size:14px;}\n.zu-schritte li:first-child{border-top:0;}\n.zu-hk{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;color:#fff;}\n.zu-hk svg{width:13px;height:13px;}\n.zu-schritte li.ok .zu-hk{background:#1f8a4c;border-color:#1f8a4c;}\n.zu-st{display:grid;min-width:0;flex:1;}\n.zu-st small{font-size:12px;color:var(--ink3);}\n.zu-schritte li:not(.ok) .zu-st b{color:var(--ink2);font-weight:600;}\n.zu-link{font:inherit;font-size:13px;font-weight:600;padding:6px 4px;border:0;background:none;color:var(--ink3);text-decoration:underline;cursor:pointer;min-height:34px;flex:none;}\n.zu-akt{display:flex;flex-wrap:wrap;gap:8px;}\n.zu-dok{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;}\n.zu-wege{display:grid;gap:8px;margin:10px 0;}\n.zu-raus{margin-top:6px;}\n\n.zu-auswahl{margin-block:8px 13px;border-block:1px solid var(--line)}\n.zu-auswahl summary{padding:13px 0;cursor:pointer;font-weight:600;line-height:1.35}\n.zu-auswahl .vt-chips{padding-bottom:8px}\n.zu .zu-k header{flex-wrap:wrap;gap:8px 13px}\n.zu .zu-k header>div:first-child{flex:1 1 16rem;min-width:0}\n.zu .zu-r{max-width:100%;margin-left:auto;overflow-wrap:anywhere}\n@media(max-width:520px){\n .zu .zu-r{margin:0;text-align:left;display:flex;align-items:baseline;gap:5px;flex-wrap:wrap}\n .zu .zu-k header{display:grid;grid-template-columns:minmax(0,1fr)}\n}\n";document.head.appendChild(s);})();
+(function(){var s=document.createElement('style');s.textContent="/* Beta 0.99.167 · Zusagen für die neue Saison */\n.zu-zeile{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;}\n.zu-zaehl{display:inline-flex;gap:5px;align-items:baseline;font-size:12.5px;padding:5px 10px;border-radius:99px;border:1px solid var(--line);color:var(--ink2);}\n.zu-zaehl b{font-size:13.5px;color:inherit;font-variant-numeric:tabular-nums;}\n.zu-sum{border-color:#e8741f;}\n.zu-top{border-radius:12px;padding:12px 14px;margin:0 0 14px;background:color-mix(in srgb,#e8741f 9%,transparent);font-size:14px;line-height:1.45;}\n.zu-top ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:4px;}\n.zu-top li.e3 b{color:#c2300c;}\n.zu-lk{font:inherit;text-align:left;background:none;border:0;padding:4px 0;color:inherit;cursor:pointer;min-height:34px;}\n.zu-lk b{font-weight:800;}\n.zu-gr{margin:18px 0 8px;font-size:15px;display:flex;gap:10px;align-items:baseline;}\n.zu-gr small{font-size:13px;font-weight:700;color:var(--ink3);font-variant-numeric:tabular-nums;}\n.zu-k{border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;min-width:0;}\n.zu-k.zu-rot{border-color:#c2300c;box-shadow:inset 3px 0 0 #c2300c;}\n.zu-k.zu-fertig{border-color:#1f8a4c;box-shadow:inset 3px 0 0 #1f8a4c;}\n.zu-k header{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;}\n.zu-k header>div{min-width:0;}\n.zu-k h4{margin:0;font-size:16.5px;line-height:1.25;overflow-wrap:anywhere;}\n.zu-k header p{margin:2px 0 0;font-size:13px;color:var(--ink3);overflow-wrap:anywhere;}\n.zu-r{text-align:right;flex:none;display:grid;}\n.zu-r b{font-size:15px;font-variant-numeric:tabular-nums;}\n.zu-r small{font-size:12px;color:var(--ink3);}\n.zu-hin{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:13.5px;}\n.zu-hin li{padding-left:14px;position:relative;}\n.zu-hin li::before{content:\"\";position:absolute;left:0;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--ink3);}\n.zu-hin li.e3{color:#c2300c;font-weight:700;}\n.zu-hin li.e3::before{background:#c2300c;}\n.zu-hin li.e2{color:#c2570c;}\n.zu-hin li.e2::before{background:#e8741f;}\n.zu-schritte{margin:0;padding:0;list-style:none;display:grid;gap:2px;}\n.zu-schritte li{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px dashed var(--line);font-size:14px;}\n.zu-schritte li:first-child{border-top:0;}\n.zu-hk{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;color:#fff;}\n.zu-hk svg{width:13px;height:13px;}\n.zu-schritte li.ok .zu-hk{background:#1f8a4c;border-color:#1f8a4c;}\n.zu-st{display:grid;min-width:0;flex:1;}\n.zu-st small{font-size:12px;color:var(--ink3);}\n.zu-schritte li:not(.ok) .zu-st b{color:var(--ink2);font-weight:600;}\n.zu-link{font:inherit;font-size:13px;font-weight:600;padding:6px 4px;border:0;background:none;color:var(--ink3);text-decoration:underline;cursor:pointer;min-height:34px;flex:none;}\n.zu-akt{display:flex;flex-wrap:wrap;gap:8px;}\n.zu-dok{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;}\n.zu-wege{display:grid;gap:8px;margin:10px 0;}\n.zu-raus{margin-top:6px;}\n\n.zu-auswahl{margin-block:8px 13px;border-block:1px solid var(--line)}\n.zu-auswahl summary{padding:13px 0;cursor:pointer;font-weight:600;line-height:1.35}\n.zu-auswahl .vt-chips{padding-bottom:8px}\n.zu .zu-k header{flex-wrap:wrap;gap:8px 13px}\n.zu .zu-k header>div:first-child{flex:1 1 16rem;min-width:0}\n.zu .zu-r{max-width:100%;margin-left:auto;overflow-wrap:anywhere}\n@media(max-width:520px){\n .zu .zu-r{margin:0;text-align:left;display:flex;align-items:baseline;gap:5px;flex-wrap:wrap}\n .zu .zu-k header{display:grid;grid-template-columns:minmax(0,1fr)}\n}\n\n.modal:has(.zu-versand){max-width:560px}\n.zu-versand{overflow-wrap:anywhere}\n.zu-versand>small{font-size:13px;color:var(--ink2)}\n.zu-versand .zu-betraege{display:flex;align-items:baseline;gap:5px 13px;flex-wrap:wrap;margin:13px 0 21px;font-variant-numeric:tabular-nums}\n.zu-betraege strong{font-size:18px}\n.zu-betraege span{color:var(--ink2);font-size:14px}\n.zu-versand .btn{min-height:44px}\n.zu-versand .zu-raus{border-top:1px solid var(--line);padding-top:13px}\n.zu-versand .zu-raus .btn{width:100%}\n";document.head.appendChild(s);})();
 /* =====================================================================
    Beta 0.99.177 · Doppelpass: anschauen, blättern, Artikel hineinziehen
    Albert, 28.11.2026: Wer das Heft prüfen soll, muss es ohne Suchen finden und durchblättern können, neben „Freigeben“ steht

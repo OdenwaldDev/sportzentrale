@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1284',v:'0.99.1284',datum:'2027-01-02',titel:'Rechnungen teilen',kurz:'Partner',punkte:[{t:'Brutto und Netto sind leichter zu erkennen. Die App prüft vor dem Teilen, ob dein Konto und der Dialog noch aktiv sind.'}]},
   {id:'0.99.1283',v:'0.99.1283',datum:'2027-01-02',titel:'Zusagen im Blick',kurz:'Partner',punkte:[{t:'Die Filter lassen sich aufklappen. Lange Firmennamen haben mehr Platz und verspätete Antworten überschreiben die aktuelle Auswahl nicht mehr.'}]},
   {id:'0.99.1282',v:'0.99.1282',datum:'2027-01-02',titel:'Schichtpläne exportieren',kurz:'Orga',punkte:[{t:'Wenn ein Schichtplan fehlt, meldet sich die App und stoppt den Export. Auch ein Kontowechsel bricht den Export ab.'}]},
   {id:'0.99.1281',v:'0.99.1281',datum:'2027-01-02',titel:'Freigaben nach der Rückkehr',kurz:'Heute',punkte:[{t:'Die Startseite blendet Freigaben aus, wenn die Sitzung beim Öffnen nicht mehr zum Konto passt.'}]},
