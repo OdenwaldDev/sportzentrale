@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1278',v:'0.99.1278',datum:'2027-01-02',titel:'Deine Woche in Health',kurz:'Health',punkte:[{t:'Tippe auf einen Balken oder wische über die Tage. Schlaf, Ruhepuls und Aktivenergie zeigen gemeinsam den gewählten Tag.'}]},
   {id:'0.99.1277',v:'0.99.1277',datum:'2027-01-02',titel:'Wischen im Feed',kurz:'Run & Pump Club',punkte:[{t:'Du kannst auch über dem Daumen scrollen. Halte ihn gedrückt und ziehe zum gewünschten Emoji.'}]},
   {id:'0.99.1276',v:'0.99.1276',datum:'2027-01-02',titel:'Fotos im Run Club',kurz:'Feed',punkte:[{t:'Wenn ein Bild beschädigt ist, findest du den Beitrag und seine Kommentare weiter unter „Alle“.'}]},
   {id:'0.99.1275',v:'0.99.1275',datum:'2027-01-02',titel:'Shop-Rückvergütung',kurz:'Kommunikation',punkte:[{t:'Die Shop-Finanzen zeigen centgenau, wie viel zur nächsten Stufe fehlt.'}]},

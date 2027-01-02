@@ -841,6 +841,7 @@ function hzVerlauf(uid,active,canStart=true){
   const add=(parent,tag,text)=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el};
   add(box,'h3','Deine letzten 7 Tage');
   add(box,'small',date(days[7])+' bis '+date(days[13])+' · Tagesmittel');
+  const reihen=[];
   for(const [key,label,unit] of [['schlaf_min','Schlaf',''],['ruhepuls','Ruhepuls',' bpm'],['aktiv_kcal','Aktivenergie',' kcal']]){
    const values=days.map(day=>byDay.get(day)?.[key]);
    const prev=values.slice(0,7).filter(Number.isFinite),now=values.slice(7).filter(Number.isFinite);
@@ -864,15 +865,38 @@ function hzVerlauf(uid,active,canStart=true){
    };
    const row=add(box,'div','');row.dataset.messreihe=key;
    add(row,'b',label);add(row,'strong',format(now));
-   const bars=add(row,'span','');
-   bars.setAttribute('role','img');
-   bars.setAttribute('aria-label',label+' · '+values.map((n,i)=>date(days[i])+' '+(Number.isFinite(n)?format([n]):'ohne Messwert')).join(', '));
+   const plot=add(row,'div','');plot.className='hz-tage';
+   const bars=add(plot,'span','');
+   bars.setAttribute('aria-hidden','true');
    const max=Math.max(1,...prev,...now);
    values.forEach((v,i)=>{
     const bar=add(bars,'i','');
     if(Number.isFinite(v))bar.style.height=Math.max(2,Math.round(v/max*28))+'px';
     else bar.className='hz-luecke';
    });
+   const control=add(plot,'input','');
+   control.type='range';control.min='0';control.max='13';control.step='1';control.value='13';
+   control.setAttribute('aria-label',label+' · Tag auswählen');
+   const reading=add(row,'output','');reading.className='hz-tagwert';
+   reading.setAttribute('aria-hidden','true');
+   function markDay(){
+    const i=control.valueAsNumber;
+    const value=Number.isFinite(values[i])?format([values[i]]):'ohne Messwert';
+    const weekday=new Date(days[i]+'T12:00:00Z').toLocaleDateString('de-DE',{weekday:'short',timeZone:'Europe/Berlin'});
+    const text=weekday+' '+date(days[i])+' · '+value;
+    control.setAttribute('aria-valuetext',text);
+    reading.textContent=text;
+    bars.querySelector('[data-auswahl]')?.removeAttribute('data-auswahl');
+    bars.children[i].setAttribute('data-auswahl','');
+   }
+   reihen.push({control,markDay});
+   control.addEventListener('input',()=>{
+    for(const reihe of reihen){
+     if(reihe.control!==control)reihe.control.value=control.value;
+     reihe.markDay();
+    }
+   });
+   markDay();
    add(row,'small','Vorwoche '+format(prev)+' · '+prev.length+'/7');
    add(row,'small',now.length+'/7 Tage');
    if(v&&v.art!=='Vergleichswert'){
