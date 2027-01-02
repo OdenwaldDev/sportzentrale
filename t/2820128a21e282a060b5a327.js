@@ -587,7 +587,7 @@ function stListe(){
   if(!weiter)P.innerHTML=`<div class="st-liste">
     <header class="orgTitel" data-werk="studio"><small>Kommunikation</small><h2>Präsentationen</h2></header>
     ${ST.rechte&&ST.rechte.fehlt?`<div class="note st-warn">${SVI('info')} Das Studio braucht noch die Datenbank-Erweiterung 082. Bis dahin sieht nur der Admin diesen Bereich.</div>`:''}
-    <div class="st-lk"><div class="st-such"><input type="search" id="stSuch" aria-label="Projekt suchen" placeholder="Projekt suchen" value="${stE(ST.filter)}"></div>
+    <div class="st-lk">${ST.projekte?.length||aktiv?`<div class="st-such"><input type="search" id="stSuch" aria-label="Projekt suchen" placeholder="Projekt suchen" value="${stE(ST.filter)}"></div>`:''}
       ${stKann()?`<div class="st-werkzeuge">
         <button type="button" class="btn" data-stneu="deck">${SVI('plus')} Präsentation</button>
         <button type="button" class="btn ghost" id="stMed">${SVI('layers')} Bildpool</button>
@@ -623,7 +623,7 @@ function stListe(){
   };
   const ar=P.querySelector('.st-arch'); if(ar)ar.addEventListener('toggle',()=>{ if(!ar.isConnected)return; if(!aktiv)ST.archivOffen=ar.open; if(ar.open)preview(ar); });
   const im=P.querySelector('#stImp'); if(im)P.querySelector('#stDatei').onclick=()=>im.click(); if(im)im.onchange=()=>stImportDateien([...im.files]);
-  const alle=P.querySelector('#stAlle'); if(alle)alle.onclick=()=>{ ST.filter=ST.bfilter=''; stListe(); P.querySelector('#stSuch').focus(); };
+  const alle=P.querySelector('#stAlle'); if(alle)alle.onclick=()=>{ ST.filter=ST.bfilter=''; stListe(); P.querySelector('#stSuch')?.focus(); };
   const md=P.querySelector('#stMed'); if(md)md.onclick=()=>stListenPool(md);
   const pe=P.querySelector('#stPers'); if(pe)pe.onclick=()=>stPersonen();
   preview(P.querySelector('.st-liste > .st-pks'));
