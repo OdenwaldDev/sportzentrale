@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1275', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1276', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21468,6 +21468,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1276',v:'0.99.1276',datum:'2027-01-02',titel:'Fotos im Run Club',kurz:'Feed',punkte:[{t:'Wenn ein Bild beschädigt ist, findest du den Beitrag und seine Kommentare weiter unter „Alle“.'}]},
   {id:'0.99.1275',v:'0.99.1275',datum:'2027-01-02',titel:'Shop-Rückvergütung',kurz:'Kommunikation',punkte:[{t:'Die Shop-Finanzen zeigen centgenau, wie viel zur nächsten Stufe fehlt.'}]},
   {id:'0.99.1274',v:'0.99.1274',datum:'2027-01-02',titel:'Shop-Finanzen',kurz:'Kommunikation',punkte:[{t:'Beim Wechsel des Zeitraums bleiben die neuesten Zahlen im Blick. Unvollständige Abfragen kannst du erneut laden.'}]},
   {id:'0.99.1273',v:'0.99.1273',datum:'2027-01-02',titel:'Merchandise',kurz:'Kommunikation',punkte:[{t:'Du erkennst, ob noch kein Drop angelegt ist oder der Abruf fehlgeschlagen ist. Bei einem Fehler kannst du direkt neu laden.'}]},
@@ -89413,11 +89414,25 @@ const P696Spiel = (() => {
       if(misch||!teile.length)box.replaceChildren();
       else for(const child of [...box.children])if(!child.hasAttribute('data-post'))child.remove();
       if(misch||teile.length)mischen(misch||box,teile,sichtbar);
-      if(!teile.length&&!feed?.querySelector(misch?'.p696sp-ev':'.bonus')){
+      const fotos=s.filter==='fotos';
+      function leerstand(){
+        if(!aktuell()||box.querySelector('[data-post],[role="status"]')||feed?.querySelector(misch?'.p696sp-ev':'.bonus'))return;
         const empty=document.createElement('p');empty.setAttribute('role','status');
-        empty.textContent=s.filter==='fotos'?'Noch keine Fotos.':'Noch keine Beiträge. Teile das erste Foto mit deiner Runde.';
+        empty.textContent=fotos?'Noch keine Fotos.':'Noch keine Beiträge. Teile das erste Foto mit deiner Runde.';
         box.append(empty);
       }
+      // Eine gültige Daten-URL garantiert noch kein lesbares Foto. Im Gesamtfeed
+      // bleiben Bildtext und Diskussion erhalten, im Fotofilter nur echte Bilder.
+      for(const img of (misch||box).querySelectorAll(':scope > [data-post] > img')){
+        const post=img.parentElement;
+        img.onerror=()=>{
+          if(!aktuell()||!img.isConnected||img.parentElement!==post)return;
+          if(fotos){post.remove();leerstand();}
+          else img.remove();
+        };
+        if(img.complete&&!img.naturalWidth)img.onerror();
+      }
+      if(!teile.length)leerstand();
       feedZaehler(dlg,d,s,r.posts);
     }
     box.onclick=async e=>{

@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1276',v:'0.99.1276',datum:'2027-01-02',titel:'Fotos im Run Club',kurz:'Feed',punkte:[{t:'Wenn ein Bild beschädigt ist, findest du den Beitrag und seine Kommentare weiter unter „Alle“.'}]},
   {id:'0.99.1275',v:'0.99.1275',datum:'2027-01-02',titel:'Shop-Rückvergütung',kurz:'Kommunikation',punkte:[{t:'Die Shop-Finanzen zeigen centgenau, wie viel zur nächsten Stufe fehlt.'}]},
   {id:'0.99.1274',v:'0.99.1274',datum:'2027-01-02',titel:'Shop-Finanzen',kurz:'Kommunikation',punkte:[{t:'Beim Wechsel des Zeitraums bleiben die neuesten Zahlen im Blick. Unvollständige Abfragen kannst du erneut laden.'}]},
   {id:'0.99.1273',v:'0.99.1273',datum:'2027-01-02',titel:'Merchandise',kurz:'Kommunikation',punkte:[{t:'Du erkennst, ob noch kein Drop angelegt ist oder der Abruf fehlgeschlagen ist. Bei einem Fehler kannst du direkt neu laden.'}]},

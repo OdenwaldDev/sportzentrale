@@ -2,11 +2,25 @@
       if(misch||!teile.length)box.replaceChildren();
       else for(const child of [...box.children])if(!child.hasAttribute('data-post'))child.remove();
       if(misch||teile.length)mischen(misch||box,teile,sichtbar);
-      if(!teile.length&&!feed?.querySelector(misch?'.p696sp-ev':'.bonus')){
+      const fotos=s.filter==='fotos';
+      function leerstand(){
+        if(!aktuell()||box.querySelector('[data-post],[role="status"]')||feed?.querySelector(misch?'.p696sp-ev':'.bonus'))return;
         const empty=document.createElement('p');empty.setAttribute('role','status');
-        empty.textContent=s.filter==='fotos'?'Noch keine Fotos.':'Noch keine Beiträge. Teile das erste Foto mit deiner Runde.';
+        empty.textContent=fotos?'Noch keine Fotos.':'Noch keine Beiträge. Teile das erste Foto mit deiner Runde.';
         box.append(empty);
       }
+      // Eine gültige Daten-URL garantiert noch kein lesbares Foto. Im Gesamtfeed
+      // bleiben Bildtext und Diskussion erhalten, im Fotofilter nur echte Bilder.
+      for(const img of (misch||box).querySelectorAll(':scope > [data-post] > img')){
+        const post=img.parentElement;
+        img.onerror=()=>{
+          if(!aktuell()||!img.isConnected||img.parentElement!==post)return;
+          if(fotos){post.remove();leerstand();}
+          else img.remove();
+        };
+        if(img.complete&&!img.naturalWidth)img.onerror();
+      }
+      if(!teile.length)leerstand();
       feedZaehler(dlg,d,s,r.posts);
     }
     box.onclick=async e=>{
