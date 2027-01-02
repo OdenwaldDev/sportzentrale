@@ -137,16 +137,16 @@ function sc2ScoutBox(){
   let el=document.getElementById('sc2Box'); if(!el){ el=document.createElement('div'); el.id='sc2Box'; const s=document.getElementById('rdStrip'); if(s)s.after(el); else P.prepend(el); }
   const unread=sc2Offen(),visible=unread.slice(0,6),owner=SVU.id,F=[...SC2.follow].map(trP).filter(Boolean), J=SC2.jobs.slice(0,6);
   sc2Ablauf(unread);
-  const last=pid=>SC2.meld.find(m=>m.player_id===pid&&m.art==='scout_update');
+  const last=pid=>SC2.meld.find(m=>m.user_id===owner&&m.player_id===pid&&m.art==='scout_update');
   el.innerHTML=`${unread.length?`<div class="card sc2meld"><div class="svc-h"><h3>${SVI('bell')} Neu für dich <span class="pill on">${unread.length}</span></h3>${visible.some(m=>!sc2Aufgabe(m))?'<button class="btn ghost sm" id="sc2Read" aria-label="Sichtbare Hinweise als gelesen markieren">Hinweise gelesen</button>':''}</div>
-      ${visible.map(m=>`<div class="sc2m" data-m="${m.id}"><b>${svEsc(m.titel)}</b><span>${svEsc(m.text||'')}</span><small>${new Date(m.created_at).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small></div>`).join('')}</div>`:''}
+      ${visible.map(m=>`<button type="button" class="sc2m" data-m="${m.id}"><b>${svEsc(m.titel)}</b><span>${svEsc(m.text||'')}</span><small>${new Date(m.created_at).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small></button>`).join('')}</div>`:''}
     <div class="vrgrid"><div class="card"><div class="svc-h"><h3>${SVI('eye')} Beobachtet <small>${F.length}</small></h3></div>
-      ${F.length?F.map(p=>{ const m=last(p.id), c=p.cur||{}; return `<div class="sc2f" data-sc2open="${svEsc(p.id)}"><span class="tra-av">${avaHtml(p)}</span><div><b>${svEsc(p.name)}</b><span>${svEsc(m?m.text:(c.spiele!=null?`${c.tore||0} Tore in ${c.spiele} Spielen · ${c.club||p.club}`:p.club||''))}</span></div></div>`; }).join('')
-        :'<div class="note">Noch niemand. Tipp bei einem Spieler auf 🔔, dann kommt nach jedem Spieltag ein kurzes Update, wie er performt.</div>'}</div>
+      ${F.length?F.map(p=>{ const m=last(p.id), c=p.cur||{}; return `<button type="button" class="sc2f" data-sc2open="${svEsc(p.id)}"><span class="tra-av">${avaHtml(p)}</span><span><b>${svEsc(p.name)}</b><span>${svEsc(m?m.text:(c.spiele!=null?`${c.tore||0} Tore in ${c.spiele} Spielen · ${c.club||p.club}`:p.club||''))}</span></span></button>`; }).join('')
+        :'<div class="note">Aktiviere die Glocke im Spielerprofil für Updates nach jedem Spieltag.</div>'}</div>
     <div class="card"><div class="svc-h"><h3>${SVI('search')} KI-Aufträge</h3><button class="btn sm" id="sc2New">${SVI('plus')} Neuer Auftrag</button></div>
-      ${J.length?J.map(j=>`<div class="sc2j s-${j.status}" data-job="${j.id}"><b>${svEsc(j.titel||'Auftrag')}</b><span>${{wartet:'⏳ wartet',laeuft:'⚙️ läuft …',fertig:'✓ fertig',fehler:'⚠️ '+svEsc(j.fehler||'Fehler')}[j.status]} · ${new Date(j.created_at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}</span></div>`).join('')
-        :'<div class="note">„Scout mir den Spieler X“ oder „Wir brauchen einen Torwart“, die Suche läuft im Hintergrund, du bekommst eine Meldung, sobald sie fertig ist.</div>'}
-      <div class="btnrow" style="margin-top:10px"><button class="btn ghost sm" id="sc2Exp">${SVI('download')} Scouting-Bericht (PDF/Excel)</button></div></div></div>`;
+      ${J.length?J.map(j=>`<button type="button" class="sc2j s-${j.status}" data-job="${j.id}"><b>${svEsc(j.titel||'Auftrag')}</b><span>${{wartet:'Wartet',laeuft:'Läuft',fertig:'Fertig',fehler:'Fehler · '+svEsc(j.fehler||'Fehler')}[j.status]} · ${new Date(j.created_at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}</span></button>`).join('')
+        :'<div class="note">Suche nach Spielern oder Positionen. Wir melden uns bei Treffern.</div>'}
+      <div class="btnrow" style="margin-top:10px"><button class="btn ghost sm" id="sc2Exp" aria-label="Scouting-Bericht als PDF oder Excel exportieren">${SVI('download')} Bericht exportieren</button></div></div></div>`;
   const rd=document.getElementById('sc2Read');
   if(rd)rd.onclick=async()=>{
     if(rd.disabled||!rd.isConnected)return;
@@ -164,10 +164,11 @@ function sc2ScoutBox(){
     else return typeof svMeldungZeigen==='function'&&svMeldungZeigen([m.id]);
     void sc2Quittieren(owner,[m]);
   });
-  el.querySelectorAll('[data-sc2open]').forEach(x=>x.onclick=()=>openModal(x.dataset.sc2open));
-  el.querySelectorAll('[data-job]').forEach(x=>x.onclick=()=>sc2JobView(x.dataset.job));
-  document.getElementById('sc2New').onclick=()=>sc2JobNew();
-  document.getElementById('sc2Exp').onclick=()=>sxExport('scouting');
+  const aktuell=element=>element.isConnected&&owner===SVU?.id&&canScout();
+  el.querySelectorAll('[data-sc2open]').forEach(x=>x.onclick=()=>aktuell(x)&&openModal(x.dataset.sc2open));
+  el.querySelectorAll('[data-job]').forEach(x=>x.onclick=()=>aktuell(x)&&sc2JobView(x.dataset.job));
+  document.getElementById('sc2New').onclick=e=>aktuell(e.currentTarget)&&sc2JobNew();
+  document.getElementById('sc2Exp').onclick=e=>aktuell(e.currentTarget)&&sxExport('scouting');
 }
 function sc2HomeCard(){
   const host=document.getElementById('vrHome')||document.getElementById('svAct');
