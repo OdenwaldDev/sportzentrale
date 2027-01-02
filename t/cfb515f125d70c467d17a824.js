@@ -1295,8 +1295,10 @@ function fiUmfrage(d,kopf){
     FI.am=0;
     const beginn=Date.parse(daten[art]?.beginn);
     const passt=w=>Number.isFinite(beginn)&&Date.parse(w?.[art]?.beginn)===beginn&&w[art].dabei===dabei&&
-      (!slot||w[art].slot===slot)&&w[art].status!=='abgesagt'&&!(art==='athletik'&&dabei&&w[art].verstanden===false);
+      (!slot||w[art].slot===slot)&&w[art].status!=='abgesagt'&&
+      (art!=='athletik'||(dabei?w[art].verstanden===true&&['platz','warteliste'].includes(w[art].stand):w[art].stand==='nein'));
     box.querySelectorAll('button').forEach(x=>x.disabled=true);
+    if(art==='athletik')box.querySelector('.fi-kalender')?.remove();
     feedback.textContent=nurLesen?'Antwort wird geprüft …':'Wird gespeichert …';
     try{
       let w;
@@ -1311,7 +1313,6 @@ function fiUmfrage(d,kopf){
         feedback.textContent='Antwort wird geprüft …';
         leseFehler=true;
         const stand=await terminRpc('fitinn_stand',{},5000);
-        leseFehler=false;
         if(!aktuell()||fiJugend())return;
         if(stand?.darf===false||stand?.ok&&(!stand.teilnahme?.id||stand.teilnahme.id!==d.teilnahme?.id)){
           veraltet=true;
@@ -1324,6 +1325,8 @@ function fiUmfrage(d,kopf){
         }
         if(!stand?.ok||!stand.darf||!stand.terminwahl)throw Error('Teilnahme prüfen');
         w=stand.terminwahl;
+        if(art==='athletik'&&(!w.athletik||!Number.isFinite(Date.parse(w.athletik.beginn))))throw Error('Kursstatus fehlt');
+        leseFehler=false;
         w=fiEigeneTermine(stand.teilnahme,w);
         daten=w;
         if(Date.parse(daten[art]?.beginn)!==beginn){

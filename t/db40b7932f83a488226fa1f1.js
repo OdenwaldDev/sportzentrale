@@ -9,6 +9,8 @@
       if(aktuell()&&!fiJugend()){
         feedback.textContent='Antwort nicht bestätigt. Bitte prüfe deine Auswahl erneut.';
         if(leseFehler){
+          // Bis zur Rücklese ist weder der alte Platz noch die neue Antwort sicher.
+          if(art==='athletik')daten={...daten,athletik:{...daten.athletik,dabei:null,stand:'offen',fehlt:true,rang:null,verstanden:false}};
           const b=document.createElement('button');
           b.type='button';
           b.className='btn ghost';
