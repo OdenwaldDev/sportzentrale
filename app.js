@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1298', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1299', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21496,6 +21496,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1299',v:'0.99.1299',datum:'2027-01-02',titel:'Karte erneut prüfen',kurz:'Free Run',punkte:[{t:'Kurz offline gewesen? Öffne Free Run in derselben Sitzung erneut und tippe auf „Karte erneut prüfen“. Dein Lauf ist schon gespeichert.'}]},
   {id:'0.99.1298',v:'0.99.1298',datum:'2027-01-02',titel:'Zwölf Icons pro Serie',kurz:'Mörlini',punkte:[{t:'Die beiden Icon-Serien sind komplett. An Aktionstagen gibt es für einen gültigen Lauf eine Sonderkarte ohne Losglück.'}]},
   {id:'0.99.1297',v:'0.99.1297',datum:'2027-01-02',titel:'Mörlini',kurz:'Zwölf Plätze pro Serie',punkte:[{t:'Vom Cover direkt zu neuen Karten. Im Run Club sammelst du nach Jahreszeit, im Pump Club findest du Kraft und Ausdauer. Icons entdeckst du in beiden Heften.'}]},
   {id:'0.99.1296',v:'0.99.1296',datum:'2027-01-02',titel:'Spielerfreigaben',kurz:'Hinweise',punkte:[{t:'Beim Öffnen und bei Netzrückkehr räumt die App erledigte Einzelhinweise zu Spieleranfragen auf.'}]},
@@ -95518,7 +95519,34 @@ const P696 = (() => {
       }
     }
   }
+  // Nur im Arbeitsspeicher der laufenden Sitzung. Keine Route, kein erneuter Versand ohne Tipp.
+  const offeneLaufkarten=new Map();
+  function merkeLaufkarte(uid,junior,payload){
+    const tag=uid+'|'+junior+'|'+new Date(payload.p_start).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin'});
+    const alt=offeneLaufkarten.get(tag);
+    if(alt)clearTimeout(alt.timer);
+    const eintrag={uid,junior,payload,tag};
+    eintrag.timer=setTimeout(()=>entferneLaufkarte(eintrag),Math.max(0,Date.parse(payload.p_start)+86400000-Date.now()));
+    offeneLaufkarten.set(tag,eintrag);
+    return eintrag;
+  }
+  function entferneLaufkarte(eintrag){
+    if(offeneLaufkarten.get(eintrag.tag)!==eintrag)return;
+    clearTimeout(eintrag.timer);offeneLaufkarten.delete(eintrag.tag);
+  }
+  function offeneLaufkarte(uid,junior,history){
+    for(const entry of offeneLaufkarten.values()){
+      if(entry.uid!==uid||entry.junior!==junior)continue;
+      const at=Date.parse(entry.payload.p_start);
+      if(Date.now()-at>=86400000||!history.some(row=>row.at===at&&row.s===entry.payload.p_sekunden)){
+        entferneLaufkarte(entry);continue;
+      }
+      return entry;
+    }
+    return null;
+  }
   async function logout(uid){
+    for(const entry of offeneLaufkarten.values())if(!uid||entry.uid===uid)entferneLaufkarte(entry);
     geraetSpaeter=null;if(typeof P696Zubehoer!=='undefined')P696Zubehoer.reset();
     if(typeof P696Einladung!=='undefined')P696Einladung.reset();
     freeDialog?.close();
@@ -95883,13 +95911,14 @@ const P696 = (() => {
     // Junior Free Run stays a stopwatch. Only a voluntary distance suggestion
     // lives in this dialog, never a route or an automatic challenge entry.
     let jrGps=null,jrMeters=0,jrEvidence=0,jrStatus='';
-    let pendingCard=null;
-    async function claimJuniorCard(){
-      const controller=new AbortController(),payload=pendingCard;
+    const pendingCard=()=>superview?null:offeneLaufkarte(uid,junior,history);
+    async function claimRunCard(entry){
+      const controller=new AbortController(),payload=entry.payload;
       let timeout;
       const send=async()=>{
         const client=window.SVBC.sb,session=(await client.auth.getSession()).data?.session;
         if(!valid()||controller.signal.aborted||session?.user?.id!==uid||!session.access_token||
+          offeneLaufkarten.get(entry.tag)!==entry||
           (junior&&(typeof jkSportBerechtigt!=='function'||!jkSportBerechtigt(uid))))return null;
         const {data,error}=await client.rpc(festTag(Date.parse(payload.p_start))?'ml_festlauf':'j696_sonderlauf',payload)
           .setHeader('Authorization','Bearer '+session.access_token).abortSignal(controller.signal);
@@ -95900,7 +95929,7 @@ const P696 = (() => {
           timeout=setTimeout(()=>{controller.abort();resolve(null)},6000);
         })]);
         if(typeof ok==='boolean'){
-          pendingCard=null;
+          entferneLaufkarte(entry);
           return ok?'Sonderkarte im Mörlini.':'Keine Sonderkarte für diesen Lauf.';
         }
       }catch{}finally{clearTimeout(timeout)}
@@ -96357,8 +96386,8 @@ const P696 = (() => {
       const primary=saved?action('resultView','Lauf ansehen',true):launch;
       const more=(saved?action('prepareNext','Nächster Lauf'):hasResult?action('lastResult','Zum letzten Ergebnis'):'')+(!junior&&!saved?action('health','Health öffnen'):'')+options;
       area.innerHTML='<div class="rc-run-launch">'+primary+laufMenue(more,'fr-settings',settingsOpen)+'</div>'+(saved?'':'<p class="fr-tip">'+tip+'</p>')+goalProgress()+
-        (junior&&saved?'<section class="jr-finish"><strong>'+freeKm(finishedRun.m)+' km</strong><span>'+clock(finishedRun.s)+' · '+pace(finishedRun.m,finishedRun.s)+' /km</span>'+(pendingCard?action('retryCard','Karte erneut prüfen'):'')+(canOffer(finishedRun)?action('juniorTeam','Für die Challenge prüfen'):'')+'</section>':'')+
-        (!junior&&saved&&pendingCard?action('retryCard','Karte erneut prüfen'):'')+
+        (junior&&saved?'<section class="jr-finish"><strong>'+freeKm(finishedRun.m)+' km</strong><span>'+clock(finishedRun.s)+' · '+pace(finishedRun.m,finishedRun.s)+' /km</span>'+(canOffer(finishedRun)?action('juniorTeam','Für die Challenge prüfen'):'')+'</section>':'')+
+        (pendingCard()?action('retryCard','Karte erneut prüfen'):'')+
         (!junior&&!saved?'<div data-heart></div>':'')+
         (!junior&&records?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers fr-records">'+records+'</div><p>Ab 5 km · durchgehende GPS-Strecken inklusive Pausen</p>':'')+
         (recent.length?'<h3 data-run-history tabindex="-1">Deine Entwicklung</h3>'+freeWeekChart()+freeMonths(history,Date.now())+(history.length>1&&history.length!==freeWeek(history,Date.now()).count||history.length>3?'<p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+' Läufe'+(recent.length<history.length?' · Letzte 3':'')+'</p>':'')+recent.map((x,index)=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+freeKm(x.m)+' km</b>'+'<div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+(pace(x.m,x.s)==='–'?'':' · '+pace(x.m,x.s)+' min/km')+'</summary>'+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>'<span class="fr-feeling">'+y+'</span>').join('')+'<p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
@@ -96531,8 +96560,15 @@ const P696 = (() => {
           }
           return;
         }
-        if(cmd==='retryCard'&&pendingCard&&finishedRun){
-          const result=await claimJuniorCard();
+        if(cmd==='retryCard'){
+          const entry=superview?null:offeneLaufkarte(uid,junior,readFreeHistory());
+          if(!entry){show();return}
+          if(junior){
+            const allowed=typeof juniorGpsSession==='function'&&await juniorGpsSession(uid,valid,()=>{}).allowed();
+            if(!valid())return;
+            if(!allowed){say('GPS-Freigabe gerade nicht bestätigt. Bitte später erneut prüfen.');return}
+          }
+          const result=await claimRunCard(entry);
           if(valid()){show();say(result)}
           return;
         }
@@ -96628,7 +96664,7 @@ const P696 = (() => {
         if(cmd==='syncOn'&&await ask('Ich willige ein, dass meine jeweils schnellste Zeit über 1, 5 und 10 km sowie der Zeitpunkt meiner Zustimmung im Konto gespeichert werden. Nur für mich, jederzeit hier löschbar.'))await reconcileBest('aktivieren');
         if(cmd==='syncOff'&&await ask('Kontozeiten löschen und Abgleich auf allen Geräten beenden? Lokale Läufe bleiben erhalten.'))await reconcileBest('loeschen');
         if(cmd==='syncRetry')await reconcileBest();
-        if(cmd==='clear'&&await ask('Alle freien Läufe auf diesem Gerät löschen?')){localStorage.removeItem(key);history=[];finishCard=null;finishedRun=null;preparingNext=false;show()}
+        if(cmd==='clear'&&await ask('Alle freien Läufe auf diesem Gerät löschen?')){localStorage.removeItem(key);history=[];for(const entry of offeneLaufkarten.values())if(entry.uid===uid)entferneLaufkarte(entry);finishCard=null;finishedRun=null;preparingNext=false;show()}
         if(!junior&&cmd==='invite'){
           const person=social.querySelector('select').value,t=new Date(social.querySelector('input').value);
           const status=social.querySelector('p[aria-live]');
@@ -96684,7 +96720,7 @@ const P696 = (() => {
         }
         if(cmd==='go'||cmd==='switchRun'){
           if(junior){
-            draftMeters=0;jrEvidence=0;pendingCard=null;splits=[];started=Date.now();saveTimer();
+            draftMeters=0;jrEvidence=0;splits=[];started=Date.now();saveTimer();
             if(area.querySelector('[name=juniorGps]')?.checked)void startJuniorGps(jrGps);
             else stopJuniorGps();
           }
@@ -96734,9 +96770,9 @@ const P696 = (() => {
             throw Error('Speichern fehlgeschlagen. Lass den Lauf offen und prüfe den Gerätespeicher.');
           }
           history=next;finishedRun=item;
-          pendingCard=(junior?jrEvidence>0:!superview&&festTag(item.at))&&area.querySelector('[name=jrCard]')?.checked
+          const payload=(junior?jrEvidence>0:!superview&&festTag(item.at))&&area.querySelector('[name=jrCard]')?.checked
             ?{p_start:new Date(item.at).toISOString(),p_meter:junior?jrEvidence:Math.round(m),p_sekunden:s}:null;
-          const award=pendingCard?await claimJuniorCard():'';
+          const award=payload?await claimRunCard(merkeLaufkarte(uid,junior,payload)):'';
           if(!valid())return;
           if(!junior){
             const card=finishCard={item,punkte:r.data.punkte.slice(),review:pulseReview(r,s)};
