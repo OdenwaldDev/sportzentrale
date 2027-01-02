@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1259', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1260', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21463,6 +21463,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1260',v:'0.99.1260',datum:'2027-01-02',titel:'Kader und Kandidaten',kurz:'Scouting',punkte:[{t:'Bei einer leeren Auswahl kannst du die Filter zurücksetzen oder aus der Kandidatenliste direkt Spieler entdecken.'}]},
   {id:'0.99.1259',v:'0.99.1259',datum:'2027-01-02',titel:'Kaderprofil',kurz:'Kader',punkte:[{t:'Die Suche bleibt auch ohne Kaderdaten verfügbar. Unbekannte Fußangaben lösen keine Linksfuß-Warnung mehr aus.'}]},
   {id:'0.99.1258',v:'0.99.1258',datum:'2027-01-02',titel:'Eigene Jugend',kurz:'Kader',punkte:[{t:'Die Übernahme verwendet die gewählte Mannschaft. Bei Ladefehlern kannst du es erneut versuchen.'}]},
   {id:'0.99.1257',v:'0.99.1257',datum:'2027-01-02',titel:'Laufnachweise',kurz:'Run Club',punkte:[{t:'Nach dem Zurückgehen oder Kontowechsel öffnet sich kein verspätet geladenes Bild.'}]},
@@ -26997,11 +26998,11 @@ function k1Uebersicht(){
   alle.sort((a,b)=>{ const x=val(a),y=val(b); return (x<y?-1:x>y?1:0)*d||a.name.localeCompare(b.name,'de'); });
   const th=(key,l)=>`<th><button type="button" class="k1-sort${k===key?' on':''}" data-k1o="${key}">${l}${k===key?(d<0?' ↓':' ↑'):''}</button></th>`;
   const opt=(o,cur)=>Object.entries(o).map(([x,l])=>`<option value="${x}"${x===cur?' selected':''}>${k1E(l)}</option>`).join('');
-  P.innerHTML=`${k1Kopf('Kaderübersicht',`Erste und Zweite in einer sportlichen Sicht · Planung ${k1SL(k1Nx())}`)}
+  P.innerHTML=`${k1Kopf('Kaderübersicht',`Planung ${k1SL(k1Nx())}`)}
     <div class="k1-leiste"><div class="k1-seg">${[['beide','Beide'],['1','1. Mannschaft'],['2','2. Mannschaft']].map(([x,l])=>`<button type="button" class="${f.team===x?'on':''}" data-k1f="team" data-v="${x}">${l}</button>`).join('')}</div>
       <label>Position <select data-k1fs="pos"><option value="">alle</option>${V1K.POS.map(x=>`<option${f.pos===x?' selected':''}>${x}</option>`).join('')}</select></label>
       <label>Status <select data-k1fs="status"><option value="">alle</option>${opt(K1_STATUS,f.status)}</select></label></div>
-    <div class="card"><div class="k1-tw"><table class="k1-t k1-ue"><thead><tr>${th('name','Spieler')}${th('team','Mannschaft')}${th('pos','Position')}${th('ca','Stärke')}${th('p24','24M')}${th('sicherheit','Sicherheit')}<th>Rolle</th><th>Status</th></tr></thead><tbody>
+    ${alle.length?`<div class="card"><div class="k1-tw"><table class="k1-t k1-ue"><thead><tr>${th('name','Spieler')}${th('team','Mannschaft')}${th('pos','Position')}${th('ca','Stärke')}${th('p24','24M')}${th('sicherheit','Sicherheit')}<th>Rolle</th><th>Status</th></tr></thead><tbody>
       ${alle.map(s=>`<tr data-id="${k1E(s.id)}"><td><span class="lnk" data-svp="${k1E(s.id)}">${k1E(s.name)}</span></td><td>${s.jetzt?s.jetzt+'.':'neu'}${s.team&&s.team!==s.jetzt?` → ${s.team}.`:''}</td>
         <td>${k1E(s.pos||'?')}${s.pos2.length?`<small> / ${k1E(s.pos2.join(', '))}</small>`:''}</td><td><b>${s.ca??'?'}</b></td><td>${s.p24??''}</td><td><span class="v1-c s-${k1E(s.sicherheit)}">${k1E(s.sicherheit||'?')}</span></td>
         <td><select data-k1s="rolle"${k1Schreib()?'':' disabled'}>${opt(K1_ROLLE,s.rolle||'offen')}</select></td><td><select data-k1s="status"${k1Schreib()?'':' disabled'}>${opt(K1_STATUS,s.status||'offen')}</select>
@@ -27011,7 +27012,12 @@ function k1Uebersicht(){
         <p><b>Stärke</b> sagt, in welcher Liga der Spieler ein typischer Stammspieler wäre: ${V1_ANKER.slice(0,6).map(([n,l])=>n+' '+l).join(', ')}.</p>
         <p><b>24M</b> ist unsere vorsichtige Erwartung, wo er in 24 Monaten steht, aus Verlauf, Alter und Perspektive.</p>
         <p><b>Sicherheit</b> sagt, wie belastbar die Zahl ist: hoch bei vielen Einsätzen und stimmigem Bild, niedrig bei wenig Daten. Sie sagt nichts darüber, ob ein Spieler gut ist.</p>
-        <p>Im Spielerprofil steht daneben noch der MScore auf der Karte. Das ist der ältere Wert mit anderer Skala, deshalb weichen die Zahlen ab. Für Kaderplanung und Top-Elf zählt die Stärke.</p></details></div>`;
+        <p>Im Spielerprofil steht daneben noch der MScore auf der Karte. Das ist der ältere Wert mit anderer Skala, deshalb weichen die Zahlen ab. Für Kaderplanung und Top-Elf zählt die Stärke.</p></details></div>`:`<div class="card" role="status">${f.team!=='beide'||f.pos||f.status?'Keine Treffer für diese Auswahl. <button class="btn sm ghost" type="button" data-k1reset>Filter zurücksetzen</button>':'Keine Spieler im Kader.'}</div>`}`;
+  P.querySelector('[data-k1reset]')?.addEventListener('click',()=>{
+    Object.assign(K1.f,{team:'beide',pos:'',status:''});
+    k1Uebersicht();
+    P.querySelector('[data-k1f].on')?.focus();
+  });
   P.querySelectorAll('[data-svp]').forEach(x=>x.onclick=()=>openModal(x.dataset.svp));
   P.querySelectorAll('[data-k1o]').forEach(b=>b.onclick=()=>{ const key=b.dataset.k1o; if(K1.sort.k===key)K1.sort.d*=-1; else { K1.sort.k=key; K1.sort.d=key==='name'||key==='team'||key==='pos'?1:-1; } k1Uebersicht(); });
   P.querySelectorAll('[data-k1f]').forEach(b=>b.onclick=()=>{ K1.f[b.dataset.k1f]=b.dataset.v; k1Uebersicht(); });
@@ -27281,15 +27287,21 @@ function s1Kandidaten(){
   let ohne=[]; try{ ohne=(typeof kandList==='function'?kandList():[]).filter(p=>!imBk.has(p.id)).slice(0,40); }catch(e){}
   const offenB=(SV4.bed||[]).filter(b=>S1_AKTIV.includes(b.status));
   const bOpt=p=>{ const pass=offenB.filter(b=>V1K.passung({pos:p.pos,pos2:p.pos2||[]},s1Pos(b))>=.5); return (pass.length?pass:offenB).map(b=>`<option value="${k1E(b.id)}">${k1E(b.titel)}</option>`).join(''); };
-  P.innerHTML=`${k1Kopf('Kandidaten','Vom Kandidaten über Kontakt und Gespräch zur Entscheidung. Interesse und Machbarkeit sind Fakten, keine Stärke.')}
-    <div class="k1-leiste"><label>Bedarf <select data-s1kb><option value="">alle</option>${(SV4.bed||[]).filter(b=>S1_AKTIV.includes(b.status)||b.id===S1.kb).map(b=>`<option value="${k1E(b.id)}"${b.id===S1.kb?' selected':''}>${k1E(b.titel)}</option>`).join('')}</select></label></div>
-    ${!alle.length?'<p class="note">Keine Kandidaten in dieser Auswahl. In der Gruppenliga zeigen wir nur Vereine aus Bergstraße und Odenwald. Bisherige Notizen bleiben gespeichert. Neue Kandidaten findest du in der Spielersuche.</p>':''}
-    <div class="s1-pipe">${Object.entries(S1_STUFE).map(([st,l])=>{ const L=akt.filter(k=>(k.stufe||'kandidat')===st); return `<div class="s1-sp"><h4><span>${l}</span><span>${L.length}</span></h4>${L.map(card).join('')}</div>`; }).join('')}</div>
+  P.innerHTML=`${k1Kopf('Kandidaten','Kontakt, Gespräch und Entscheidung')}
+    ${offenB.length||S1.kb?`<div class="k1-leiste"><label>Bedarf <select data-s1kb><option value="">alle</option>${(SV4.bed||[]).filter(b=>S1_AKTIV.includes(b.status)||b.id===S1.kb).map(b=>`<option value="${k1E(b.id)}"${b.id===S1.kb?' selected':''}>${k1E(b.titel)}</option>`).join('')}</select></label></div>`:''}
+    ${!alle.length?`<div class="card" role="status">${S1.kb?'Keine Kandidaten für diesen Bedarf.':'Noch keine Kandidaten.'} <button type="button" class="btn sm ghost" data-s1weiter>${S1.kb?'Alle anzeigen':'Spieler entdecken'}</button></div>`:''}
+    ${akt.length?`<div class="s1-pipe">${Object.entries(S1_STUFE).map(([st,l])=>{ const L=akt.filter(k=>(k.stufe||'kandidat')===st); return `<div class="s1-sp"><h4><span>${l}</span><span>${L.length}</span></h4>${L.map(card).join('')}</div>`; }).join('')}</div>`:''}
     ${ohne.length&&offenB.length?`<div class="card"><h3 class="trh">${SVI('users')} Kandidaten ohne Bedarf <small>${ohne.length}</small></h3><p class="note small">Aus der bisherigen Kandidatenliste. Einem Bedarf zuordnen, damit Fit und Empfehlung greifen.</p>
       ${ohne.map(p=>`<div class="k1-oe"><span class="lnk" data-svp="${k1E(p.id)}">${k1E(p.name)}</span><small>${k1E(svPosTxt(p)||'')}</small><select data-s1zu="${k1E(p.id)}">${bOpt(p)}</select><button class="btn sm ghost" type="button" data-s1zuok="${k1E(p.id)}">Zuordnen</button></div>`).join('')}</div>`:''}
     ${abg.length?`<details class="card"${S1.kAbg?' open':''} data-s1abg><summary><h3 class="trh">${SVI('check')} Abgeschlossen <small>${abg.length}</small></h3></summary>${abg.map(card).join('')}</details>`:''}`;
   P.querySelectorAll('[data-svp]').forEach(x=>x.onclick=()=>openModal(x.dataset.svp));
-  P.querySelector('[data-s1kb]').onchange=e=>{ S1.kb=e.target.value; s1Kandidaten(); };
+  P.querySelector('[data-s1kb]')?.addEventListener('change',e=>{ S1.kb=e.target.value; s1Kandidaten(); });
+  P.querySelector('[data-s1weiter]')?.addEventListener('click',()=>{
+    if(!k1Darf())return;
+    if(!S1.kb)return goTab('entdecken');
+    S1.kb='';s1Kandidaten();
+    P.querySelector('[data-s1kb]')?.focus();
+  });
   P.querySelectorAll('[data-s1k]').forEach(x=>x.onclick=()=>{ const [bid,pid]=x.dataset.s1k.split('|'); s1KandForm(bid,pid); });
   P.querySelectorAll('[data-s1zuok]').forEach(x=>x.onclick=async()=>{ const pid=x.dataset.s1zuok, sel=P.querySelector(`[data-s1zu="${CSS.escape(pid)}"]`); x.disabled=true;
     try{ await s1KandSet({bedarf_id:sel.value,player_id:pid,quelle:'manuell'}); kToast('✓ Zugeordnet'); }catch(e){ kToast('⚠️ '+e.message); } s1Kandidaten(); });

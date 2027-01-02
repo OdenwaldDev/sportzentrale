@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1260',v:'0.99.1260',datum:'2027-01-02',titel:'Kader und Kandidaten',kurz:'Scouting',punkte:[{t:'Bei einer leeren Auswahl kannst du die Filter zurücksetzen oder aus der Kandidatenliste direkt Spieler entdecken.'}]},
   {id:'0.99.1259',v:'0.99.1259',datum:'2027-01-02',titel:'Kaderprofil',kurz:'Kader',punkte:[{t:'Die Suche bleibt auch ohne Kaderdaten verfügbar. Unbekannte Fußangaben lösen keine Linksfuß-Warnung mehr aus.'}]},
   {id:'0.99.1258',v:'0.99.1258',datum:'2027-01-02',titel:'Eigene Jugend',kurz:'Kader',punkte:[{t:'Die Übernahme verwendet die gewählte Mannschaft. Bei Ladefehlern kannst du es erneut versuchen.'}]},
   {id:'0.99.1257',v:'0.99.1257',datum:'2027-01-02',titel:'Laufnachweise',kurz:'Run Club',punkte:[{t:'Nach dem Zurückgehen oder Kontowechsel öffnet sich kein verspätet geladenes Bild.'}]},
