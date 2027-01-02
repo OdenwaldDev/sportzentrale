@@ -1175,7 +1175,8 @@ function fiAntwortText(e,art){
   if(e.status==='abgesagt')return 'Termin abgesagt';
   if(art==='einweisung'&&e.einzelzeit&&e.dabei===false)return 'Diesmal nicht dabei.';
   if(art==='einweisung'&&e.interesse)return e.dabei===true?'Interesse vorgemerkt.':e.dabei===false?'Diesmal nicht dabei.':'Antwort offen';
-  if(art==='einweisung'&&e.slot&&e.slot!=='selbst'&&e.stand!=='warteliste')return 'Du kommst '+FI_SLOT[e.slot]+'.';
+  if(art==='einweisung'&&e.slot==='nein')return 'Diesmal nicht dabei.';
+  if(art==='einweisung'&&['18','19','20'].includes(e.slot)&&e.stand!=='warteliste')return 'Du kommst '+FI_SLOT[e.slot]+'.';
   if(art==='einweisung'&&e.slot==='selbst')return 'Du machst selbst einen Termin aus.';
   if(art==='athletik'&&e.dabei&&!e.verstanden&&e.stand!=='warteliste')return 'Bitte bestätige die Uhrzeit.';
   if(e.stand==='platz')return 'Du hast einen Platz.';
@@ -1212,8 +1213,17 @@ function fiTeilnahmeStand(t){
     : FI_STAND[t?.status];
 }
 function fiEigeneTermine(t,w){
-  if(!w||!fiEingewiesen(t))return w;
-  const {einweisung,...rest}=w;return rest;
+  if(!w)return w;
+  const termine={...w};
+  if(fiEingewiesen(t))delete termine.einweisung;
+  for(const art of ['einweisung','athletik']){
+    const e=termine[art];
+    if(!e){delete termine[art];continue}
+    // Eine Absage hat Vorrang vor früheren Angaben zur Teilnahme und freien Plätzen.
+    if(e.status==='abgesagt')termine[art]={...e,offen:false,fehlt:false,dabei:null,slot:null,rang:null,verstanden:false,stand:'abgesagt'};
+    else if(!e.offen&&e.fehlt)termine[art]={...e,fehlt:false};
+  }
+  return termine;
 }
 function fiUmfrage(d,kopf){
   if(document.querySelector('.i1-blatt.auf')&&typeof i1Zu==='function')i1Zu();
@@ -1255,7 +1265,9 @@ function fiUmfrage(d,kopf){
     if(!aktuell())return;
     if(!pushAn){ box.innerHTML=''; M.querySelector('[data-fi-fehlt]').textContent=''; return; }
     const kurs=daten.athletik;
-    M.querySelector('[data-fi-vorab]').hidden=!!(fiEingewiesen(teilnahme)&&kurs&&(!kurs.offen||kurs.dabei===false||kurs.verstanden&&kurs.dabei));
+    const keinTermin=Object.values(daten).every(e=>!e?.offen);
+    M.querySelector('.fi-mit').hidden=keinTermin;
+    M.querySelector('[data-fi-vorab]').hidden=keinTermin||!!(fiEingewiesen(teilnahme)&&kurs&&(!kurs.offen||kurs.dabei===false||kurs.verstanden&&kurs.dabei));
     box.innerHTML=Object.entries(fiBenannt).sort(([a],[b])=>Number(!!daten[b]?.offen)-Number(!!daten[a]?.offen)).map(([art,name])=>{
       const e=daten[art];if(!e)return '';
       if(!e.offen)return '<details class="fi-vergangen"><summary>'+fiE(name)+' · '+(e.status==='abgesagt'?'abgesagt':'geschlossen')+'</summary><p>'+fiE(fiZeitAnzeige(e))+' · '+fiE(fiAntwortText(e,art))+'</p></details>';
@@ -1351,5 +1363,9 @@ function fiUmfrage(d,kopf){
         leseFehler=false;
         w=fiEigeneTermine(stand.teilnahme,w);
         daten=w;
+        if(daten[art]?.status==='abgesagt'){
+          feedback.textContent='Termin abgesagt.';
+          return;
+        }
         if(Date.parse(daten[art]?.beginn)!==beginn){
           feedback.textContent='Termin geändert. Bitte wähle erneut.';
