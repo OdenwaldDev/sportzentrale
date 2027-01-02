@@ -1052,7 +1052,11 @@ const P696Tracker = (() => {
                 throw Object.assign(new Error('Bestätigung fehlt. Dein Lauf bleibt bis zum nächsten Abgleich auf diesem Gerät.'),{retry:true});
               if(session===epoch&&owner()===uid){
                 receipts.set(row.id,{owner:uid,c:row.c,serverId:receipt.id,key:row.key,membership});
-                if(receipts.size>64)receipts.delete(receipts.keys().next().value);
+                // Eine noch nicht entfernte Kopie hat Vorrang vor erledigten Quittungen.
+                if(receipts.size>64){
+                  const done=[...receipts].find(([id,item])=>id!==row.id&&!item.cleanup);
+                  receipts.delete(done?done[0]:receipts.keys().next().value);
+                }
               }
             }
             const accepted=receipts.get(row.id);
@@ -1076,7 +1080,9 @@ const P696Tracker = (() => {
               uploadEvent('p696entfernt',{owner:uid,c:row.c,id:row.id,grund:e.code});continue;
             }
             if(epoch!==session)continue;
-            const network=e.name==='TypeError'&&/network|fetch|load failed/i.test(e.message);
+            // Auch ein abgebrochener Antwortstream kann auf einen erfolgreichen Commit folgen.
+            const network=e.name==='AbortError'||e.name==='TimeoutError'||
+              e.name==='TypeError'&&/network|fetch|load failed|terminated/i.test(e.message);
             if(e.retry||network)retry=true;
             row.error=e.message;row.abgelehnt=/^(P0|2[23])/.test(e.code||'');if(e.code==='23P01'||e.code==='P0697')row.phase='conflict';
             // Die bereits gespeicherte Kopie bleibt auch ohne Fehlervermerk in der Warteschlange.

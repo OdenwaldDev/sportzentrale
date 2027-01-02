@@ -1375,12 +1375,16 @@ const P696 = (() => {
     if(config?.freeUnreadable)return '<p>Outdoor-Import pausiert. Der Free-Run-Verlauf ist nicht lesbar. Bitte die Spielleitung kontaktieren.</p>'+knoepfe;
     return (config?.review?'<p>Mögliche Doppelaufnahme. Vergleiche die Laufzeiten.</p>':'<p>'+uhrQuellen()+'</p>')+(aktiv&&!vorbei&&!config?.review?'<p>Neue Läufe werden beim Öffnen des Laufclubs abgeglichen.</p>':'')+knoepfe;
   }
+  function uploadHinweis(){
+    return navigator.onLine?'Auf diesem Gerät gesichert. Bestätigung steht noch aus.':'Offline · Auf diesem Gerät gesichert. Abgleich bei Verbindung.';
+  }
   function pendingResult(){
     const row=queue.find(r=>lastReceipt.id?r.id===lastReceipt.id:
       r.data.quelle===lastReceipt.source&&r.data.beginn===lastReceipt.start);
     if(!row)return '';
+    if(T.receiptFor?.(row.id,d.id))return '<article class="p696-result" role="status"><h3>Lauf übertragen</h3></article>';
     if(row.phase==='conflict'||row.abgelehnt)return '<article class="p696-result"><h3>Übertragung prüfen</h3><p>'+esc(row.error||'Der Lauf konnte nicht übernommen werden.')+'</p></article>';
-    return '<article class="p696-result"><div class="p696-kicker">Im Ziel</div><h3>Lauf gespeichert</h3><p>Die Aufzeichnung liegt auf diesem Gerät und wartet auf die Übertragung.</p></article>';
+    return '<article class="p696-result" role="status"><div class="p696-kicker">Im Ziel</div><h3>Lauf gespeichert</h3><p>'+uploadHinweis()+'</p></article>';
   }
   const LOCAL_RUN_NOTICE='Auf diesem Gerät gesichert. Noch nicht übertragen.';
   function updateRunNotice(){
@@ -1432,9 +1436,9 @@ const P696 = (() => {
   function warteschlange(){
     if(spielRunde()){
       // Hier steht nur, was wirklich noch nicht übertragen ist. Doppeltes und zu Kurzes löscht der Abgleich selbst (tracker.js, sync).
-      const offen=queue.filter(r=>!T.doppelt(r));if(!offen.length)return '';
+      const offen=queue.filter(r=>!T.doppelt(r)&&!T.receiptFor?.(r.id,d.id));if(!offen.length)return '';
       return '<section class="p696sp-warteliste" data-warteliste><h3>Noch nicht übertragen</h3>'+offen.map(r=>{const m=Number(r.preview||r.data.meter)||0;
-        return '<div class="p696sp-k"><b>Lauf vom '+esc(date(r.data.beginn))+(m?' · '+km(m)+' km':'')+'</b><p>'+(r.abgelehnt||r.phase==='conflict'?'Der Server nimmt diesen Lauf nicht an: '+esc(r.error||'Grund unbekannt.'):'Er liegt sicher auf diesem Gerät und wird übertragen, sobald du Netz hast.')+'</p>'+
+        return '<div class="p696sp-k"><b>Lauf vom '+esc(date(r.data.beginn))+(m?' · '+km(m)+' km':'')+'</b><p>'+(r.abgelehnt||r.phase==='conflict'?'Der Server nimmt diesen Lauf nicht an: '+esc(r.error||'Grund unbekannt.'):uploadHinweis())+'</p>'+
           (r.abgelehnt||r.phase==='conflict'?'<button type="button" class="p696sp-textknopf" data-go="entfernen/'+esc(r.id)+'">Von diesem Gerät löschen</button>':'')+'</div>';}).join('')+
         (offen.some(r=>r.phase==='queued')?action('sync','Jetzt übertragen'):'')+'</section>';
     }
