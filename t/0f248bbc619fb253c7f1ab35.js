@@ -1747,7 +1747,7 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
     }catch{}
   }
   if(M.every(m=>m.data?.typ==='spielerstart')){
-    const rechtePassend=()=>typeof SVR==='undefined'||(!SVR.inaktiv&&(!SVR.konto||SVR.konto==='svbc-rechte-'+owner));
+    const rechtePassend=()=>typeof SVR==='undefined'||(SVR.loaded===true&&!SVR.inaktiv&&SVR.konto==='svbc-rechte-'+owner);
     if(!rechtePassend()){
       let limit;
       try{await Promise.race([svrLoad(true),new Promise(resolve=>{limit=setTimeout(resolve,5000)})])}
@@ -1777,7 +1777,7 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
     return;
   }
   if(M.every(m=>m.data?.typ==='jugendfreigabe')){
-    const teamBereit=()=>SVR.loaded&&SVR.konto==='svbc-rechte-'+owner;
+    const teamBereit=()=>SVR.loaded===true&&!SVR.inaktiv&&SVR.konto==='svbc-rechte-'+owner;
     if(!teamBereit())try{await svrLoad(true)}catch{}
     if(!aktuell()||!auswahlOffen())return;
     if(!teamBereit()){kToast('Teamrechte konnten nicht geladen werden. Bitte erneut tippen.');return;}

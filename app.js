@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1302', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1303', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -15703,7 +15703,7 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
     }catch{}
   }
   if(M.every(m=>m.data?.typ==='spielerstart')){
-    const rechtePassend=()=>typeof SVR==='undefined'||(!SVR.inaktiv&&(!SVR.konto||SVR.konto==='svbc-rechte-'+owner));
+    const rechtePassend=()=>typeof SVR==='undefined'||(SVR.loaded===true&&!SVR.inaktiv&&SVR.konto==='svbc-rechte-'+owner);
     if(!rechtePassend()){
       let limit;
       try{await Promise.race([svrLoad(true),new Promise(resolve=>{limit=setTimeout(resolve,5000)})])}
@@ -15733,7 +15733,7 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
     return;
   }
   if(M.every(m=>m.data?.typ==='jugendfreigabe')){
-    const teamBereit=()=>SVR.loaded&&SVR.konto==='svbc-rechte-'+owner;
+    const teamBereit=()=>SVR.loaded===true&&!SVR.inaktiv&&SVR.konto==='svbc-rechte-'+owner;
     if(!teamBereit())try{await svrLoad(true)}catch{}
     if(!aktuell()||!auswahlOffen())return;
     if(!teamBereit()){kToast('Teamrechte konnten nicht geladen werden. Bitte erneut tippen.');return;}
@@ -21496,6 +21496,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1303',v:'0.99.1303',datum:'2027-01-02',titel:'Spielerfreigabe beim Start',kurz:'Anfragen',punkte:[{t:'Beim Öffnen einer Anfrage wartet die App auf deine Vereinsrechte. Fehlen sie, bleibt die Meldung ungelesen.'}]},
   {id:'0.99.1302',v:'0.99.1302',datum:'2027-01-02',titel:'Kursplatz nach Netzpause',kurz:'Fit-Inn',punkte:[{t:'Bei Netzrückkehr prüft Fit-Inn deine offene Antwort im sichtbaren Terminfenster automatisch.'}]},
   {id:'0.99.1301',v:'0.99.1301',datum:'2027-01-02',titel:'Private Messwerte',kurz:'Fit-Inn',punkte:[{t:'Beim Zurückkehren auf eine zwischengespeicherte Seite bleiben deine Schlafwerte ausgeblendet, bis du sie wieder aufrufst.'}]},
   {id:'0.99.1300',v:'0.99.1300',datum:'2027-01-02',titel:'Karte nach Neustart prüfen',kurz:'Run Club',punkte:[{t:'Bei unveränderter GPS-Strecke kannst du eine offene Sonderkarte bis 24 Stunden nach Start im Free Run erneut prüfen.'}]},
