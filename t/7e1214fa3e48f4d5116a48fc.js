@@ -419,7 +419,7 @@ function baSchreibauftrag(){
 }
 function baLeeren(){
   ++baAbruf; ++baStand; clearTimeout(baSuchUhr);
-  Object.assign(BA,{darf:null,L:[],papier:[],lay:null,anzahl:0,gesamt:0,zeigen:60,laedt:false,
+  Object.assign(BA,{darf:null,L:[],papier:[],papierFehler:false,lay:null,anzahl:0,gesamt:0,zeigen:60,laedt:false,
     sicht:'bilder',fehler:'',layGruppe:'',filterOffen:undefined,
     f:{q:'',motiv:'',trikot:'',mannschaft:'',stufe:'',format:'',offen:false,alle:false}});
   baPanel()?.replaceChildren();
@@ -479,7 +479,21 @@ async function baFrisch(){
   else { if(!baLayDarf()) return; await baLayLaden(); }
   if(svCurTab() === 'bildarchiv') baRender();
 }
-async function baPapierLaden(){ const stand=baStand; if(!baSchreiben()) return; try{ const { data, error } = await SVB.sb.rpc('bildarchiv_papierkorb'); if(stand!==baStand || !baSchreiben()) return; if(error) throw error; BA.papier = data || []; await tkUrls(BA.papier.map(m => m.pfad)); }catch(e){ if(stand===baStand) BA.papier = []; } }
+let baPapierFolge=0;
+const baPapierAktiv=new Set();
+async function baPapierLaden(){
+  if(!baSchreiben())return;
+  const nr=++baPapierFolge,aktiv=baSchreibauftrag();
+  try{
+    const {data,error}=await SVB.sb.rpc('bildarchiv_papierkorb');
+    if(!aktiv()||nr!==baPapierFolge)return;
+    if(error||!Array.isArray(data))throw Error();
+    BA.papier=data;BA.papierFehler=false;
+    await tkUrls(data.map(m=>m.pfad));
+  }catch{
+    if(aktiv()&&nr===baPapierFolge){BA.papier=[];BA.papierFehler=true;}
+  }
+}
 async function baLayLaden(){ const stand=baStand; if(!baLayDarf()) return; if(BA.lay) return BA.lay; try{ const { data, error } = await SVB.sb.rpc('heft_layouts_laden'); if(stand!==baStand || !baLayDarf()) return; if(error) throw error; BA.lay = data; }catch(e){ if(stand!==baStand || !baLayDarf()) return; BA.lay = { fehler:true, layouts:[] }; } return BA.lay; }
 
 /* ---------- Seite ---------- */
@@ -516,7 +530,7 @@ function baRender(){ const P = baPanel(); if(!P || svCurTab() !== 'bildarchiv') 
       ${BA.fehler ? `<div class="card"><p class="note">${baE(BA.fehler)}</p></div>` : ''}
       ${L.length ? `<div class="ba-gitter">${L.map(baKachel).join('')}</div>` : (BA.laedt || BA.fehler ? '' : `<div class="card"><p class="note">${BA.gesamt ? 'Dazu gibt es kein Bild. Probier ein anderes Suchwort oder nimm einen Filter heraus.' : (baSchreiben() ? 'Das Archiv ist noch leer. Lade das erste Bild hoch.' : 'Das Archiv ist noch leer.')}</p></div>`)}
       ${BA.L.length > BA.zeigen ? `<button type="button" class="btn ghost" id="baMehr">Weitere ${Math.min(60, BA.L.length - BA.zeigen)} zeigen</button>` : ''}`; }
-  else if(BA.sicht === 'papier'){ h = BA.papier.length ? `<p class="note">Bilder im Papierkorb sieht niemand mehr in der Auswahl. Bereits gespeicherte Plakate behalten ihr Bild, bis es endgültig gelöscht wird.</p><div class="ba-gitter">${BA.papier.map(m => { const u = tkFotoUrl(m.pfad);
+  else if(BA.sicht === 'papier'){ h = BA.papierFehler ? '<div class="card"><p role="status">Papierkorb konnte nicht geladen werden.</p><button type="button" class="btn" data-ba-retry>Erneut laden</button></div>' : BA.papier.length ? `<p class="note">Bilder im Papierkorb sieht niemand mehr in der Auswahl. Bereits gespeicherte Plakate behalten ihr Bild, bis es endgültig gelöscht wird.</p><div class="ba-gitter">${BA.papier.map(m => { const u = tkFotoUrl(m.pfad);
       return `<div class="ba-k ba-weg"><span class="ba-b">${u ? `<img src="${baE(u)}" alt="" loading="lazy">` : '<span class="ba-leer">Bild</span>'}<span class="ba-nr">Bild ${m.nr}</span></span><span class="ba-n">${baE(m.name || 'Ohne Namen')}</span>
         <span class="ba-akt"><button type="button" class="btn sm" data-bazur="${baE(m.pfad)}">Zurückholen</button><button type="button" class="btn sm ghost" data-baend="${baE(m.pfad)}">Endgültig löschen</button></span></div>`; }).join('')}</div>`
       : '<div class="card"><p class="note">Der Papierkorb ist leer.</p></div>'; }
@@ -551,6 +565,8 @@ function baRender(){ const P = baPanel(); if(!P || svCurTab() !== 'bildarchiv') 
   if(baSchreiben()) P.querySelectorAll('.ba-k[data-ba] img').forEach(im => { const m = BA.L.find(x => x.pfad === im.closest('[data-ba]').dataset.ba); if(m && !(m.breite && m.hoehe) && im.src === tkFotoUrl(m.pfad)) baNachmessen(m, im); });
   const mehr = P.querySelector('#baMehr'); if(mehr) mehr.onclick = async () => { BA.zeigen += 60; await baUrls(BA.L.slice(BA.zeigen - 60, BA.zeigen)); baRender(); };
   const dat = P.querySelector('#baDatei'); if(dat){ dat.onchange = () => baHochladen([...dat.files]); const l = dat.closest('label'); l.onkeydown = ev => { if(ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); dat.click(); } }; }
+  P.querySelector('[data-ba-retry]')?.addEventListener('click',()=>baFrisch());
+  for(const b of P.querySelectorAll('[data-bazur],[data-baend]'))b.disabled=baPapierAktiv.has(b.dataset.bazur||b.dataset.baend);
   P.querySelectorAll('[data-bazur]').forEach(b => b.onclick = () => baPapierkorb(b.dataset.bazur, false));
   P.querySelectorAll('[data-baend]').forEach(b => b.onclick = () => { if(b.dataset.sicher !== '1'){ b.dataset.sicher = '1'; b.textContent = 'Wirklich endgültig löschen?'; b.classList.remove('ghost'); return; } baEndgueltig(b.dataset.baend); });
   P.querySelectorAll('[data-balay]').forEach(b => b.onclick = () => baLayGross(b.dataset.balay));
@@ -630,13 +646,36 @@ async function baVorschlag(m,aktiv=baSchreibauftrag()){ try{ if(!aktiv()) return
   catch(e){ return { ok:false, error:'Der KI-Assistent ist gerade nicht erreichbar.' }; } }
 
 /* ---------- Papierkorb ---------- */
-async function baPapierkorb(pfad, rein){ const aktiv=baSchreibauftrag(); if(!aktiv()) return; const { data, error } = await SVB.sb.rpc('bild_papierkorb', { p_pfad:pfad, p_rein:rein }); if(!aktiv()) return;
-  if(error || !data || !data.ok){ kToast('⚠️ ' + (error ? (/42501|Recht/.test(error.code + error.message) ? 'Dafür fehlt dir das Recht, im Studio zu bearbeiten.' : error.message) : 'Das Bild gibt es nicht mehr.')); return; }
+async function baPapierAktion(pfad,aktion){
+  if(!baSchreiben()||baPapierAktiv.has(pfad))return;
+  const aktiv=baSchreibauftrag();
+  baPapierAktiv.add(pfad);
+  const sperren=wert=>{
+    for(const b of document.querySelectorAll('[data-bazur],[data-baend]')){
+      if((b.dataset.bazur||b.dataset.baend)!==pfad)continue;
+      b.disabled=wert;
+      if(b.dataset.baend){delete b.dataset.sicher;b.textContent='Endgültig löschen';b.classList.add('ghost');}
+    }
+  };
+  sperren(true);
+  try{await aktion();}
+  catch{if(aktiv())kToast('Änderung nicht bestätigt. Bitte Papierkorb erneut laden.');}
+  finally{baPapierAktiv.delete(pfad);sperren(false);}
+}
+async function baPapierkorb(pfad, rein){return baPapierAktion(pfad,async()=>{
+  const aktiv=baSchreibauftrag();
+  const {data,error}=await SVB.sb.rpc('bild_papierkorb',{p_pfad:pfad,p_rein:rein});
+  if(!aktiv())return;
+  if(error||data?.ok!==true){
+    if(error?.code==='42501'){kToast('Dir fehlt das Bearbeitungsrecht.');return;}
+    if(data?.grund==='fehlt'){kToast('Das Bild ist hier nicht mehr verfügbar.');await baFrisch();return;}
+    throw Error();
+  }
   try{ if(typeof SB !== 'undefined') SB.bib = null; if(typeof ST !== 'undefined' && ST) ST.medien = null; }catch(e){}
-  kToast(rein ? 'Bild ' + data.nr + ' liegt im Papierkorb' : '✓ Bild ' + data.nr + ' ist wieder im Archiv'); await baFrisch(); }
-async function baEndgueltig(pfad){ const aktiv=baSchreibauftrag(); if(!aktiv() || !BA.papier.some(m=>m.pfad===pfad)) return; try{ const P = [pfad], k = baKlein(pfad); if(k) P.push(k); const r = await SVB.sb.storage.from('studio').remove(P); if(!aktiv()) return; if(r.error) throw r.error;
-    const { error } = await SVB.sb.rpc('bild_endgueltig', { p_pfad:pfad }); if(!aktiv()) return; if(error) throw error; kToast('Bild endgültig gelöscht'); }
-  catch(e){ if(!aktiv()) return; kToast('⚠️ Löschen hat nicht geklappt: ' + (e.message || e)); } await baFrisch(); }
+  kToast(rein ? 'Bild ' + data.nr + ' liegt im Papierkorb' : '✓ Bild ' + data.nr + ' ist wieder im Archiv'); await baFrisch(); });}
+async function baEndgueltig(pfad){return baPapierAktion(pfad,async()=>{ const aktiv=baSchreibauftrag(); if(!aktiv() || !BA.papier.some(m=>m.pfad===pfad)) return; try{ const P = [pfad], k = baKlein(pfad); if(k) P.push(k); const r = await SVB.sb.storage.from('studio').remove(P); if(!aktiv()) return; if(r.error) throw r.error;
+    const { data,error } = await SVB.sb.rpc('bild_endgueltig', { p_pfad:pfad }); if(!aktiv()) return; if(error||data!==true)throw Error(); kToast('Bild endgültig gelöscht'); }
+  catch(e){ if(!aktiv()) return; kToast('Löschen nicht bestätigt. Bitte Papierkorb prüfen.'); } await baFrisch(); });}
 
 /* ---------- Hochladen ---------- */
 function baVorbereiten(file){ return new Promise(ok => { const u = URL.createObjectURL(file), im = new Image(); im.onerror = () => { URL.revokeObjectURL(u); ok(null); };
