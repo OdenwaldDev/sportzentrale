@@ -337,7 +337,7 @@ function hzOrgaBanner(kinder,folge,A,B,D,fremd,orga){
 // Persönliches Postfach. Es bleibt beim vorhandenen Lesestatus der Meldung.
 function hzKontoGesperrt(){
   const uid=typeof SVU!=='undefined'&&SVU?.id;
-  return !!(window.__svbcOut||(window.__SVBC_USER?.id&&window.__SVBC_USER.id!==uid)||
+  return !!(!uid||window.__svbcOut||(window.__SVBC_USER?.id&&window.__SVBC_USER.id!==uid)||
     (window.SVBC?.user?.id&&window.SVBC.user.id!==uid)||
     (window.SVBC?.profile?.id&&window.SVBC.profile.id!==uid)||
     (typeof SVR!=='undefined'&&(SVR.inaktiv||
@@ -630,6 +630,22 @@ function hzBannerStart(home){
  state.frame=requestAnimationFrame(frame);
 }
 function hzOrdnen(){ const home = document.getElementById('panel-home'), hello = document.getElementById('svHeute') && document.getElementById('svHello'); if(!home || !hello || hello.parentNode !== home || HZ.laeuft) return;
+  // Bei Rückkehr die gesamte Startseite abgleichen, auch wenn bereits
+  // kein Postfach mehr da ist. Unveränderte Sitzungen brauchen keinen Aufbau.
+  if(!HZ.sichtWache){
+    const pruefen=()=>{
+      if(document.hidden||HZ.laeuft)return;
+      if(HZ.startGesperrt!==hzKontoGesperrt()||HZ.k!==hzSicht()||
+        HZ.startKonto!==(typeof SVU!=='undefined'&&SVU?.id))hzOrdnen();
+    };
+    for(const name of ['focus','sv-native-resume'])window.addEventListener(name,pruefen);
+    window.addEventListener('sv-app-active',e=>{if(e.detail===true)pruefen()});
+    window.addEventListener('pageshow',e=>{if(e.persisted)pruefen()});
+    document.addEventListener('visibilitychange',pruefen);
+    HZ.sichtWache=true;
+  }
+  HZ.startGesperrt=hzKontoGesperrt();
+  HZ.startKonto=typeof SVU!=='undefined'&&SVU?.id;
   HZ.laeuft = true; if(HZ.beob) HZ.beob.disconnect();
   try{ const P = hzPlan(); HZ.k = P.k; HZ.scout = !!P.scout; home.dataset.hz = P.k + (P.scout ? ' scout' : '');
     const trainer = hzTrainerKarte(home, P.k);

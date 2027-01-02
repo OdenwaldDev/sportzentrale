@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1281',v:'0.99.1281',datum:'2027-01-02',titel:'Freigaben nach der Rückkehr',kurz:'Heute',punkte:[{t:'Die Startseite blendet Freigaben aus, wenn die Sitzung beim Öffnen nicht mehr zum Konto passt.'}]},
   {id:'0.99.1280',v:'0.99.1280',datum:'2027-01-02',titel:'Fit-Inn-Termine',kurz:'Athletik',punkte:[{t:'Wenn du das Konto wechselst, schließt sich die bisherige Terminwahl automatisch.'}]},
   {id:'0.99.1279',v:'0.99.1279',datum:'2027-01-02',titel:'Letzte Messung',kurz:'Health',punkte:[{t:'Dein Wochenvergleich zeigt beim Öffnen den jüngsten Tag mit Messwerten. Alle 14 Tage sind für Screenreader beschriftet.'}]},
   {id:'0.99.1278',v:'0.99.1278',datum:'2027-01-02',titel:'Deine Woche in Health',kurz:'Health',punkte:[{t:'Tippe auf einen Balken oder wische über die Tage. Schlaf, Ruhepuls und Aktivenergie zeigen gemeinsam den gewählten Tag.'}]},
