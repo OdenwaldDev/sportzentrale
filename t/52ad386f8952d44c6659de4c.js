@@ -542,16 +542,16 @@ function k1Uebersicht(){
     .filter(s=>!f.pos||V1K.posV1(s.pos)===f.pos||(f.pos!=='MF'&&V1K.passung(s,f.pos)>=.8)).filter(s=>!f.status||s.status===f.status);
   const k=K1.sort.k, d=K1.sort.d, val=s=>k==='name'?s.name:k==='team'?(s.team||s.jetzt||'9'):k==='pos'?String(s.pos||''):k==='sicherheit'?({hoch:3,mittel:2,niedrig:1}[s.sicherheit]||0):s[k]??-1;
   alle.sort((a,b)=>{ const x=val(a),y=val(b); return (x<y?-1:x>y?1:0)*d||a.name.localeCompare(b.name,'de'); });
-  const th=(key,l)=>`<th><button type="button" class="k1-sort${k===key?' on':''}" data-k1o="${key}">${l}${k===key?(d<0?' ↓':' ↑'):''}</button></th>`;
+  const th=(key,l)=>`<th scope="col" ${k===key?'aria-sort="'+(d<0?'descending':'ascending')+'"':''}><button type="button" class="k1-sort${k===key?' on':''}" data-k1o="${key}">${l}${k===key?(d<0?' ↓':' ↑'):''}</button></th>`;
   const opt=(o,cur)=>Object.entries(o).map(([x,l])=>`<option value="${x}"${x===cur?' selected':''}>${k1E(l)}</option>`).join('');
   P.innerHTML=`${k1Kopf('Kaderübersicht',`Planung ${k1SL(k1Nx())}`)}
     <div class="k1-leiste"><div class="k1-seg">${[['beide','Beide'],['1','1. Mannschaft'],['2','2. Mannschaft']].map(([x,l])=>`<button type="button" class="${f.team===x?'on':''}" data-k1f="team" data-v="${x}">${l}</button>`).join('')}</div>
       <label>Position <select data-k1fs="pos"><option value="">alle</option>${V1K.POS.map(x=>`<option${f.pos===x?' selected':''}>${x}</option>`).join('')}</select></label>
       <label>Status <select data-k1fs="status"><option value="">alle</option>${opt(K1_STATUS,f.status)}</select></label></div>
-    ${alle.length?`<div class="card"><div class="k1-tw"><table class="k1-t k1-ue"><thead><tr>${th('name','Spieler')}${th('team','Mannschaft')}${th('pos','Position')}${th('ca','Stärke')}${th('p24','24M')}${th('sicherheit','Sicherheit')}<th>Rolle</th><th>Status</th></tr></thead><tbody>
-      ${alle.map(s=>`<tr data-id="${k1E(s.id)}"><td><span class="lnk" data-svp="${k1E(s.id)}">${k1E(s.name)}</span></td><td>${s.jetzt?s.jetzt+'.':'neu'}${s.team&&s.team!==s.jetzt?` → ${s.team}.`:''}</td>
-        <td>${k1E(s.pos||'?')}${s.pos2.length?`<small> / ${k1E(s.pos2.join(', '))}</small>`:''}</td><td><b>${s.ca??'?'}</b></td><td>${s.p24??''}</td><td><span class="v1-c s-${k1E(s.sicherheit)}">${k1E(s.sicherheit||'?')}</span></td>
-        <td><select data-k1s="rolle"${k1Schreib()?'':' disabled'}>${opt(K1_ROLLE,s.rolle||'offen')}</select></td><td><select data-k1s="status"${k1Schreib()?'':' disabled'}>${opt(K1_STATUS,s.status||'offen')}</select>
+    ${alle.length?`<div class="card"><div class="k1-tw"><table class="k1-t k1-ue" aria-label="Kaderübersicht"><thead><tr>${th('name','Spieler')}${th('team','Mannschaft')}${th('pos','Position')}${th('ca','Stärke')}${th('p24','24M')}${th('sicherheit','Sicherheit')}<th scope="col">Rolle</th><th scope="col">Status</th></tr></thead><tbody>
+      ${alle.map(s=>`<tr data-id="${k1E(s.id)}"><td><button type="button" class="lnk k1-person" data-svp="${k1E(s.id)}">${k1E(s.name)}</button></td><td>${s.jetzt?s.jetzt+'.':'neu'}${s.team&&s.team!==s.jetzt?` → ${s.team}.`:''}</td>
+        <td>${k1E(s.pos||'?')}${s.pos2.length?`<small> / ${k1E(s.pos2.join(', '))}</small>`:''}</td><td data-label="Stärke"><b>${s.ca??'?'}</b></td><td data-label="24M">${s.p24??'–'}</td><td data-label="Sicherheit"><span class="v1-c s-${k1E(s.sicherheit)}">${k1E(s.sicherheit||'?')}</span></td>
+        <td data-label="Rolle"><select aria-label="Rolle · ${k1E(s.name)}" data-k1s="rolle"${k1Schreib()?'':' disabled'}>${opt({...K1_ROLLE,breite:'Kaderbreite'},s.rolle||'offen')}</select></td><td data-label="Status"><select aria-label="Status · ${k1E(s.name)}" data-k1s="status"${k1Schreib()?'':' disabled'}>${opt(K1_STATUS,s.status||'offen')}</select>
         <select data-k1s="team" hidden><option value="${k1E(s.team||s.jetzt||'1')}" selected></option></select></td></tr>`).join('')}</tbody></table></div>
       <p class="note small">${alle.length} Spieler. Stärke ändert sich durch Planung nie.</p>
       <details class="k1-leg"><summary>${SVI('info')} Was bedeuten Stärke, 24M und Sicherheit?</summary>
