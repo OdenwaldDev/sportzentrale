@@ -253,6 +253,7 @@ const ssE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 function ssDarf(){ return typeof canManage === 'function' && canManage() && typeof SVB !== 'undefined' && !!SVB.sb; }
 function ssKonto(){
  return !window.__svbcOut&&typeof SVU!=='undefined'&&SVU?.id&&ssDarf()&&
+  (typeof SVR==='undefined'||(!SVR.inaktiv&&(!SVR.konto||SVR.konto==='svbc-rechte-'+SVU.id)))&&
   (!window.SVBC?.user?.id||window.SVBC.user.id===SVU.id)&&
   (!window.SVBC?.profile?.id||window.SVBC.profile.id===SVU.id)&&
   (!window.__SVBC_USER?.id||window.__SVBC_USER.id===SVU.id)?SVU.id:null;

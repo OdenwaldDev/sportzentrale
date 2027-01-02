@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1249', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1250', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -15547,6 +15547,14 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
     }catch{}
   }
   if(M.every(m=>m.data?.typ==='spielerstart')){
+    const rechtePassend=()=>typeof SVR==='undefined'||(!SVR.inaktiv&&(!SVR.konto||SVR.konto==='svbc-rechte-'+owner));
+    if(!rechtePassend()){
+      let limit;
+      try{await Promise.race([svrLoad(true),new Promise(resolve=>{limit=setTimeout(resolve,5000)})])}
+      catch{}finally{clearTimeout(limit)}
+      if(!aktuell()||!auswahlOffen())return;
+      if(!rechtePassend()){kToast('Vereinsrechte konnten nicht geladen werden. Bitte erneut tippen.');return;}
+    }
     if(!ssDarf()){kToast('Für Spieleranfragen fehlt die Berechtigung.');return;}
     const ziel=M.every(m=>m.data.spielerstart===M[0].data.spielerstart)?M[0].data.spielerstart:null;
     if(ziel!=null&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ziel)){
@@ -15558,7 +15566,7 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
     try{
       await Promise.race([gelesen(),new Promise(resolve=>{timer=setTimeout(resolve,350)})]);
     }finally{if(timer!=null)clearTimeout(timer)}
-    if(aktuell()&&auswahlOffen()&&ssDarf())ssOeffnen(ziel);
+    if(aktuell()&&auswahlOffen()&&rechtePassend()&&ssDarf())ssOeffnen(ziel);
     return;
   }
   const anfrage=M[0].data?.anfrage;
@@ -21297,6 +21305,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1250',v:'0.99.1250',datum:'2027-01-02',titel:'Spieleranfragen',kurz:'Leitung',punkte:[{t:'Nach dem Kontowechsel prüft die App deine Vereinsrechte vor dem Öffnen einer Anfrage.'}]},
   {id:'0.99.1249',v:'0.99.1249',datum:'2027-01-02',titel:'Gewichtstipps',kurz:'Fit-Inn',punkte:[{t:'Deine Pause bleibt auch bei langsamer Verbindung erhalten. Solange ihr Status unklar ist, bleiben Gewichtstipps aus.'}]},
   {id:'0.99.1248',v:'0.99.1248',datum:'2027-01-02',titel:'Im Ziel',kurz:'Run Club',punkte:[{t:'Die Bestätigung bleibt sichtbar, bis dein Laufergebnis geladen ist.'}]},
   {id:'0.99.1247',v:'0.99.1247',datum:'2027-01-02',titel:'Lauf gesichert',kurz:'Run Club',punkte:[{t:'Bei einer unterbrochenen Antwort prüft die App den Lauf erneut. Du siehst, ob die Bestätigung noch fehlt.'}]},
@@ -71995,6 +72004,7 @@ const ssE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 function ssDarf(){ return typeof canManage === 'function' && canManage() && typeof SVB !== 'undefined' && !!SVB.sb; }
 function ssKonto(){
  return !window.__svbcOut&&typeof SVU!=='undefined'&&SVU?.id&&ssDarf()&&
+  (typeof SVR==='undefined'||(!SVR.inaktiv&&(!SVR.konto||SVR.konto==='svbc-rechte-'+SVU.id)))&&
   (!window.SVBC?.user?.id||window.SVBC.user.id===SVU.id)&&
   (!window.SVBC?.profile?.id||window.SVBC.profile.id===SVU.id)&&
   (!window.__SVBC_USER?.id||window.__SVBC_USER.id===SVU.id)?SVU.id:null;

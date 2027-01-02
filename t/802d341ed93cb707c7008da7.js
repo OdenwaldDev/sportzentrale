@@ -1745,6 +1745,14 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
     }catch{}
   }
   if(M.every(m=>m.data?.typ==='spielerstart')){
+    const rechtePassend=()=>typeof SVR==='undefined'||(!SVR.inaktiv&&(!SVR.konto||SVR.konto==='svbc-rechte-'+owner));
+    if(!rechtePassend()){
+      let limit;
+      try{await Promise.race([svrLoad(true),new Promise(resolve=>{limit=setTimeout(resolve,5000)})])}
+      catch{}finally{clearTimeout(limit)}
+      if(!aktuell()||!auswahlOffen())return;
+      if(!rechtePassend()){kToast('Vereinsrechte konnten nicht geladen werden. Bitte erneut tippen.');return;}
+    }
     if(!ssDarf()){kToast('Für Spieleranfragen fehlt die Berechtigung.');return;}
     const ziel=M.every(m=>m.data.spielerstart===M[0].data.spielerstart)?M[0].data.spielerstart:null;
     if(ziel!=null&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ziel)){
@@ -1756,7 +1764,7 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
     try{
       await Promise.race([gelesen(),new Promise(resolve=>{timer=setTimeout(resolve,350)})]);
     }finally{if(timer!=null)clearTimeout(timer)}
-    if(aktuell()&&auswahlOffen()&&ssDarf())ssOeffnen(ziel);
+    if(aktuell()&&auswahlOffen()&&rechtePassend()&&ssDarf())ssOeffnen(ziel);
     return;
   }
   const anfrage=M[0].data?.anfrage;
