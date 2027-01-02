@@ -2041,17 +2041,35 @@ async function zhOeffnen(id,button){
 function zhUebersicht(){ try{ if(typeof closeOverlay === 'function') closeOverlay(); }catch(e){} try{ goTab('admin'); }catch(e){} }
 if(typeof renderHome === 'function'){ const _rh113 = renderHome; renderHome = function(){ const r = _rh113.apply(this, arguments); try{ zhKarte(false); }catch(e){} return r; }; }
 // Echtzeit bleibt auf die eigenen Mitteilungen beschränkt. Beim Zurückkehren wird direkt vom Server abgeglichen.
+function zhLaufErledigt(konto,id){
+  if(!konto||konto!==SVU?.id)return;
+  const ids=(Array.isArray(id)?id:[id]).filter(x=>/^\d+$/.test(String(x)));
+  if(!ids.length)return;
+  void SVB.pushGeraet?.pruefungErledigt?.(ids);
+  window.dispatchEvent(Object.assign(new Event('sv-news-read'),{owner:konto,readIds:ids,pruefungErledigt:true}));
+}
+async function zhLaufAbgleich(session){
+  if(!zhAktiv(session)||!SVB.sb?.from)return;
+  try{
+    const {data,error}=await SVB.sb.from('meldungen').select('id').eq('user_id',session.id)
+      .eq('data->>typ','p696_pruefung').eq('data->>erledigt','true')
+      .gte('created_at',new Date(Date.now()-7*86400000).toISOString()).order('created_at',{ascending:false}).limit(14);
+    if(!error&&zhAktiv(session))zhLaufErledigt(session.id,(data||[]).map(m=>m.id));
+  }catch{/* Beim nächsten Abgleich erneut versuchen. */}
+}
 function zhVerbinden(){
   const session=zhSitzung(),konto=session?.id;
   if(!konto || typeof canManage!=='function' || !canManage() || !SVB?.sb?.channel)return;
   if(ZH.konto===konto && ZH.kanal)return;
   if(ZH.kanal)SVB.sb.removeChannel(ZH.kanal);
   ZH.konto=konto;ZH.verbunden=false;
+  void zhLaufAbgleich(session);
   const kanal=SVB.sb.channel('zugang-leitung-'+konto);
   ZH.kanal=kanal;
   kanal.on('postgres_changes',{event:'*',schema:'public',table:'meldungen',filter:'user_id=eq.'+konto},event=>{
     if(ZH.kanal!==kanal||!zhAktiv(session)||event.new?.user_id!==konto)return;
     const d=event.new?.data;
+    if(d?.typ==='p696_pruefung'&&d.erledigt===true){zhLaufErledigt(konto,event.new.id);return;}
     if(d?.typ!=='zugang' || !d.anfrage)return;
     if(d.erledigt===true){
       zgEntschieden(d.anfrage,event.new.id);
@@ -2129,6 +2147,7 @@ function zhZurueck(){
   const now=performance.now();
   if(now-session.zurueck<500)return;
   session.zurueck=now;
+  if(ZH.konto===session.id&&ZH.kanal&&typeof canManage==='function'&&canManage())void zhLaufAbgleich(session);
   zhAuffrischen();
 }
 document.addEventListener('visibilitychange',zhZurueck);

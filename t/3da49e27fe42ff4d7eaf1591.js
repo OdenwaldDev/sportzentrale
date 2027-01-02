@@ -829,8 +829,9 @@ function svPushGeraetErstellen(app){
   async function zugangErledigt(anfrageId,meldungId){
     const person=uid(), mark=lesen(marke);
     if(!person||window.__svbcOut||mark?.uid!==person||!mark.an)return;
-    const ziele=new Set(['#zugang='+anfrageId]);
-    if(meldungId!=null&&/^\d+$/.test(String(meldungId)))ziele.add('#meldung='+meldungId);
+    const ziele=new Set(anfrageId?['#zugang='+anfrageId]:[]);
+    for(const id of Array.isArray(meldungId)?meldungId:[meldungId])if(/^\d+$/.test(String(id)))ziele.add('#meldung='+id);
+    if(!ziele.size)return;
     const gehoertDazu=n=>{
       const ziel=n.data?.url;
       if(typeof ziel!=='string')return false;
@@ -839,7 +840,7 @@ function svPushGeraetErstellen(app){
         return u.origin===location.origin&&ziele.has(u.hash);
       }catch(e){return false;}
     };
-    const aktuell=()=>uid()===person&&!window.__svbcOut&&lesen(marke)?.id===mark.id;
+    const aktuell=()=>uid()===person&&!window.__svbcOut&&lesen(marke)?.id===mark.id&&lesen(marke)?.uid===person&&lesen(marke)?.an===true;
     try{
       if(nativ()){
         const push=plugin();
@@ -854,10 +855,11 @@ function svPushGeraetErstellen(app){
       }
     }catch(e){/* Der Server hat die Anfrage auch dann erledigt, wenn das Gerät keine Meldungen schließen kann. */}
   }
+  const pruefungErledigt=id=>zugangErledigt(null,id);
   const auffrischen=()=>{void nachholen().catch(()=>{});};
   window.addEventListener('online',auffrischen);
   const offen=()=>auftraege().some(j=>j.uid===uid());
-  return {uid,gueltig,sitzung,rpc,offen,begrenzt,vorbereiten,anmelden,verwerfen,abmelden,auffrischen,zugangErledigt,gesperrt:()=>lesen(marke)?.an===false};
+  return {uid,gueltig,sitzung,rpc,offen,begrenzt,vorbereiten,anmelden,verwerfen,abmelden,auffrischen,zugangErledigt,pruefungErledigt,gesperrt:()=>lesen(marke)?.an===false};
 }
 
 /* =====================================================================

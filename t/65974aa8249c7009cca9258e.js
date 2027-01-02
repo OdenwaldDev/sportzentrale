@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1294',v:'0.99.1294',datum:'2027-01-02',titel:'Prüfliste erledigt',kurz:'Run Club',punkte:[{t:'Ist die Prüfliste leer, verschwindet der Hinweis bei der gesamten Spielleitung beim nächsten Abgleich.'}]},
   {id:'0.99.1293',v:'0.99.1293',datum:'2027-01-02',titel:'GPS nach einer Unterbrechung',kurz:'Run Club',punkte:[{t:'Die App prüft den automatischen Stopp mit aktuellen GPS-Punkten. So kann das Handy ältere Messungen nachliefern, während du schon weiterläufst.'}]},
   {id:'0.99.1292',v:'0.99.1292',datum:'2027-01-02',titel:'Lauf schon erfasst?',kurz:'Run Club',punkte:[{t:'Bei ähnlicher Strecke und Zeit fragt die App vor dem Nachtrag, ob du ein zweites Mal gelaufen bist.'}]},
   {id:'0.99.1291',v:'0.99.1291',datum:'2027-01-02',titel:'Vereinszeit auf Reisen',kurz:'Kalender',punkte:[{t:'Geburtstage und Termine wechseln auch im Ausland zur Ortszeit von Mörlenbach.'}]},

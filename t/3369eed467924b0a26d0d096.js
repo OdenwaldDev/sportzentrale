@@ -1716,6 +1716,8 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
     return;
   }
   if(!M.length){ if(typeof kToast==='function')kToast('Diese Nachricht gibt es nicht mehr.'); return; }
+  M=M.filter(m=>!(m.data?.typ==='p696_pruefung'&&m.data.erledigt===true));
+  if(!M.length){if(typeof kToast==='function')kToast('Laufprüfung bereits erledigt.');return;}
   // Erst nach sichtbarem Ziel quittieren. Verschiedene Runden bleiben einzeln lesbar.
   const challenge=M[0].data?.challenge;
   const club=M.every(m=>m.data?.typ==='p696_pruefung')||

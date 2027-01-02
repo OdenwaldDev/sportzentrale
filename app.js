@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1293', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1294', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -3451,8 +3451,9 @@ function svPushGeraetErstellen(app){
   async function zugangErledigt(anfrageId,meldungId){
     const person=uid(), mark=lesen(marke);
     if(!person||window.__svbcOut||mark?.uid!==person||!mark.an)return;
-    const ziele=new Set(['#zugang='+anfrageId]);
-    if(meldungId!=null&&/^\d+$/.test(String(meldungId)))ziele.add('#meldung='+meldungId);
+    const ziele=new Set(anfrageId?['#zugang='+anfrageId]:[]);
+    for(const id of Array.isArray(meldungId)?meldungId:[meldungId])if(/^\d+$/.test(String(id)))ziele.add('#meldung='+id);
+    if(!ziele.size)return;
     const gehoertDazu=n=>{
       const ziel=n.data?.url;
       if(typeof ziel!=='string')return false;
@@ -3461,7 +3462,7 @@ function svPushGeraetErstellen(app){
         return u.origin===location.origin&&ziele.has(u.hash);
       }catch(e){return false;}
     };
-    const aktuell=()=>uid()===person&&!window.__svbcOut&&lesen(marke)?.id===mark.id;
+    const aktuell=()=>uid()===person&&!window.__svbcOut&&lesen(marke)?.id===mark.id&&lesen(marke)?.uid===person&&lesen(marke)?.an===true;
     try{
       if(nativ()){
         const push=plugin();
@@ -3476,10 +3477,11 @@ function svPushGeraetErstellen(app){
       }
     }catch(e){/* Der Server hat die Anfrage auch dann erledigt, wenn das Gerät keine Meldungen schließen kann. */}
   }
+  const pruefungErledigt=id=>zugangErledigt(null,id);
   const auffrischen=()=>{void nachholen().catch(()=>{});};
   window.addEventListener('online',auffrischen);
   const offen=()=>auftraege().some(j=>j.uid===uid());
-  return {uid,gueltig,sitzung,rpc,offen,begrenzt,vorbereiten,anmelden,verwerfen,abmelden,auffrischen,zugangErledigt,gesperrt:()=>lesen(marke)?.an===false};
+  return {uid,gueltig,sitzung,rpc,offen,begrenzt,vorbereiten,anmelden,verwerfen,abmelden,auffrischen,zugangErledigt,pruefungErledigt,gesperrt:()=>lesen(marke)?.an===false};
 }
 
 /* =====================================================================
@@ -7894,7 +7896,7 @@ async function sc2Load(force){
     if(!current())return;
     for(const row of m.data||[])if(pending.read.has(String(row.id)))row.gelesen_at ||= new Date().toISOString();
     SC2.owner=owner;
-    SC2.follow=new Set((f.data||[]).map(x=>x.player_id)); SC2.bedarf=b.data||[]; SC2.plan=pl.data||[]; SC2.jobs=j.data||[]; SC2.meld=(m.data||[]).filter(x=>x.data?.typ!=='zugang' || (!x.data.erledigt && !(typeof zgErledigt!=='undefined' && zgErledigt.has(x.data.anfrage))));
+    SC2.follow=new Set((f.data||[]).map(x=>x.player_id)); SC2.bedarf=b.data||[]; SC2.plan=pl.data||[]; SC2.jobs=j.data||[]; SC2.meld=(m.data||[]).filter(x=>!(x.data?.typ==='p696_pruefung'&&x.data.erledigt)).filter(x=>x.data?.typ!=='zugang' || (!x.data.erledigt && !(typeof zgErledigt!=='undefined' && zgErledigt.has(x.data.anfrage))));
     SC2.loaded=true;
   }catch(e){ if(!current())return;console.warn('Scouting',e);SC2.loaded=false; }
   finally{if(SC2.pending===pending){SC2.pending=null;SC2.loading=false}}
@@ -7981,7 +7983,7 @@ function sc2Offen(){
   const owner=SVU?.id,cutoff=typeof hzSicht==='function'&&hzSicht()==='leitung'?Date.now()-7*86400000:null;
   return SC2.meld.filter(m=>owner&&m.user_id===owner&&!m.gelesen_at&&
     (cutoff===null||Date.parse(m.created_at)>=cutoff)&&
-    !(m.data?.erledigt&&['zugang','spielerstart','jugendfreigabe'].includes(m.data.typ)));
+    !(m.data?.erledigt&&['zugang','spielerstart','jugendfreigabe','p696_pruefung'].includes(m.data.typ)));
 }
 // Auch bei offenem Fenster und ohne Netz dieselbe Frist wie auf der Leitungsseite.
 function sc2Ablauf(rows){
@@ -8007,6 +8009,11 @@ window.addEventListener('sv-news-read',event=>{
   const ids=new Set(event.readIds.map(String));
   if(SC2.pending?.owner===event.owner)for(const id of ids)SC2.pending.read.add(id);
   let changed=false;
+  if(event.pruefungErledigt){
+    const vorher=SC2.meld.length;
+    SC2.meld=SC2.meld.filter(m=>m.user_id!==event.owner||m.data?.typ!=='p696_pruefung'||!ids.has(String(m.id)));
+    changed=vorher!==SC2.meld.length;
+  }
   for(const m of SC2.meld)if(m.user_id===event.owner&&!m.gelesen_at&&ids.has(String(m.id))){
     m.gelesen_at=new Date().toISOString();changed=true;
   }
@@ -15664,6 +15671,8 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
     return;
   }
   if(!M.length){ if(typeof kToast==='function')kToast('Diese Nachricht gibt es nicht mehr.'); return; }
+  M=M.filter(m=>!(m.data?.typ==='p696_pruefung'&&m.data.erledigt===true));
+  if(!M.length){if(typeof kToast==='function')kToast('Laufprüfung bereits erledigt.');return;}
   // Erst nach sichtbarem Ziel quittieren. Verschiedene Runden bleiben einzeln lesbar.
   const challenge=M[0].data?.challenge;
   const club=M.every(m=>m.data?.typ==='p696_pruefung')||
@@ -21486,6 +21495,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1294',v:'0.99.1294',datum:'2027-01-02',titel:'Prüfliste erledigt',kurz:'Run Club',punkte:[{t:'Ist die Prüfliste leer, verschwindet der Hinweis bei der gesamten Spielleitung beim nächsten Abgleich.'}]},
   {id:'0.99.1293',v:'0.99.1293',datum:'2027-01-02',titel:'GPS nach einer Unterbrechung',kurz:'Run Club',punkte:[{t:'Die App prüft den automatischen Stopp mit aktuellen GPS-Punkten. So kann das Handy ältere Messungen nachliefern, während du schon weiterläufst.'}]},
   {id:'0.99.1292',v:'0.99.1292',datum:'2027-01-02',titel:'Lauf schon erfasst?',kurz:'Run Club',punkte:[{t:'Bei ähnlicher Strecke und Zeit fragt die App vor dem Nachtrag, ob du ein zweites Mal gelaufen bist.'}]},
   {id:'0.99.1291',v:'0.99.1291',datum:'2027-01-02',titel:'Vereinszeit auf Reisen',kurz:'Kalender',punkte:[{t:'Geburtstage und Termine wechseln auch im Ausland zur Ortszeit von Mörlenbach.'}]},
@@ -52138,17 +52148,35 @@ async function zhOeffnen(id,button){
 function zhUebersicht(){ try{ if(typeof closeOverlay === 'function') closeOverlay(); }catch(e){} try{ goTab('admin'); }catch(e){} }
 if(typeof renderHome === 'function'){ const _rh113 = renderHome; renderHome = function(){ const r = _rh113.apply(this, arguments); try{ zhKarte(false); }catch(e){} return r; }; }
 // Echtzeit bleibt auf die eigenen Mitteilungen beschränkt. Beim Zurückkehren wird direkt vom Server abgeglichen.
+function zhLaufErledigt(konto,id){
+  if(!konto||konto!==SVU?.id)return;
+  const ids=(Array.isArray(id)?id:[id]).filter(x=>/^\d+$/.test(String(x)));
+  if(!ids.length)return;
+  void SVB.pushGeraet?.pruefungErledigt?.(ids);
+  window.dispatchEvent(Object.assign(new Event('sv-news-read'),{owner:konto,readIds:ids,pruefungErledigt:true}));
+}
+async function zhLaufAbgleich(session){
+  if(!zhAktiv(session)||!SVB.sb?.from)return;
+  try{
+    const {data,error}=await SVB.sb.from('meldungen').select('id').eq('user_id',session.id)
+      .eq('data->>typ','p696_pruefung').eq('data->>erledigt','true')
+      .gte('created_at',new Date(Date.now()-7*86400000).toISOString()).order('created_at',{ascending:false}).limit(14);
+    if(!error&&zhAktiv(session))zhLaufErledigt(session.id,(data||[]).map(m=>m.id));
+  }catch{/* Beim nächsten Abgleich erneut versuchen. */}
+}
 function zhVerbinden(){
   const session=zhSitzung(),konto=session?.id;
   if(!konto || typeof canManage!=='function' || !canManage() || !SVB?.sb?.channel)return;
   if(ZH.konto===konto && ZH.kanal)return;
   if(ZH.kanal)SVB.sb.removeChannel(ZH.kanal);
   ZH.konto=konto;ZH.verbunden=false;
+  void zhLaufAbgleich(session);
   const kanal=SVB.sb.channel('zugang-leitung-'+konto);
   ZH.kanal=kanal;
   kanal.on('postgres_changes',{event:'*',schema:'public',table:'meldungen',filter:'user_id=eq.'+konto},event=>{
     if(ZH.kanal!==kanal||!zhAktiv(session)||event.new?.user_id!==konto)return;
     const d=event.new?.data;
+    if(d?.typ==='p696_pruefung'&&d.erledigt===true){zhLaufErledigt(konto,event.new.id);return;}
     if(d?.typ!=='zugang' || !d.anfrage)return;
     if(d.erledigt===true){
       zgEntschieden(d.anfrage,event.new.id);
@@ -52226,6 +52254,7 @@ function zhZurueck(){
   const now=performance.now();
   if(now-session.zurueck<500)return;
   session.zurueck=now;
+  if(ZH.konto===session.id&&ZH.kanal&&typeof canManage==='function'&&canManage())void zhLaufAbgleich(session);
   zhAuffrischen();
 }
 document.addEventListener('visibilitychange',zhZurueck);

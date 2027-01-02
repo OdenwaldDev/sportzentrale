@@ -1,5 +1,5 @@
     SC2.owner=owner;
-    SC2.follow=new Set((f.data||[]).map(x=>x.player_id)); SC2.bedarf=b.data||[]; SC2.plan=pl.data||[]; SC2.jobs=j.data||[]; SC2.meld=(m.data||[]).filter(x=>x.data?.typ!=='zugang' || (!x.data.erledigt && !(typeof zgErledigt!=='undefined' && zgErledigt.has(x.data.anfrage))));
+    SC2.follow=new Set((f.data||[]).map(x=>x.player_id)); SC2.bedarf=b.data||[]; SC2.plan=pl.data||[]; SC2.jobs=j.data||[]; SC2.meld=(m.data||[]).filter(x=>!(x.data?.typ==='p696_pruefung'&&x.data.erledigt)).filter(x=>x.data?.typ!=='zugang' || (!x.data.erledigt && !(typeof zgErledigt!=='undefined' && zgErledigt.has(x.data.anfrage))));
     SC2.loaded=true;
   }catch(e){ if(!current())return;console.warn('Scouting',e);SC2.loaded=false; }
   finally{if(SC2.pending===pending){SC2.pending=null;SC2.loading=false}}
@@ -86,7 +86,7 @@ function sc2Offen(){
   const owner=SVU?.id,cutoff=typeof hzSicht==='function'&&hzSicht()==='leitung'?Date.now()-7*86400000:null;
   return SC2.meld.filter(m=>owner&&m.user_id===owner&&!m.gelesen_at&&
     (cutoff===null||Date.parse(m.created_at)>=cutoff)&&
-    !(m.data?.erledigt&&['zugang','spielerstart','jugendfreigabe'].includes(m.data.typ)));
+    !(m.data?.erledigt&&['zugang','spielerstart','jugendfreigabe','p696_pruefung'].includes(m.data.typ)));
 }
 // Auch bei offenem Fenster und ohne Netz dieselbe Frist wie auf der Leitungsseite.
 function sc2Ablauf(rows){
@@ -112,6 +112,11 @@ window.addEventListener('sv-news-read',event=>{
   const ids=new Set(event.readIds.map(String));
   if(SC2.pending?.owner===event.owner)for(const id of ids)SC2.pending.read.add(id);
   let changed=false;
+  if(event.pruefungErledigt){
+    const vorher=SC2.meld.length;
+    SC2.meld=SC2.meld.filter(m=>m.user_id!==event.owner||m.data?.typ!=='p696_pruefung'||!ids.has(String(m.id)));
+    changed=vorher!==SC2.meld.length;
+  }
   for(const m of SC2.meld)if(m.user_id===event.owner&&!m.gelesen_at&&ids.has(String(m.id))){
     m.gelesen_at=new Date().toISOString();changed=true;
   }
