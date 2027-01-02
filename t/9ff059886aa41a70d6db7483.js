@@ -298,21 +298,24 @@ function hzOrgaBanner(kinder,folge,A,B,D,fremd,orga){
           btn.dataset.hinweis=hint;btn.setAttribute('aria-label',btn.textContent+' · '+hint);
         }
         if(z==='a'){
-          const cards=items.filter(orga);
+          const visible=items.filter(orga);
+          const cards=visible.filter(card=>card.id!=='frKarte'||!card.querySelector('[data-fr-neu]'));
+          const pending=visible.length!==cards.length;
           const preview=cards[0]?.querySelector('h2,h3,h4,.trh')?.textContent?.trim().replace(/\s+/g,' ');
           const total=cards.reduce((sum,card)=>{
+            if(card.id==='frKarte')return sum+card.querySelectorAll('[data-fr]').length;
             const n=Number(card.dataset.taskCount);
             return sum+(Number.isSafeInteger(n)&&n>=0?n:1);
           },0);
           const count=total===1?'1 Aufgabe':total+' Aufgaben';
-          const hint=count+(preview?' · '+preview:'');
-          btn.dataset.hinweis=hint;btn.setAttribute('aria-label',btn.textContent+' · '+hint);
+          const hint=pending?(expanded?(total?count:''):(total?count+' · ':'')+'Fragen nicht geladen'):count+(preview?' · '+preview:'');
+          btn.dataset.hinweis=hint;btn.setAttribute('aria-label',hint?btn.textContent+' · '+hint:btn.textContent);
         }
         if(z==='b'){
           btn.querySelector('.hz-geb-heute')?.remove();
           const calendar=items.find(x=>x.id==='kalHome'&&orga(x));
           const birthday=HZ.k==='leitung'&&calendar?.dataset.birthdayFirst!=='0'&&calendar?.querySelector('.kal-fest summary span')?.textContent;
-          const next=birthday?'Geburtstage · '+birthday:calendar?.dataset.next;
+          const next=!expanded&&calendar?.querySelector('[data-kal-neu]')?'Kalender nicht aktuell':birthday?'Geburtstage · '+birthday:calendar?.dataset.next;
           if(next){btn.dataset.hinweis=next;btn.setAttribute('aria-label',btn.textContent+' · '+next)}
           else{btn.dataset.hinweis='Zum Kalender';btn.setAttribute('aria-label',btn.textContent+' · Zum Kalender')}
           const today=Number(calendar?.dataset.birthdaysToday);
