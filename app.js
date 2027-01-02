@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1282', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1283', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21468,6 +21468,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1283',v:'0.99.1283',datum:'2027-01-02',titel:'Zusagen im Blick',kurz:'Partner',punkte:[{t:'Die Filter lassen sich aufklappen. Lange Firmennamen haben mehr Platz und verspätete Antworten überschreiben die aktuelle Auswahl nicht mehr.'}]},
   {id:'0.99.1282',v:'0.99.1282',datum:'2027-01-02',titel:'Schichtpläne exportieren',kurz:'Orga',punkte:[{t:'Wenn ein Schichtplan fehlt, meldet sich die App und stoppt den Export. Auch ein Kontowechsel bricht den Export ab.'}]},
   {id:'0.99.1281',v:'0.99.1281',datum:'2027-01-02',titel:'Freigaben nach der Rückkehr',kurz:'Heute',punkte:[{t:'Die Startseite blendet Freigaben aus, wenn die Sitzung beim Öffnen nicht mehr zum Konto passt.'}]},
   {id:'0.99.1280',v:'0.99.1280',datum:'2027-01-02',titel:'Fit-Inn-Termine',kurz:'Athletik',punkte:[{t:'Wenn du das Konto wechselst, schließt sich die bisherige Terminwahl automatisch.'}]},
@@ -57848,11 +57849,24 @@ const ZU = { d:null, laden:null, saison:null, filter:'alle', fehler:'' };
 const zuE = s => svEsc(s == null ? '' : String(s));
 function zuTag(iso){ if(!iso) return ''; const m = String(iso).slice(0, 10).split('-'); return m.length === 3 ? `${m[2]}.${m[1]}.${m[0]}` : ''; }
 function zuEur(v){ return (Math.round((+v || 0) * 100) / 100).toLocaleString('de-DE', { minimumFractionDigits:2, maximumFractionDigits:2 }) + '\u00a0€'; }
+function zuKonto(){
+  const konto=spoKonto();
+  if(ZU.konto!==konto) Object.assign(ZU,{konto,d:null,laden:null,saison:null,filter:'alle',fehler:''});
+  return konto.uid && (konto.voll||spoDarf('sponsoring:vertrag')||spoDarf('finanzen')) ? konto : null;
+}
 function zuLaden(neu){
-  if(neu) ZU.laden = null;
-  if(!ZU.laden) ZU.laden = svtRpc('partner_zusagen_laden', { p_saison: ZU.saison }).then(d => { ZU.d = d; ZU.saison = d.saison; ZU.fehler = ''; return d; })
-    .catch(e => { ZU.laden = null; ZU.fehler = String((e && e.message) || e); throw e; });
-  return ZU.laden;
+  const konto=zuKonto();
+  if(!konto)return Promise.resolve(null);
+  if(!neu&&ZU.laden)return ZU.laden;
+  const aktuell=()=>zuKonto()===konto&&ZU.laden===auftrag;
+  const auftrag=svtRpc('partner_zusagen_laden',{p_saison:ZU.saison}).then(d=>{
+    if(!aktuell())return null;
+    ZU.d=d; ZU.saison=d.saison; ZU.fehler=''; return d;
+  }).catch(e=>{
+    if(!aktuell())return null;
+    ZU.laden=null; ZU.d=null; ZU.fehler='Zusagen konnten nicht geladen werden.'; throw e;
+  });
+  return ZU.laden=auftrag;
 }
 const ZU_STUFEN = [['haupt', 'Hauptpartner'], ['p1896', '1896 Partner'], ['premium', 'Premium Partner'], ['club', 'Club Partner'], ['supporter', 'Supporter'], ['einzel', 'Einzelne Leistung']];
 const zuStufe = k => (ZU_STUFEN.find(x => x[0] === k) || ZU_STUFEN[5])[1];
@@ -57911,21 +57925,42 @@ const ZU_DOKART = { rechnung:'Rechnung', rechnung_firma:'Von der Firma unterschr
 
 function zuZeigen(B){
   if(!B) return;
-  if(!ZU.d){ B.innerHTML = `<div class="card"><div class="empty">${ZU.fehler ? zuE(ZU.fehler) : 'Lade Zusagen …'}</div></div>`;
-    if(!ZU.fehler) zuLaden().then(() => { if(B.isConnected && SPO.view === 'zusagen') zuZeigen(B); }).catch(() => { if(B.isConnected && SPO.view === 'zusagen') zuZeigen(B); }); return; }
+  const konto=zuKonto();
+  if(!konto){ B.textContent='Kein Zugriff auf Zusagen.'; return; }
+  const sichtbar=()=>B.isConnected&&SPO.view==='zusagen'&&zuKonto()===konto;
+  if(!ZU.d){
+    B.innerHTML='<div class="card"><div class="empty" role="status">'+(ZU.fehler?zuE(ZU.fehler)+' <button type="button" class="btn">Erneut versuchen</button>':'Lade Zusagen …')+'</div></div>';
+    const status=B.firstElementChild;
+    if(ZU.fehler){status.querySelector('button').onclick=()=>{if(sichtbar()){ZU.fehler='';zuZeigen(B);}};return;}
+    const anzeigen=()=>{if(B.firstElementChild!==status)return; if(sichtbar())zuZeigen(B); else status.remove();};
+    zuLaden().then(anzeigen,anzeigen);
+    return;
+  }
   const D = ZU.d, L = D.zusagen || [], f = ZU_FILTER.find(x => x[0] === ZU.filter) || ZU_FILTER[0], zeig = L.filter(f[2]);
   const gruppen = ZU_STUFEN.map(s => [s, zeig.filter(z => z.stufe === s[0])]).filter(g => g[1].length);
   const top = (D.hinweise || []).filter(h => h.ernst >= 2).slice(0, 4);
   B.innerHTML = `<div class="card zu"><div class="vt-kopf"><div><h3 class="trh">Zusagen für ${zuE(D.saison_text)}</h3>
-      <p class="note">Wer hat für die neue Saison fest zugesagt, was ist mit der Rechnung, und wo hängt etwas. Nichts davon geht von selbst raus: Teilen, Mail und Druck tippst du selbst an.</p>
+      <p class="note">Rechnungen verschickst du selbst.</p>
       <div class="vt-chips zu-saison" role="group" aria-label="Saison">${(D.saisons || []).map(s => `<button type="button" data-zusais="${s}" class="${s === D.saison ? 'on' : ''}" aria-pressed="${s === D.saison}">${s}/${String((s + 1) % 100).padStart(2, '0')}</button>`).join('')}</div>
       ${D.pflegen ? '<button type="button" class="btn" id="zuNeu">Zusage eintragen</button>' : ''}</div></div>
     <div class="zu-zeile"><span class="zu-zaehl zu-sum"><b>${L.length}</b> ${L.length === 1 ? 'Zusage' : 'Zusagen'}, ${zuEur(D.summe_netto)} netto</span>${zuZaehler()}</div>
     ${top.length ? `<div class="zu-top"><b>Das steht an</b><ul>${top.map(h => `<li class="e${h.ernst}"><button type="button" class="zu-lk" data-zuspring="${zuE(h.zusage)}"><b>${zuE(h.firma)}</b> ${zuE(h.text)}</button></li>`).join('')}</ul></div>` : ''}
-    <div class="vt-chips" role="group" aria-label="Auswahl">${ZU_FILTER.map(x => `<button type="button" data-zuf="${x[0]}" class="${x[0] === ZU.filter ? 'on' : ''}" aria-pressed="${x[0] === ZU.filter}">${x[1]} (${L.filter(x[2]).length})</button>`).join('')}</div>
-    ${gruppen.length ? gruppen.map(g => `<h4 class="zu-gr">${zuE(g[0][1])} <small>${(() => { const n = (D.zaehler[g[0][0]] || {}).n || 0, ziel = +(D.ziele || {})[g[0][0]] || 0; return ziel ? n + ' von ' + ziel : n; })()}</small></h4><div class="vt-liste">${g[1].map(zuKarte).join('')}</div>`).join('')
+    <details class="zu-auswahl"><summary>Filter · ${zuE(f[1])} (${zeig.length})</summary>
+    <div class="vt-chips" role="group" aria-label="Auswahl">${ZU_FILTER.map(x => `<button type="button" data-zuf="${x[0]}" class="${x[0] === ZU.filter ? 'on' : ''}" aria-pressed="${x[0] === ZU.filter}">${x[1]} (${L.filter(x[2]).length})</button>`).join('')}</div></details>
+    ${gruppen.length ? gruppen.map(g => `<h4 class="zu-gr">${zuE(g[0][1])} <small>${(() => { const n = D.zaehler?.[g[0][0]]?.n ?? L.filter(z=>z.stufe===g[0][0]).length, ziel = +(D.ziele || {})[g[0][0]] || 0; return ziel ? n + ' von ' + ziel : n; })()}</small></h4><div class="vt-liste">${g[1].map(zuKarte).join('')}</div>`).join('')
       : `<div class="empty">${L.length ? 'In dieser Auswahl steht gerade nichts.' : 'Für diese Saison ist noch keine feste Zusage eingetragen.' + (D.pflegen ? ' Mit „Zusage eintragen“ legst du die erste an.' : '')}</div>`}</div>`;
-  const neu = async () => { await zuLaden(true).catch(svtErr); if(B.isConnected && SPO.view === 'zusagen') zuZeigen(B); };
+  const karte=B.firstElementChild;
+  karte.addEventListener('click',e=>{
+    if(sichtbar()&&ZU.d===D)return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if(B.firstElementChild===karte)B.replaceChildren();
+  },true);
+  const neu = async () => {
+    if(!sichtbar()||ZU.d?.saison!==D.saison)return;
+    const job=zuLaden(true);
+    await job.catch(()=>null);
+    if(sichtbar()&&(ZU.laden===job||ZU.fehler))zuZeigen(B);
+  };
   const find = id => L.find(x => x.id === id);
   B.querySelectorAll('[data-zusais]').forEach(b => b.onclick = async () => { ZU.saison = +b.dataset.zusais; ZU.d = null; ZU.laden = null; zuZeigen(B); });
   B.querySelectorAll('[data-zuf]').forEach(b => b.onclick = () => { ZU.filter = b.dataset.zuf; zuZeigen(B); });
@@ -57977,6 +58012,7 @@ function zuForm(z, fertig){
 
 // ---------- Rechnung vorbereiten ----------
 function zuRechnung(z, fertig){
+  const konto=zuKonto(); if(!konto)return;
   if(!z) return; const D = ZU.d, fehlt = [];
   if(!(+z.betrag_netto > 0)) fehlt.push('der Betrag');
   if(!z.adresse_ok) fehlt.push('Straße, PLZ und Ort der Firma (in der Akte der Firma eintragen)');
@@ -57989,9 +58025,9 @@ function zuRechnung(z, fertig){
     <p class="vt-hin" id="zrH"></p><div class="btnrow"><button type="button" class="btn" id="zrOk" ${fehlt.length ? 'disabled' : ''}>Rechnung anlegen</button></div></div>`);
   const t = new Date(); t.setDate(t.getDate() + 14); const p = n => String(n).padStart(2, '0'); M.querySelector('#zrF').value = `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}`;
   const ok = M.querySelector('#zrOk'), H = M.querySelector('#zrH');
-  ok.onclick = async () => { ok.disabled = true; H.textContent = '';
-    try{ const r = await svtRpc('partner_vorab_rechnung', { p_zusage:z.id, p_faellig:M.querySelector('#zrF').value || null }); closeOverlay(); kToast('✓ Rechnung ' + r.nr + ' ist angelegt');
-      if(typeof PE !== 'undefined') PE.d = null; if(fertig) await fertig(); const n = (ZU.d.zusagen || []).find(x => x.id === z.id); if(n && n.rechnung) zuSenden(n, fertig); }
+  ok.onclick = async () => { if(zuKonto()!==konto||ZU.d!==D)return; ok.disabled = true; H.textContent = '';
+    try{ const r = await svtRpc('partner_vorab_rechnung', { p_zusage:z.id, p_faellig:M.querySelector('#zrF').value || null }); if(zuKonto()!==konto||ZU.d!==D)return; closeOverlay(); kToast('✓ Rechnung ' + r.nr + ' ist angelegt');
+      if(typeof PE !== 'undefined') PE.d = null; if(fertig) await fertig(); if(zuKonto()!==konto||ZU.d?.saison!==D.saison)return; const n = (ZU.d.zusagen || []).find(x => x.id === z.id); if(n && n.rechnung) zuSenden(n, fertig); }
     catch(e){ ok.disabled = false; H.textContent = String((e && e.message) || e); } };
 }
 
@@ -58051,9 +58087,9 @@ async function zuDok(id, b){
 // Reiter einhängen: hinter der Zentrale, nur für alle, die Zusagen sehen dürfen (der Server prüft es noch einmal)
 if(typeof SPO_REITER !== 'undefined' && !SPO_REITER.some(r => r[0] === 'zusagen')){ const i = SPO_REITER.findIndex(r => r[0] === 'zentrale'); SPO_REITER.splice(i < 0 ? SPO_REITER.length : i + 1, 0, ['zusagen', 'Zusagen']); }
 if(typeof S120_GRUPPEN !== 'undefined'){ const g = S120_GRUPPEN.find(x => x[0] === 'start'); if(g && !g[2].includes('zusagen')) g[2].splice(1, 0, 'zusagen'); }
-if(typeof spoBody === 'function'){ const _b = spoBody; spoBody = function(){ if(SPO.view === 'zusagen'){ const B = document.getElementById('spoB'); if(B){ ZU.laden = null; ZU.d = null; zuZeigen(B); } return; } return _b.apply(this, arguments); }; }
+if(typeof spoBody === 'function'){ const _b = spoBody; spoBody = function(){ if(SPO.view === 'zusagen'){ const B = document.getElementById('spoB'); if(B){ ZU.laden = null; ZU.d = null; ZU.fehler = ""; zuZeigen(B); } return; } return _b.apply(this, arguments); }; }
 
-(function(){var s=document.createElement('style');s.textContent="/* Beta 0.99.167 · Zusagen für die neue Saison */\n.zu-zeile{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;}\n.zu-zaehl{display:inline-flex;gap:5px;align-items:baseline;font-size:12.5px;padding:5px 10px;border-radius:99px;border:1px solid var(--line);color:var(--ink2);}\n.zu-zaehl b{font-size:13.5px;color:inherit;font-variant-numeric:tabular-nums;}\n.zu-sum{border-color:#e8741f;}\n.zu-top{border-radius:12px;padding:12px 14px;margin:0 0 14px;background:color-mix(in srgb,#e8741f 9%,transparent);font-size:14px;line-height:1.45;}\n.zu-top ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:4px;}\n.zu-top li.e3 b{color:#c2300c;}\n.zu-lk{font:inherit;text-align:left;background:none;border:0;padding:4px 0;color:inherit;cursor:pointer;min-height:34px;}\n.zu-lk b{font-weight:800;}\n.zu-gr{margin:18px 0 8px;font-size:15px;display:flex;gap:10px;align-items:baseline;}\n.zu-gr small{font-size:13px;font-weight:700;color:var(--ink3);font-variant-numeric:tabular-nums;}\n.zu-k{border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;min-width:0;}\n.zu-k.zu-rot{border-color:#c2300c;box-shadow:inset 3px 0 0 #c2300c;}\n.zu-k.zu-fertig{border-color:#1f8a4c;box-shadow:inset 3px 0 0 #1f8a4c;}\n.zu-k header{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;}\n.zu-k header>div{min-width:0;}\n.zu-k h4{margin:0;font-size:16.5px;line-height:1.25;overflow-wrap:anywhere;}\n.zu-k header p{margin:2px 0 0;font-size:13px;color:var(--ink3);overflow-wrap:anywhere;}\n.zu-r{text-align:right;flex:none;display:grid;}\n.zu-r b{font-size:15px;font-variant-numeric:tabular-nums;}\n.zu-r small{font-size:12px;color:var(--ink3);}\n.zu-hin{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:13.5px;}\n.zu-hin li{padding-left:14px;position:relative;}\n.zu-hin li::before{content:\"\";position:absolute;left:0;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--ink3);}\n.zu-hin li.e3{color:#c2300c;font-weight:700;}\n.zu-hin li.e3::before{background:#c2300c;}\n.zu-hin li.e2{color:#c2570c;}\n.zu-hin li.e2::before{background:#e8741f;}\n.zu-schritte{margin:0;padding:0;list-style:none;display:grid;gap:2px;}\n.zu-schritte li{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px dashed var(--line);font-size:14px;}\n.zu-schritte li:first-child{border-top:0;}\n.zu-hk{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;color:#fff;}\n.zu-hk svg{width:13px;height:13px;}\n.zu-schritte li.ok .zu-hk{background:#1f8a4c;border-color:#1f8a4c;}\n.zu-st{display:grid;min-width:0;flex:1;}\n.zu-st small{font-size:12px;color:var(--ink3);}\n.zu-schritte li:not(.ok) .zu-st b{color:var(--ink2);font-weight:600;}\n.zu-link{font:inherit;font-size:13px;font-weight:600;padding:6px 4px;border:0;background:none;color:var(--ink3);text-decoration:underline;cursor:pointer;min-height:34px;flex:none;}\n.zu-akt{display:flex;flex-wrap:wrap;gap:8px;}\n.zu-dok{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;}\n.zu-wege{display:grid;gap:8px;margin:10px 0;}\n.zu-raus{margin-top:6px;}\n";document.head.appendChild(s);})();
+(function(){var s=document.createElement('style');s.textContent="/* Beta 0.99.167 · Zusagen für die neue Saison */\n.zu-zeile{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;}\n.zu-zaehl{display:inline-flex;gap:5px;align-items:baseline;font-size:12.5px;padding:5px 10px;border-radius:99px;border:1px solid var(--line);color:var(--ink2);}\n.zu-zaehl b{font-size:13.5px;color:inherit;font-variant-numeric:tabular-nums;}\n.zu-sum{border-color:#e8741f;}\n.zu-top{border-radius:12px;padding:12px 14px;margin:0 0 14px;background:color-mix(in srgb,#e8741f 9%,transparent);font-size:14px;line-height:1.45;}\n.zu-top ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:4px;}\n.zu-top li.e3 b{color:#c2300c;}\n.zu-lk{font:inherit;text-align:left;background:none;border:0;padding:4px 0;color:inherit;cursor:pointer;min-height:34px;}\n.zu-lk b{font-weight:800;}\n.zu-gr{margin:18px 0 8px;font-size:15px;display:flex;gap:10px;align-items:baseline;}\n.zu-gr small{font-size:13px;font-weight:700;color:var(--ink3);font-variant-numeric:tabular-nums;}\n.zu-k{border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;min-width:0;}\n.zu-k.zu-rot{border-color:#c2300c;box-shadow:inset 3px 0 0 #c2300c;}\n.zu-k.zu-fertig{border-color:#1f8a4c;box-shadow:inset 3px 0 0 #1f8a4c;}\n.zu-k header{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;}\n.zu-k header>div{min-width:0;}\n.zu-k h4{margin:0;font-size:16.5px;line-height:1.25;overflow-wrap:anywhere;}\n.zu-k header p{margin:2px 0 0;font-size:13px;color:var(--ink3);overflow-wrap:anywhere;}\n.zu-r{text-align:right;flex:none;display:grid;}\n.zu-r b{font-size:15px;font-variant-numeric:tabular-nums;}\n.zu-r small{font-size:12px;color:var(--ink3);}\n.zu-hin{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:13.5px;}\n.zu-hin li{padding-left:14px;position:relative;}\n.zu-hin li::before{content:\"\";position:absolute;left:0;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--ink3);}\n.zu-hin li.e3{color:#c2300c;font-weight:700;}\n.zu-hin li.e3::before{background:#c2300c;}\n.zu-hin li.e2{color:#c2570c;}\n.zu-hin li.e2::before{background:#e8741f;}\n.zu-schritte{margin:0;padding:0;list-style:none;display:grid;gap:2px;}\n.zu-schritte li{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px dashed var(--line);font-size:14px;}\n.zu-schritte li:first-child{border-top:0;}\n.zu-hk{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;color:#fff;}\n.zu-hk svg{width:13px;height:13px;}\n.zu-schritte li.ok .zu-hk{background:#1f8a4c;border-color:#1f8a4c;}\n.zu-st{display:grid;min-width:0;flex:1;}\n.zu-st small{font-size:12px;color:var(--ink3);}\n.zu-schritte li:not(.ok) .zu-st b{color:var(--ink2);font-weight:600;}\n.zu-link{font:inherit;font-size:13px;font-weight:600;padding:6px 4px;border:0;background:none;color:var(--ink3);text-decoration:underline;cursor:pointer;min-height:34px;flex:none;}\n.zu-akt{display:flex;flex-wrap:wrap;gap:8px;}\n.zu-dok{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;}\n.zu-wege{display:grid;gap:8px;margin:10px 0;}\n.zu-raus{margin-top:6px;}\n\n.zu-auswahl{margin-block:8px 13px;border-block:1px solid var(--line)}\n.zu-auswahl summary{padding:13px 0;cursor:pointer;font-weight:600;line-height:1.35}\n.zu-auswahl .vt-chips{padding-bottom:8px}\n.zu .zu-k header{flex-wrap:wrap;gap:8px 13px}\n.zu .zu-k header>div:first-child{flex:1 1 16rem;min-width:0}\n.zu .zu-r{max-width:100%;margin-left:auto;overflow-wrap:anywhere}\n@media(max-width:520px){\n .zu .zu-r{margin:0;text-align:left;display:flex;align-items:baseline;gap:5px;flex-wrap:wrap}\n .zu .zu-k header{display:grid;grid-template-columns:minmax(0,1fr)}\n}\n";document.head.appendChild(s);})();
 /* =====================================================================
    Beta 0.99.177 · Doppelpass: anschauen, blättern, Artikel hineinziehen
    Albert, 28.11.2026: Wer das Heft prüfen soll, muss es ohne Suchen finden und durchblättern können, neben „Freigeben“ steht
