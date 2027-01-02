@@ -1176,9 +1176,13 @@ function kalFehlerBinden(el){ const b=el.querySelector('[data-kal-neu]'); if(b)b
 function kalKonto(){
   const uid=typeof SVU!=='undefined'?SVU?.id||'':typeof window!=='undefined'?window.__SVBC_USER?.id||'':'';
   if(KAL.owner!==undefined&&KAL.owner!==uid){
+    KAL.generation=(KAL.generation||0)+1;
+    KAL.abbrechen?.();
+    if(KAL.homeTimer)clearTimeout(KAL.homeTimer);
     Object.assign(KAL,{items:[],loaded:false,flags:{},err:null,t:0,f:null,tag:null,gebNeu:false,von:null,bis:null});
     if(typeof document!=='undefined'){
       document.getElementById('kalHome')?.remove();
+      document.querySelector('#panel-home .hz-k[data-hz=b] .hz-geb-heute')?.remove();
       document.querySelector('#panel-home .hz-k[data-hz=b] button')?.removeAttribute('data-hinweis');
       document.querySelector('#panel-home .hz-k[data-hz=b] button')?.removeAttribute('aria-label');
     }
@@ -1187,11 +1191,12 @@ function kalKonto(){
   return uid;
 }
 async function kalLoad(von,bis,force){
-  const owner=kalKonto();
+  const owner=kalKonto(),generation=KAL.generation;
+  const aktuell=()=>kalKonto()===owner&&KAL.generation===generation;
   const h=kalHeute(); von=von||kalAdd(h,-45); bis=bis||kalAdd(h,330);
   if(!force&&KAL.loaded&&KAL.von<=von&&KAL.bis>=bis&&Date.now()-KAL.t<120000)return;
   // Eine Monatsnavigation während der Geburtstagsaktualisierung darf ihren
   // angeforderten Zeitraum nicht verlieren. Nach dem laufenden Abruf erneut
   // prüfen; ein inzwischen geladener Bereich benötigt keine weitere Anfrage.
-  if(KAL.busy){ if(KAL.ladeEnde){ await KAL.ladeEnde; if(kalKonto()!==owner)return; return kalLoad(von,bis,force); } return; }
+  if(KAL.busy){ if(KAL.ladeEnde){ await KAL.ladeEnde; if(!aktuell())return; return kalLoad(von,bis,force); } return; }
   KAL.busy=true; let freigeben; KAL.ladeEnde=new Promise(ok=>{ freigeben=ok; });

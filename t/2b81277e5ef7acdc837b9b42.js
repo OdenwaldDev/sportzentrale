@@ -1,12 +1,23 @@
   if(KAL.loaded&&!force){ von=von<KAL.von?von:KAL.von; bis=bis>KAL.bis?bis:KAL.bis; }
+  async function abruf(query,ms){
+    const controller=new AbortController();
+    let timer;
+    try{
+      const ende=new Promise((_,reject)=>{
+        KAL.abbrechen=()=>{controller.abort();reject(Error('Kalenderabruf beendet'))};
+        timer=setTimeout(KAL.abbrechen,ms);
+      });
+      return await Promise.race([typeof query.abortSignal==='function'?query.abortSignal(controller.signal):query,ende]);
+    }finally{clearTimeout(timer);KAL.abbrechen=null}
+  }
   try{
-    const {data,error}=await SVB.sb.rpc('kalender',{p_von:von,p_bis:bis}); if(error)throw error;
-    if(kalKonto()!==owner)return;
+    const {data,error}=await abruf(SVB.sb.rpc('kalender',{p_von:von,p_bis:bis}),12000); if(error)throw error;
+    if(!aktuell())return;
     KAL.items=data.items||[]; KAL.von=von; KAL.bis=bis; KAL.flags={bearbeiten:data.bearbeiten,helfer:data.helfer,geb:data.geb,teams:data.teams||[],treff:!!data.treff}; KAL.loaded=true; KAL.t=Date.now(); KAL.err=null;
-    if(!KAL.wap){ KAL.wap=true; try{ const w=await SVB.sb.rpc('wappen_liste'); if(w.data)Object.entries(w.data).forEach(([k,v])=>{ if(!SVC.crest.has(k))SVC.crest.set(k,v); }); }catch(e){} }
-  }catch(e){ if(kalKonto()!==owner)return; console.warn('Termine',e); KAL.err=String(e.message||e); }
+    if(!KAL.wap){ KAL.wap=true; try{ const w=await abruf(SVB.sb.rpc('wappen_liste'),2500); if(!aktuell())return; if(w.data)Object.entries(w.data).forEach(([k,v])=>{ if(!SVC.crest.has(k))SVC.crest.set(k,v); }); }catch(e){KAL.wap=false} }
+  }catch(e){ if(!aktuell())return; console.warn('Termine',e); KAL.err=String(e.message||e); }
   finally{ KAL.busy=false; freigeben(); }
-  if(kalKonto()!==owner)return;
+  if(!aktuell())return;
   if(KAL.gebNeu){ KAL.gebNeu=false; kalLoad(KAL.von,KAL.bis,true); return; }
   try{ if(svCurTab()==='kalender')kalRender(); if(svCurTab()==='home')kalHome(); }catch(e){}
 }

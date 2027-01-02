@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1253', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1254', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18971,9 +18971,13 @@ function kalFehlerBinden(el){ const b=el.querySelector('[data-kal-neu]'); if(b)b
 function kalKonto(){
   const uid=typeof SVU!=='undefined'?SVU?.id||'':typeof window!=='undefined'?window.__SVBC_USER?.id||'':'';
   if(KAL.owner!==undefined&&KAL.owner!==uid){
+    KAL.generation=(KAL.generation||0)+1;
+    KAL.abbrechen?.();
+    if(KAL.homeTimer)clearTimeout(KAL.homeTimer);
     Object.assign(KAL,{items:[],loaded:false,flags:{},err:null,t:0,f:null,tag:null,gebNeu:false,von:null,bis:null});
     if(typeof document!=='undefined'){
       document.getElementById('kalHome')?.remove();
+      document.querySelector('#panel-home .hz-k[data-hz=b] .hz-geb-heute')?.remove();
       document.querySelector('#panel-home .hz-k[data-hz=b] button')?.removeAttribute('data-hinweis');
       document.querySelector('#panel-home .hz-k[data-hz=b] button')?.removeAttribute('aria-label');
     }
@@ -18982,23 +18986,35 @@ function kalKonto(){
   return uid;
 }
 async function kalLoad(von,bis,force){
-  const owner=kalKonto();
+  const owner=kalKonto(),generation=KAL.generation;
+  const aktuell=()=>kalKonto()===owner&&KAL.generation===generation;
   const h=kalHeute(); von=von||kalAdd(h,-45); bis=bis||kalAdd(h,330);
   if(!force&&KAL.loaded&&KAL.von<=von&&KAL.bis>=bis&&Date.now()-KAL.t<120000)return;
   // Eine Monatsnavigation während der Geburtstagsaktualisierung darf ihren
   // angeforderten Zeitraum nicht verlieren. Nach dem laufenden Abruf erneut
   // prüfen; ein inzwischen geladener Bereich benötigt keine weitere Anfrage.
-  if(KAL.busy){ if(KAL.ladeEnde){ await KAL.ladeEnde; if(kalKonto()!==owner)return; return kalLoad(von,bis,force); } return; }
+  if(KAL.busy){ if(KAL.ladeEnde){ await KAL.ladeEnde; if(!aktuell())return; return kalLoad(von,bis,force); } return; }
   KAL.busy=true; let freigeben; KAL.ladeEnde=new Promise(ok=>{ freigeben=ok; });
   if(KAL.loaded&&!force){ von=von<KAL.von?von:KAL.von; bis=bis>KAL.bis?bis:KAL.bis; }
+  async function abruf(query,ms){
+    const controller=new AbortController();
+    let timer;
+    try{
+      const ende=new Promise((_,reject)=>{
+        KAL.abbrechen=()=>{controller.abort();reject(Error('Kalenderabruf beendet'))};
+        timer=setTimeout(KAL.abbrechen,ms);
+      });
+      return await Promise.race([typeof query.abortSignal==='function'?query.abortSignal(controller.signal):query,ende]);
+    }finally{clearTimeout(timer);KAL.abbrechen=null}
+  }
   try{
-    const {data,error}=await SVB.sb.rpc('kalender',{p_von:von,p_bis:bis}); if(error)throw error;
-    if(kalKonto()!==owner)return;
+    const {data,error}=await abruf(SVB.sb.rpc('kalender',{p_von:von,p_bis:bis}),12000); if(error)throw error;
+    if(!aktuell())return;
     KAL.items=data.items||[]; KAL.von=von; KAL.bis=bis; KAL.flags={bearbeiten:data.bearbeiten,helfer:data.helfer,geb:data.geb,teams:data.teams||[],treff:!!data.treff}; KAL.loaded=true; KAL.t=Date.now(); KAL.err=null;
-    if(!KAL.wap){ KAL.wap=true; try{ const w=await SVB.sb.rpc('wappen_liste'); if(w.data)Object.entries(w.data).forEach(([k,v])=>{ if(!SVC.crest.has(k))SVC.crest.set(k,v); }); }catch(e){} }
-  }catch(e){ if(kalKonto()!==owner)return; console.warn('Termine',e); KAL.err=String(e.message||e); }
+    if(!KAL.wap){ KAL.wap=true; try{ const w=await abruf(SVB.sb.rpc('wappen_liste'),2500); if(!aktuell())return; if(w.data)Object.entries(w.data).forEach(([k,v])=>{ if(!SVC.crest.has(k))SVC.crest.set(k,v); }); }catch(e){KAL.wap=false} }
+  }catch(e){ if(!aktuell())return; console.warn('Termine',e); KAL.err=String(e.message||e); }
   finally{ KAL.busy=false; freigeben(); }
-  if(kalKonto()!==owner)return;
+  if(!aktuell())return;
   if(KAL.gebNeu){ KAL.gebNeu=false; kalLoad(KAL.von,KAL.bis,true); return; }
   try{ if(svCurTab()==='kalender')kalRender(); if(svCurTab()==='home')kalHome(); }catch(e){}
 }
@@ -21386,6 +21402,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1254',v:'0.99.1254',datum:'2027-01-02',titel:'Termine und Geburtstage',kurz:'Orga',punkte:[{t:'Beim Kontowechsel stoppt die App den alten Kalenderabruf und entfernt die bisherige Geburtstagsanzeige.'}]},
   {id:'0.99.1253',v:'0.99.1253',datum:'2027-01-02',titel:'Neuer Auftrag',kurz:'Scouting',punkte:[{t:'Eine neue Spielersuche hebt die alte Auswahl auf. Ein Doppeltipp im Formular sendet nur einen Auftrag.'}]},
   {id:'0.99.1252',v:'0.99.1252',datum:'2027-01-02',titel:'Scouting',kurz:'Übersicht',punkte:[{t:'Öffne Hinweise, beobachtete Spieler und Aufträge direkt über die ganze Zeile. Auch per Tastatur.'}]},
   {id:'0.99.1251',v:'0.99.1251',datum:'2027-01-02',titel:'Aktuelle Hinweise',kurz:'Leitung',punkte:[{t:'Nach sieben Tagen verschwinden alte Hinweise auch im offenen Scouting. Der Zähler passt sich offline an.'}]},
