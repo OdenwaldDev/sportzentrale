@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1247', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1248', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21297,6 +21297,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1248',v:'0.99.1248',datum:'2027-01-02',titel:'Im Ziel',kurz:'Run Club',punkte:[{t:'Die Bestätigung bleibt sichtbar, bis dein Laufergebnis geladen ist.'}]},
   {id:'0.99.1247',v:'0.99.1247',datum:'2027-01-02',titel:'Lauf gesichert',kurz:'Run Club',punkte:[{t:'Bei einer unterbrochenen Antwort prüft die App den Lauf erneut. Du siehst, ob die Bestätigung noch fehlt.'}]},
   {id:'0.99.1246',v:'0.99.1246',datum:'2027-01-02',titel:'Kommunikation',kurz:'Studio',punkte:[{t:'Die Projektsuche erscheint ab dem ersten Projekt. Spielpaarungen sind auf schmalen Bildschirmen leichter lesbar.'}]},
   {id:'0.99.1245',v:'0.99.1245',datum:'2027-01-02',titel:'Partnerverwaltung',kurz:'Partner',punkte:[{t:'Die Verwaltung zeigt Verträge und Rechnungen direkt unter den Reitern. Präsentationen startest du weiterhin in der Übersicht.'}]},
@@ -91818,8 +91819,10 @@ const P696 = (() => {
   function pendingResult(){
     const row=queue.find(r=>lastReceipt.id?r.id===lastReceipt.id:
       r.data.quelle===lastReceipt.source&&r.data.beginn===lastReceipt.start);
+    // Die lokale Kopie kann vor dem nächsten Tabellenabruf bereits entfernt sein.
+    const key=lastReceipt.id||row?.id;
+    if(key&&T.receiptFor?.(key,d.id))return '<article class="p696-result" role="status"><h3>Lauf übertragen</h3></article>';
     if(!row)return '';
-    if(T.receiptFor?.(row.id,d.id))return '<article class="p696-result" role="status"><h3>Lauf übertragen</h3></article>';
     if(row.phase==='conflict'||row.abgelehnt)return '<article class="p696-result"><h3>Übertragung prüfen</h3><p>'+esc(row.error||'Der Lauf konnte nicht übernommen werden.')+'</p></article>';
     return '<article class="p696-result" role="status"><div class="p696-kicker">Im Ziel</div><h3>Lauf gespeichert</h3><p>'+uploadHinweis()+'</p></article>';
   }

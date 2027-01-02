@@ -1381,8 +1381,10 @@ const P696 = (() => {
   function pendingResult(){
     const row=queue.find(r=>lastReceipt.id?r.id===lastReceipt.id:
       r.data.quelle===lastReceipt.source&&r.data.beginn===lastReceipt.start);
+    // Die lokale Kopie kann vor dem nächsten Tabellenabruf bereits entfernt sein.
+    const key=lastReceipt.id||row?.id;
+    if(key&&T.receiptFor?.(key,d.id))return '<article class="p696-result" role="status"><h3>Lauf übertragen</h3></article>';
     if(!row)return '';
-    if(T.receiptFor?.(row.id,d.id))return '<article class="p696-result" role="status"><h3>Lauf übertragen</h3></article>';
     if(row.phase==='conflict'||row.abgelehnt)return '<article class="p696-result"><h3>Übertragung prüfen</h3><p>'+esc(row.error||'Der Lauf konnte nicht übernommen werden.')+'</p></article>';
     return '<article class="p696-result" role="status"><div class="p696-kicker">Im Ziel</div><h3>Lauf gespeichert</h3><p>'+uploadHinweis()+'</p></article>';
   }

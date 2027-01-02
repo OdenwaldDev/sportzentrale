@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1248',v:'0.99.1248',datum:'2027-01-02',titel:'Im Ziel',kurz:'Run Club',punkte:[{t:'Die Bestätigung bleibt sichtbar, bis dein Laufergebnis geladen ist.'}]},
   {id:'0.99.1247',v:'0.99.1247',datum:'2027-01-02',titel:'Lauf gesichert',kurz:'Run Club',punkte:[{t:'Bei einer unterbrochenen Antwort prüft die App den Lauf erneut. Du siehst, ob die Bestätigung noch fehlt.'}]},
   {id:'0.99.1246',v:'0.99.1246',datum:'2027-01-02',titel:'Kommunikation',kurz:'Studio',punkte:[{t:'Die Projektsuche erscheint ab dem ersten Projekt. Spielpaarungen sind auf schmalen Bildschirmen leichter lesbar.'}]},
   {id:'0.99.1245',v:'0.99.1245',datum:'2027-01-02',titel:'Partnerverwaltung',kurz:'Partner',punkte:[{t:'Die Verwaltung zeigt Verträge und Rechnungen direkt unter den Reitern. Präsentationen startest du weiterhin in der Übersicht.'}]},
