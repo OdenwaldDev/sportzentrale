@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1300', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1301', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21496,6 +21496,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1301',v:'0.99.1301',datum:'2027-01-02',titel:'Private Messwerte',kurz:'Fit-Inn',punkte:[{t:'Beim Zurückkehren auf eine zwischengespeicherte Seite bleiben deine Schlafwerte ausgeblendet, bis du sie wieder aufrufst.'}]},
   {id:'0.99.1300',v:'0.99.1300',datum:'2027-01-02',titel:'Karte nach Neustart prüfen',kurz:'Run Club',punkte:[{t:'Bei unveränderter GPS-Strecke kannst du eine offene Sonderkarte bis 24 Stunden nach Start im Free Run erneut prüfen.'}]},
   {id:'0.99.1299',v:'0.99.1299',datum:'2027-01-02',titel:'Karte erneut prüfen',kurz:'Free Run',punkte:[{t:'Kurz offline gewesen? Öffne Free Run in derselben Sitzung erneut und tippe auf „Karte erneut prüfen“. Dein Lauf ist schon gespeichert.'}]},
   {id:'0.99.1298',v:'0.99.1298',datum:'2027-01-02',titel:'Zwölf Icons pro Serie',kurz:'Mörlini',punkte:[{t:'Die beiden Icon-Serien sind komplett. An Aktionstagen gibt es für einen gültigen Lauf eine Sonderkarte ohne Losglück.'}]},
@@ -75879,6 +75880,8 @@ document.addEventListener('visibilitychange',()=>{
 function fwMesswerteAusblenden(){
  document.querySelectorAll('#fwHub .fw-nacht,#fwHub .fw-geraet,#fwHub #fwEnergie').forEach(box=>box.fwAusblenden?.());
 }
+// Auch vor dem Einfrieren im Seiten-Cache alle laufenden Anzeigen entwerten.
+window.addEventListener('pagehide',fwMesswerteAusblenden);
 window.addEventListener('sv-native-pause',fwMesswerteAusblenden);
 window.addEventListener('sv-app-active',e=>{if(e.detail===false)fwMesswerteAusblenden()});
 function fwVergleich(days,key,now=new Date(),index=6,compact=false){

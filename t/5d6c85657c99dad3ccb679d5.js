@@ -868,6 +868,8 @@ document.addEventListener('visibilitychange',()=>{
 function fwMesswerteAusblenden(){
  document.querySelectorAll('#fwHub .fw-nacht,#fwHub .fw-geraet,#fwHub #fwEnergie').forEach(box=>box.fwAusblenden?.());
 }
+// Auch vor dem Einfrieren im Seiten-Cache alle laufenden Anzeigen entwerten.
+window.addEventListener('pagehide',fwMesswerteAusblenden);
 window.addEventListener('sv-native-pause',fwMesswerteAusblenden);
 window.addEventListener('sv-app-active',e=>{if(e.detail===false)fwMesswerteAusblenden()});
 function fwVergleich(days,key,now=new Date(),index=6,compact=false){
