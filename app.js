@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1311', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1312', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21517,6 +21517,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1312',v:'0.99.1312',datum:'2027-01-02',titel:'Deine erste Nacht',kurz:'Health',punkte:[{t:'Schon die erste gemessene Nacht erscheint im Wochenverlauf. Fehlende Messungen bleiben als Lücken sichtbar.'}]},
   {id:'0.99.1311',v:'0.99.1311',datum:'2027-01-02',titel:'Brasilien ’02',kurz:'Mörlini',punkte:[{t:'Die Nummer 11 trägt jetzt auch auf dem Rücken die richtige Nummer.'}]},
   {id:'0.99.1310',v:'0.99.1310',datum:'2027-01-02',titel:'Laufband und Uhr',kurz:'Run Club',punkte:[{t:'Wenn die Uhr deinen Lauf während der Fotoverarbeitung meldet, weist dich die App vor dem Speichern auf die Überschneidung hin.'}]},
   {id:'0.99.1309',v:'0.99.1309',datum:'2027-01-02',titel:'Läufe von der Uhr abgleichen',kurz:'Run Club',punkte:[{t:'Die Uhr meldet einen Lauf später? Auch Laufband-, GPX- und TCX-Einträge werden vor dem Import auf Überschneidungen geprüft.'}]},
@@ -49467,8 +49468,8 @@ function hzVerlauf(uid,active,canStart=true){
     }catch{}
     v=window.HZK.schlaf({dauer:values,ziel}).vergleich;
    }
-   // Eine einzelne Nacht erlaubt bereits den Vergleich mit Ziel oder persönlichem Median.
-   if(now.length<2&&(!v||v.art==='Vergleichswert'))continue;
+   // Die erste Nacht auch ohne Ziel zeigen. Nur der Vergleich braucht eine Basis.
+   if(now.length<(key==='schlaf_min'?1:2))continue;
    const format=a=>{
     if(!a.length)return '–';
     const mean=Math.round(a.reduce((sum,n)=>sum+n,0)/a.length);
@@ -49480,7 +49481,8 @@ function hzVerlauf(uid,active,canStart=true){
    const bars=add(plot,'span','');
    bars.setAttribute('role','img');
    bars.setAttribute('aria-label',label+' · '+values.map((n,i)=>date(days[i])+' '+(Number.isFinite(n)?format([n]):'ohne Messwert')).join(', '));
-   const max=Math.max(1,...prev,...now);
+   // Mindestens zwölf Stunden Skala, damit ein kurzer Schlaf keinen vollen Balken ergibt.
+   const max=Math.max(key==='schlaf_min'?720:1,...prev,...now);
    values.forEach((v,i)=>{
     const bar=add(bars,'i','');
     if(Number.isFinite(v))bar.style.height=Math.max(2,Math.round(v/max*28))+'px';
@@ -49508,8 +49510,8 @@ function hzVerlauf(uid,active,canStart=true){
      reihe.markDay();
     }
    });
-   add(row,'small','Vorwoche '+format(prev)+' · '+prev.length+'/7');
-   add(row,'small',now.length+'/7 Tage');
+   add(row,'small',prev.length?'Vorwoche '+format(prev)+' · '+prev.length+'/7':'Vorwoche ohne Daten');
+   add(row,'small',key==='schlaf_min'?now.length+' von 7 Nächten':now.length+'/7 Tage');
    if(v&&v.art!=='Vergleichswert'){
     const detail=add(row,'details','');detail.className='hz-nacht';
     const diff=Math.abs(v.differenz).toLocaleString('de-DE');

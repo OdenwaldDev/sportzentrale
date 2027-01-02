@@ -856,8 +856,8 @@ function hzVerlauf(uid,active,canStart=true){
     }catch{}
     v=window.HZK.schlaf({dauer:values,ziel}).vergleich;
    }
-   // Eine einzelne Nacht erlaubt bereits den Vergleich mit Ziel oder persönlichem Median.
-   if(now.length<2&&(!v||v.art==='Vergleichswert'))continue;
+   // Die erste Nacht auch ohne Ziel zeigen. Nur der Vergleich braucht eine Basis.
+   if(now.length<(key==='schlaf_min'?1:2))continue;
    const format=a=>{
     if(!a.length)return '–';
     const mean=Math.round(a.reduce((sum,n)=>sum+n,0)/a.length);
@@ -869,7 +869,8 @@ function hzVerlauf(uid,active,canStart=true){
    const bars=add(plot,'span','');
    bars.setAttribute('role','img');
    bars.setAttribute('aria-label',label+' · '+values.map((n,i)=>date(days[i])+' '+(Number.isFinite(n)?format([n]):'ohne Messwert')).join(', '));
-   const max=Math.max(1,...prev,...now);
+   // Mindestens zwölf Stunden Skala, damit ein kurzer Schlaf keinen vollen Balken ergibt.
+   const max=Math.max(key==='schlaf_min'?720:1,...prev,...now);
    values.forEach((v,i)=>{
     const bar=add(bars,'i','');
     if(Number.isFinite(v))bar.style.height=Math.max(2,Math.round(v/max*28))+'px';
@@ -897,8 +898,8 @@ function hzVerlauf(uid,active,canStart=true){
      reihe.markDay();
     }
    });
-   add(row,'small','Vorwoche '+format(prev)+' · '+prev.length+'/7');
-   add(row,'small',now.length+'/7 Tage');
+   add(row,'small',prev.length?'Vorwoche '+format(prev)+' · '+prev.length+'/7':'Vorwoche ohne Daten');
+   add(row,'small',key==='schlaf_min'?now.length+' von 7 Nächten':now.length+'/7 Tage');
    if(v&&v.art!=='Vergleichswert'){
     const detail=add(row,'details','');detail.className='hz-nacht';
     const diff=Math.abs(v.differenz).toLocaleString('de-DE');
