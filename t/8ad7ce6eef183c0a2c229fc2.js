@@ -485,10 +485,12 @@ function hzNeuigkeiten(home,hello){
    }finally{
     clearTimeout(timeout);abort.signal.removeEventListener('abort',cancel);
    }
+   if([401,403].includes(response?.status))throw response;
    const {data,count,error}=response;
    if(!valid()){state.stop();return}
+   if(error)throw error;
    if(again)return;
-   if(error||!Array.isArray(data))throw Error();
+   if(!Array.isArray(data))throw Error();
    const offen=data.filter(m=>!gelesen.has(String(m.id)));
    const part=offen.slice(0,size);
    folgender=leitung?offen[size]??null:null;
@@ -513,8 +515,14 @@ function hzNeuigkeiten(home,hello){
    if(fokusEntfernt&&!box.hasAttribute('data-leer'))([...list.children].find(b=>b.dataset.newsId===focusId)||box.querySelector('summary')).focus({preventScroll:true});
    note.textContent=leitung?'Ungelesen · Letzte 7 Tage':rows.length?'':'Alles gelesen';
    more.onclick=()=>{moreAuto=true;load(true)};
-  }catch{
+  }catch(err){
    if(!valid()){state.stop();return}
+   if([401,403].includes(err?.status)||['42501','PGRST301','PGRST303'].includes(err?.code)){
+    rows=[];folgender=null;list.replaceChildren();anzeigenAnzahl(0);leer(false);
+    note.textContent='Kein Zugriff. Bitte erneut anmelden.';
+    moreAuto=false;more.hidden=false;more.textContent='Erneut versuchen';more.onclick=()=>load(false);
+    return;
+   }
    if(retryOnline){again=true;return}
    leer(false);
    note.textContent='Neuigkeiten konnten nicht aktualisiert werden.';

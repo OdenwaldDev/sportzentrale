@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1268', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1269', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21467,6 +21467,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1269',v:'0.99.1269',datum:'2027-01-02',titel:'Neuigkeiten',kurz:'Startseite',punkte:[{t:'Wenn deine Sitzung abläuft, verschwinden die Vorschau und die Anzahl ungelesener Nachrichten.'}]},
   {id:'0.99.1268',v:'0.99.1268',datum:'2027-01-02',titel:'Spielerfreigabe',kurz:'Leitung',punkte:[{t:'Wenn deine Sitzung abläuft, schließt die Freigabeseite auch offene Anträge und Einladungslinks.'}]},
   {id:'0.99.1267',v:'0.99.1267',datum:'2027-01-02',titel:'Spieleranfragen',kurz:'Leitung',punkte:[{t:'Wenn der Server den Zugriff verweigert, verschwinden offene Anfragen und ihr Zähler aus der Übersicht.'}]},
   {id:'0.99.1266',v:'0.99.1266',datum:'2027-01-02',titel:'GPS im Jugendbereich',kurz:'Run Club',punkte:[{t:'Wenn du während der Startprüfung die App wechselst, bleibt GPS bei der Rückkehr aus. Die Stoppuhr läuft weiter.'}]},
@@ -50426,10 +50427,12 @@ function hzNeuigkeiten(home,hello){
    }finally{
     clearTimeout(timeout);abort.signal.removeEventListener('abort',cancel);
    }
+   if([401,403].includes(response?.status))throw response;
    const {data,count,error}=response;
    if(!valid()){state.stop();return}
+   if(error)throw error;
    if(again)return;
-   if(error||!Array.isArray(data))throw Error();
+   if(!Array.isArray(data))throw Error();
    const offen=data.filter(m=>!gelesen.has(String(m.id)));
    const part=offen.slice(0,size);
    folgender=leitung?offen[size]??null:null;
@@ -50454,8 +50457,14 @@ function hzNeuigkeiten(home,hello){
    if(fokusEntfernt&&!box.hasAttribute('data-leer'))([...list.children].find(b=>b.dataset.newsId===focusId)||box.querySelector('summary')).focus({preventScroll:true});
    note.textContent=leitung?'Ungelesen · Letzte 7 Tage':rows.length?'':'Alles gelesen';
    more.onclick=()=>{moreAuto=true;load(true)};
-  }catch{
+  }catch(err){
    if(!valid()){state.stop();return}
+   if([401,403].includes(err?.status)||['42501','PGRST301','PGRST303'].includes(err?.code)){
+    rows=[];folgender=null;list.replaceChildren();anzeigenAnzahl(0);leer(false);
+    note.textContent='Kein Zugriff. Bitte erneut anmelden.';
+    moreAuto=false;more.hidden=false;more.textContent='Erneut versuchen';more.onclick=()=>load(false);
+    return;
+   }
    if(retryOnline){again=true;return}
    leer(false);
    note.textContent='Neuigkeiten konnten nicht aktualisiert werden.';
