@@ -88,6 +88,22 @@ function sc2Offen(){
     (cutoff===null||Date.parse(m.created_at)>=cutoff)&&
     !(m.data?.erledigt&&['zugang','spielerstart','jugendfreigabe'].includes(m.data.typ)));
 }
+// Auch bei offenem Fenster und ohne Netz dieselbe Frist wie auf der Leitungsseite.
+function sc2Ablauf(rows){
+  clearTimeout(SC2.ablauf);
+  if(!rows.length||typeof hzSicht!=='function'||hzSicht()!=='leitung')return;
+  const owner=SVU.id,at=Math.min(...rows.map(m=>Date.parse(m.created_at)))+7*86400000+1;
+  if(!Number.isFinite(at))return;
+  SC2.ablauf=setTimeout(()=>{
+    if(owner!==SVU?.id||!canScout()){
+      document.getElementById('sc2Home')?.remove();
+      document.getElementById('sc2Box')?.remove();
+      return;
+    }
+    if(document.querySelector('#panel-scout.active'))sc2ScoutBox();
+    sc2HomeCard();
+  },Math.min(2147483647,Math.max(250,at-Date.now())));
+}
 function sc2Aufgabe(m){
   return ['spielerstart','zugang','jugendfreigabe','p696_pruefung'].includes(m.data?.typ);
 }
@@ -120,6 +136,7 @@ function sc2ScoutBox(){
   const P=document.getElementById('panel-scout'); if(!P||!canScout())return;
   let el=document.getElementById('sc2Box'); if(!el){ el=document.createElement('div'); el.id='sc2Box'; const s=document.getElementById('rdStrip'); if(s)s.after(el); else P.prepend(el); }
   const unread=sc2Offen(),visible=unread.slice(0,6),owner=SVU.id,F=[...SC2.follow].map(trP).filter(Boolean), J=SC2.jobs.slice(0,6);
+  sc2Ablauf(unread);
   const last=pid=>SC2.meld.find(m=>m.player_id===pid&&m.art==='scout_update');
   el.innerHTML=`${unread.length?`<div class="card sc2meld"><div class="svc-h"><h3>${SVI('bell')} Neu für dich <span class="pill on">${unread.length}</span></h3>${visible.some(m=>!sc2Aufgabe(m))?'<button class="btn ghost sm" id="sc2Read" aria-label="Sichtbare Hinweise als gelesen markieren">Hinweise gelesen</button>':''}</div>
       ${visible.map(m=>`<div class="sc2m" data-m="${m.id}"><b>${svEsc(m.titel)}</b><span>${svEsc(m.text||'')}</span><small>${new Date(m.created_at).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small></div>`).join('')}</div>`:''}
@@ -134,12 +151,13 @@ function sc2ScoutBox(){
   if(rd)rd.onclick=async()=>{
     if(rd.disabled||!rd.isConnected)return;
     rd.disabled=true;
-    try{await sc2Quittieren(owner,visible.filter(m=>!sc2Aufgabe(m)))}
+    try{const current=sc2Offen();await sc2Quittieren(owner,visible.filter(m=>!sc2Aufgabe(m)&&current.includes(m)))}
     finally{rd.disabled=false}
   };
   el.querySelectorAll('[data-m]').forEach(x=>x.onclick=()=>{
     if(!x.isConnected||owner!==SVU.id||!canScout())return;
     const m=visible.find(y=>String(y.id)===x.dataset.m);
+    if(!sc2Offen().includes(m)){sc2ScoutBox();return}
     if(!m)return;
     if(m.data?.job)sc2JobView(m.data.job);
     else if(m.player_id&&m.art==='scout_update')openModal(m.player_id);
@@ -152,12 +170,14 @@ function sc2ScoutBox(){
   document.getElementById('sc2Exp').onclick=()=>sxExport('scouting');
 }
 function sc2HomeCard(){
-  const host=document.getElementById('vrHome')||document.getElementById('svAct'); if(!host||!canScout())return;
+  const host=document.getElementById('vrHome')||document.getElementById('svAct');
+  if(!host||!canScout()){document.getElementById('sc2Home')?.remove();return}
   let el=document.getElementById('sc2Home'); const U=sc2Offen();
+  sc2Ablauf(U);
   if(!U.length){ if(el)el.remove(); return; }
   if(!el){ el=document.createElement('div'); el.id='sc2Home'; host.before(el); }
   el.innerHTML=`<div class="card kbhome" data-sc2h><div><span class="trpill">${SVI('bell')} ${U.every(m=>/^scout_/.test(m.art))?'Scouting':'Meldungen'}</span><b>${U.length===1?svEsc(U[0].titel):U.length+' neue Meldungen'}</b><small>${svEsc(U.length===1?(U[0].text||''):U.slice(0,2).map(m=>m.titel).join(' · '))}</small></div></div>`;
-  el.querySelector('[data-sc2h]').onclick=()=>{ if(U[0].user_id!==SVU?.id||!canScout())return; if(typeof svMeldungZeigen==='function')svMeldungZeigen(U.slice(0,10).map(m=>m.id)); else goTab('scout'); };   // Tipp zeigt genau diese Meldungen
+  el.querySelector('[data-sc2h]').onclick=()=>{ if(U[0].user_id!==SVU?.id||!canScout())return; const current=sc2Offen(),ids=U.filter(m=>current.includes(m)).slice(0,10).map(m=>m.id); if(!ids.length){sc2HomeCard();return} if(typeof svMeldungZeigen==='function')svMeldungZeigen(ids); else goTab('scout'); };   // Tipp zeigt genau diese Meldungen
 }
 
 /* ---------- KI-Aufträge ---------- */
