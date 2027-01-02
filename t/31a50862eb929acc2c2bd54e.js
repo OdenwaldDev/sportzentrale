@@ -1118,6 +1118,7 @@ window.svRingside=function(valid,onXP,training){
  const shared=typeof window.sv696AlbumStart==='function';
  let wrestling=null,pendingBook=false,loadingBook=false;
  if(shared)heading.textContent='696 Pump Club';
+ window.svAlbumNeu?.(book,'pump',()=>valid()&&dlg.open);
  book.onclick=()=>{
   if(!valid()||!dlg.open)return;
   if(!shared){reveal(heading,book);return}
@@ -1127,7 +1128,7 @@ window.svRingside=function(valid,onXP,training){
    return;
   }
   const seq=revision;
-  window.svKontoAlbum(()=>valid()&&dlg.open&&seq===revision,wrestling);
+  window.svKontoAlbum(()=>valid()&&dlg.open&&seq===revision,wrestling,book);
  };
  gear.querySelector('.fi-watch').onclick=e=>reveal(bonus,e.currentTarget);
  dlg.onscroll=()=>{back.hidden=dlg.scrollTop<bench.clientHeight/2;if(!dlg.scrollTop)origin=null};back.hidden=true;
@@ -1293,7 +1294,7 @@ window.svPackIntro=function(mode,uid,valid){
  [['Dein Training','Wähle Training oder Ruhetag.','studio'],['Dein Gefühl','Sag, wie es dir geht. Eine Pause ist okay.','puls'],['Mörlini','Deine Karten bleiben beim Teamwechsel im Album.','joker']]:
  [[fit?'Ab ins Studio':'Auf die Strecke',fit?'Training mit einem Satz abschließen. Beim Kurs zählt die bestätigte Teilnahme.':youth?'Tagesstrecke eintragen. Jeder Lauftag bringt ein Motiv.':'Lauf speichern und dein Pack im Club öffnen.',''+(fit?'studio':'bahn')],
  [fit?'Drei Karten':'Pack öffnen',fit?'Die beste kommt zuerst. Pro Pack höchstens ein Unikat.':youth?'Öffne dein Startpack und danach deine Tagespacks.':'Gold zählt für die Laufwertung. Fit-Inn-Coins bleiben separat.','doppelpack'],
- ['Mörlini',youth?'Jedes Bomber-Unikat gibt es nur einmal im ganzen Verein.':fit?'Wrestling Legends findest du im Fit-Inn-Album.':'Entdecke die Bomber-Karten in deiner Sammlung.','joker']];
+ ['Mörlini',youth?'Jedes Bomber-Unikat gibt es nur einmal im ganzen Verein.':fit?'Kraft und Ausdauer findest du auf der Bank.':'Entdecke die Bomber-Karten in deiner Sammlung.','joker']];
  if(!window.Capacitor?.isNativePlatform?.()&&['default','denied'].includes(window.Notification?.permission))
   steps.push(['Nichts verpassen','Mitteilungen erinnern dich an Termine. Du kannst sie in den Einstellungen aktivieren.','team']);
  const dlg=document.createElement('dialog');dlg.className='ml-guide';dlg.setAttribute('aria-label',fit?'Training entdecken':'Run Club entdecken');
@@ -1314,9 +1315,9 @@ window.svPackIntro=function(mode,uid,valid){
  next.onclick=()=>{if(current()===steps.length-1)return done();rail.scrollTo({left:rail.clientWidth*(current()+1),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})};
 };
 
-window.svKontoAlbum=async function(valid,wrestling){
+window.svKontoAlbum=async function(valid,wrestling,source){
  if(!valid()||document.querySelector('.ml-konto[open]'))return;
- if(window.sv696AlbumStart)return window.sv696AlbumStart(valid,window.__SVBC_USER?.id||window.SVBC?.user?.id||(typeof SVU!=='undefined'&&SVU?.id)||'verein',wrestling);
+ if(window.sv696AlbumStart)return window.sv696AlbumStart(valid,window.__SVBC_USER?.id||window.SVBC?.user?.id||(typeof SVU!=='undefined'&&SVU?.id)||'verein',wrestling,source);
  const dlg=document.createElement('dialog');dlg.className='ringbuch ml-konto';dlg.setAttribute('aria-label','Mörlini');
  dlg.innerHTML='<header><b>Mörlini</b><button type="button" aria-label="Schließen">×</button></header><output>Album wird geöffnet …</output>';
  dlg.querySelector('button').onclick=()=>dlg.close();document.body.append(dlg);dlg.showModal();
@@ -1336,7 +1337,7 @@ window.svKontoAlbum=async function(valid,wrestling){
   const page=document.createElement('section');dlg.append(page);
   function slot(id,index,seen,own){
    const el=document.createElement(seen?'button':'span');page.append(el);
-   if(!seen){el.textContent=String(index+1).padStart(2,'0');el.setAttribute('role','img');el.setAttribute('aria-label','Noch nicht gesammelt');return}
+   if(!seen){el.textContent=String(index+(id==='silvester'?3:1)).padStart(2,'0');el.setAttribute('role','img');el.setAttribute('aria-label','Noch nicht gesammelt');return}
    const special=id==='neujahr2027',ny=id==='silvester',ring=id.startsWith('w');
    const im=new Image();
    im.src=special?'https://svbsc.kaderwerk.pro/project696/media/696-null.webp?v=1134':'project696/media/696-'+(ny?'silvester-26':id)+'.webp';
@@ -1347,19 +1348,28 @@ window.svKontoAlbum=async function(valid,wrestling){
    el.onclick=()=>{const view=document.createElement('dialog');view.className='ringbuch';view.innerHTML='<section class="detail"><button type="button">Zurück</button></section>';
     view.querySelector('section').prepend(im.cloneNode(),document.createTextNode(im.alt));view.querySelector('button').onclick=()=>view.close();view.onclose=()=>view.remove();dlg.append(view);view.showModal();if(special)window.sv696Folie?.(view.querySelector('img'))};
   }
+  function reserve(start){for(let i=start;i<12;i++)slot('',i,false,false)}
+  chapter('Icons');
   ids.forEach((id,i)=>{const a=data.unikate.find(x=>x.motiv===id);slot('u'+i,i,a?.entdeckt,a?.meins)});
   function chapter(title){
    const heading=document.createElement('h2');heading.textContent=title;heading.style.gridColumn='1/-1';page.append(heading);
   }
-  chapter('Sonderkarten');
+  reserve(10);
+  if(!Array.isArray(wrestling)){
+  chapter('Sonderkarten · Winter');
   slot('neujahr2027',0,data.neujahr2027===true,data.neujahr2027===true);
   slot('dreikoenige',1,data.dreikoenige2027===true,data.dreikoenige2027===true);
-  chapter('Silvester');
+
   for(let i=0;i<3;i++)slot('silvester',i,data.silvester2026===true,data.silvester2026===true);
-  chapter('Wrestling');
+  reserve(5);
+  for(const name of ['Frühling','Sommer','Herbst']){chapter('Sonderkarten · '+name);reserve(0)}
+  }else{
+  chapter('Kraft und Ausdauer');
   for(let i=0;i<10;i++){
    const found=Array.isArray(data.wrestling)&&data.wrestling.find(r=>r?.motiv===fiWrestling.ids[i]);
    slot('w'+i,i,found?.gezogen===true,found?.meins===true);
+  }
+  reserve(10);
   }
  }catch{
   if(!dlg.open||!valid())return;

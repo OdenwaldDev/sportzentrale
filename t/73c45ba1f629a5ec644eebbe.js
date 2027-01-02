@@ -382,7 +382,25 @@
     return '<span class="ub-druck ub-serie ub-n'+i+'" style="--motiv:url(project696/media/696-u'+i+'.webp)" role="img" aria-label="Bomber · '+unikatSerie[i][1]+' · Unikat 1/1"><i aria-hidden="true"></i></span>';
   }
   window.sv696Druck=key=>Object.hasOwn(SONDER,key)?heimdruck(key):'';
-  window.sv696AlbumStart=async(valid,uid,wrestling)=>{
+  // Kontoübergreifende Geräteanzeige, ohne lokale Besitz- oder Lesekopie.
+  window.svAlbumNeu=async function(button,club,valid,seen=[]){
+    const client=typeof SVB!=='undefined'?SVB?.sb:window.SVBC?.sb;
+    if(!button||!valid()||!client?.rpc)return;
+    const token=button.mlRequest={};
+    try{
+      const {data,error}=await client.rpc('ml_albumstand',{bereich:club,gesehen:seen});
+      if(error||!valid()||token!==button.mlRequest||!Array.isArray(data?.neu))return;
+      button.dataset.mlCount=String(data.neu.length);
+      button.querySelector('.ml-count')?.remove();
+      if(data.neu.length){
+        const badge=document.createElement('span');badge.className='ml-count';badge.textContent=data.neu.length;
+        button.append(badge);
+      }
+      button.setAttribute('aria-label','Mörlini öffnen'+(data.neu.length?', '+data.neu.length+' neu':''));
+      return data.neu;
+    }catch{/* Offline bleibt das Buch benutzbar. */}
+  };
+  window.sv696AlbumStart=async(valid,uid,wrestling,source)=>{
     if(!valid()||document.querySelector('.ml-start[open]'))return;
     const host=document.createElement('dialog');host.className='p696 ml-start';
     host.innerHTML='<button type="button" aria-label="Schließen">×</button>';
@@ -390,11 +408,11 @@
     const guard=setInterval(()=>{if(!valid())host.close()},350);
     host.addEventListener('close',()=>{clearInterval(guard);host.remove()},{once:true});
     host.addEventListener('close',e=>{if(e.target.matches('.ml-album'))host.close()},true);
-    await window.sv696Vereinsbuch(host,()=>host.open&&valid(),uid,wrestling);
+    await window.sv696Vereinsbuch(host,()=>host.open&&valid(),uid,wrestling,source);
   };
   const albumOwner=s=>s.verein?(s.valid()?s.uid:null):P696Tracker.owner();
   // Dieselbe Druckerei und Blätterlogik, nur der Datenzugriff ist unterschiedlich.
-  window.sv696Vereinsbuch=async function(host,valid,uid,wrestling){
+  window.sv696Vereinsbuch=async function(host,valid,uid,wrestling,source){
     if(!valid()||host.querySelector('.ml-album[open],.ml-wait'))return;
     const wait=document.createElement('button');wait.type='button';wait.className='ml-wait';wait.textContent='Mörlini …';host.append(wait);
     const verein=async()=>{
@@ -407,16 +425,12 @@
     };
     try{
       const data=await verein();if(!valid())return;
-      if(!wrestling&&data.wrestling&&window.svWrestlingSlots){
-        wrestling=await window.svWrestlingSlots(valid,uid,data.wrestling);
-        if(!valid())return;
-      }
-      const d={},s={verein,uid,valid,wrestling,jahr:data.silvester2026===true?'gesammelt':null,koenige:data.dreikoenige2027===true,neujahr:data.neujahr2027===true,spiel:{teilnahme:true}};
+      const d={},s={verein,uid,valid,wrestling,source,pump:Array.isArray(wrestling),jahr:data.silvester2026===true?'gesammelt':null,koenige:data.dreikoenige2027===true,neujahr:data.neujahr2027===true,spiel:{teilnahme:true}};
       states.set(d,s);wait.remove();
       const sub=moerlini(host,d,s,data.unikate);
       const guard=setInterval(()=>{if(!valid()){sub.querySelectorAll('dialog[open]').forEach(x=>x.close());sub.close()}},350);
       sub.addEventListener('close',()=>{clearInterval(guard);states.delete(d)},{once:true});
-    }catch{if(valid()){wait.textContent='Album erneut laden';wait.onclick=()=>{wait.remove();window.sv696Vereinsbuch(host,valid,uid,wrestling)}}}
+    }catch{if(valid()){wait.textContent='Album erneut laden';wait.onclick=()=>{wait.remove();window.sv696Vereinsbuch(host,valid,uid,wrestling,source)}}}
     finally{if(!valid())wait.remove()}
   };
   function moerlini(dlg,d,s,initialUniques){
@@ -427,38 +441,76 @@
     const book=sub.querySelector('.ml-book'),cover=book.firstChild,last=book.lastChild;
     const [prev,next]=sub.querySelectorAll('.ny-nav button'),count=sub.querySelector('output');
     const pages=[cover];
-    function chapter(title,items){
-      for(let i=0;i<items.length;i+=4){
-        const paper=document.createElement('section');paper.className='ml-paper';
-        paper.innerHTML='<header>'+title+'<small>696</small></header><div class="ml-grid">'+items.slice(i,i+4).map((a,j)=>'<div class="ml-slot"><small>'+String(i+j+1).padStart(2,'0')+'</small>'+a+'</div>').join('')+'</div>';
-        book.insertBefore(paper,last);pages.push(paper);
-      }
+    function chapter(title,items,series){
+      const paper=document.createElement('section');paper.className='ml-paper ml-dozen';
+      paper.dataset.series=series;
+      paper.innerHTML='<header>'+title+'<small>696</small></header><div class="ml-grid">'+
+        Array.from({length:12},(_,i)=>'<div class="ml-slot"><small>'+String(i+1).padStart(2,'0')+'</small>'+(items[i]||gap)+'</div>').join('')+'</div>';
+      book.insertBefore(paper,last);pages.push(paper);
+      return paper;
     }
     // Feste Plätze, auch bevor das Konto seine erste Karte besitzt.
     const gap='<span class="ml-missing" aria-label="Noch nicht gesammelt">?</span>';
     const fresh='<img class="ml-null" src="'+nullBild+'" alt="Fresh New Start" aria-label="Fresh New Start">';
     const nye=jahrKarten.map(([id,t],i)=>s.jahr==='gesammelt'?'<div class="ml-ny" data-motiv="'+id+'" style="background-position:'+i*50+'% center" role="img" aria-label="'+esc(t)+'"></div>':gap);
     const kings='<img class="ml-null" src="https://svbsc.kaderwerk.pro/project696/media/696-dreikoenige.webp" alt="Drei Könige" aria-label="Drei Könige">';
-    chapter('Sonderkarten',[s.verein&&s.neujahr?fresh:gap,s.verein&&s.koenige?kings:gap]);
-    chapter('Silvester',nye);
-    const newYearSlot=pages[1].querySelector('.ml-slot');
-    const kingsSlot=newYearSlot.nextElementSibling;
-    for(const slot of [newYearSlot,kingsSlot])slot.classList.add('ml-special-slot');
-    const rings=pages.length;
-    chapter('Wrestling',Array.from({length:10},(_,i)=>s.wrestling?.[i]||gap));
-    const ringSlots=pages.slice(rings).flatMap(page=>[...page.querySelectorAll('.ml-slot')]);
-    if(!s.wrestling&&window.svWrestlingSlots){
-      const valid=()=>sub.open&&dlg.open&&owner===albumOwner(s)&&states.get(d)===s;
-      void window.svWrestlingSlots(valid,owner).then(cards=>{
-        if(!valid()||!Array.isArray(cards))return;
-        ringSlots.forEach((slot,i)=>{
-          if(!cards[i])return;
-          slot.replaceChildren(slot.querySelector('small'));
-          slot.insertAdjacentHTML('beforeend',cards[i]);
-        });
-        bindSlots();paint();
-      }).catch(()=>{});
+    const pump=s.pump===true,club=pump?'pump':'run';
+    const source=s.source||dlg.querySelector('[data-sammelbuch],.rc-book')||cover;
+    const alive=()=>sub.open&&dlg.open&&owner===albumOwner(s)&&states.get(d)===s;
+    let newYearSlot,kingsSlot;
+    if(pump){
+      const kraft=chapter('Kraft und Ausdauer',s.wrestling,'kraft');
+      const ids='donner nachtwache el_bomba disco eisenherz koenig orkan atlas kobra finale'.split(' ');
+      kraft.querySelectorAll('.ml-slot').forEach((el,i)=>{if(ids[i])el.dataset.mlKey='kraft:'+ids[i]});
+    }else{
+      const seasons=[
+        ['winter','Winter',[s.verein&&s.neujahr?fresh:gap,s.verein&&s.koenige?kings:gap,...nye]],
+        ['fruehling','Frühling',[]],['sommer','Sommer',[]],['herbst','Herbst',[]]
+      ];
+      for(const [key,title,items] of seasons){
+        const paper=chapter('Sonderkarten · '+title,items,key);
+        paper.querySelectorAll('.ml-slot').forEach((el,i)=>el.dataset.mlKey=key+':'+(i+1));
+      }
+      [newYearSlot,kingsSlot]=pages[1].querySelectorAll('.ml-slot');
+      for(const slot of [newYearSlot,kingsSlot])slot.classList.add('ml-special-slot');
     }
+    const jump=document.createElement('button');jump.className='ml-jump';jump.type='button';jump.hidden=true;
+    count.after(jump);
+    jump.onclick=()=>{
+      const index=pages.findIndex(page=>page.querySelector('.ml-new'));
+      if(index>0){go(index);book.focus({preventScroll:true})}
+    };
+    let unseen=new Set(),pendingSeen=new Set(),readTimer;
+    function markPage(){
+      clearTimeout(readTimer);
+      const page=pages[at],keys=[];
+      for(const el of book.querySelectorAll('[data-ml-key]')){
+        if(!unseen.has(el.dataset.mlKey)||!el.matches('[data-unikat],:has(.ml-stick)')){
+          if(!page.contains(el))el.classList.remove('ml-new');
+          continue;
+        }
+        el.classList.add('ml-new');
+        if(page.contains(el)&&!pendingSeen.has(el.dataset.mlKey))keys.push(el.dataset.mlKey);
+      }
+      const n=book.querySelectorAll('.ml-new').length;
+      jump.hidden=at!==0||!n;count.hidden=!jump.hidden;
+      jump.textContent=n+' neu →';jump.setAttribute('aria-label','Zur ersten neuen Karte');
+      if(!keys.length||document.hidden)return;
+      readTimer=setTimeout(async()=>{
+        if(!alive()||document.hidden||pages[at]!==page||sub.querySelector('dialog[open]'))return;
+        keys.forEach(k=>pendingSeen.add(k));
+        const left=await window.svAlbumNeu(source,club,alive,keys);
+        if(!left)keys.forEach(k=>pendingSeen.delete(k));
+        else if(alive()){keys.forEach(k=>unseen.delete(k));if(pages[at]!==page)markPage()}
+      },850);
+    }
+    sub.addEventListener('ml-loaded',markPage);
+    sub.addEventListener('close',e=>{if(e.target!==sub&&alive())markPage()},true);
+    document.addEventListener('visibilitychange',markPage);
+    sub.addEventListener('close',()=>{
+      clearTimeout(readTimer);document.removeEventListener('visibilitychange',markPage);
+      if(source.isConnected&&source!==cover)void window.svAlbumNeu(source,club,()=>source.isConnected&&owner===albumOwner(s));
+    },{once:true});
     function bindSlots(){
     for(const slot of book.querySelectorAll('.ml-slot:not(:has(.ml-stick))')){
       const art=slot.querySelector('.ml-ny,.ml-null,.ml-wrestling');if(!art)continue;
@@ -480,6 +532,7 @@
       const sheet=pages[at],slots=sheet.querySelectorAll('.ml-slot');
       count.textContent=at===0?'Mörlini':at===pages.length-1?'Unikate':sheet.querySelectorAll('.ml-slot:not(:has([data-owned=false])) .ml-stick').length+' / '+slots.length+' gesammelt';
       prev.disabled=!at;next.disabled=at===pages.length-1;
+      markPage();
     };
     function go(i){
       at=Math.min(pages.length-1,Math.max(0,i));paint();
@@ -510,8 +563,10 @@
       t.page.style.transition='';go(at+(e.type==='pointerup'&&(t.x-e.clientX)*t.dir>book.clientWidth*.17?t.dir:0));
     };
     book.addEventListener("lostpointercapture",book.onpointercancel);
-    paint();book.focus({preventScroll:true});if(!s.vorschau&&s.spiel?.teilnahme)unikatAlbum(dlg,d,s,sub,initialUniques);else last.querySelector('.ub-buch').innerHTML=unikatPlaetze();
-    if(s.verein)return sub;
+    paint();book.focus({preventScroll:true});
+    void window.svAlbumNeu(source,club,alive).then(keys=>{if(keys&&alive()){unseen=new Set(keys);markPage()}});
+    if((!s.vorschau&&s.spiel?.teilnahme)||spielerBlick(d,s)||d.admin===true&&s.spielleitung===true)unikatAlbum(dlg,d,s,sub,initialUniques);else last.querySelector('.ub-buch').innerHTML=unikatPlaetze();
+    if(s.verein||s.vorschau||!s.spiel?.teilnahme)return sub;
     let loadId=0;
     function setNewYear(earned,royal=false){
       for(const [slot,hasCard,card] of [[newYearSlot,earned,fresh],[kingsSlot,royal,kings]]){
@@ -571,12 +626,15 @@
     const guard=setInterval(()=>{if(!valid())detail.close()},300);
     detail.addEventListener('close',()=>{clearInterval(guard);host.remove()},{once:true});
   };
+  function iconReserve(){
+    return Array.from({length:Math.max(0,12-unikatSerie.length)},(_,i)=>'<span class="ub-frei ml-reserve" aria-label="Albumplatz '+(i+1+unikatSerie.length)+'"><b>'+(i+1+unikatSerie.length)+'</b>1/1</span>').join('');
+  }
   function unikatPlaetze(){
     // Nur neutrale Druckplätze, kein erfundener Besitz oder Entdeckungsstand.
-    return '<div class="ub-stand"><b>Unikate</b><span>1 / 1</span></div><div class="ub-raster">'+
+    return '<div class="ub-stand"><b>Icons · Unikate</b><span>1 / 1</span></div><div class="ub-raster">'+
       unikatSerie.map((_,i)=>{const nr=String(i+1).padStart(2,'0');
         return '<span class="ub-frei" aria-label="Albumplatz '+nr+'"><b>'+nr+'</b>1/1</span>';
-      }).join('')+'</div>';
+      }).join('')+iconReserve()+'</div>';
   }
   function unikatAlbum(dlg,d,s,sub,initialUniques){
     const owner=albumOwner(s);
@@ -599,10 +657,18 @@
         const karten=unikatSerie.map(([id])=>data.find(x=>x.motiv===id));
         if(karten.some(x=>typeof x?.gezogen!=='boolean'))throw Error();
         const n=karten.filter(x=>x.gezogen).length;
-        box.innerHTML=(n?'':'<p>Öffne ein Pack und entdecke das erste Unikat.</p>')+'<div class="ub-stand"><b>'+n+' / 10 entdeckt</b><span>'+karten.filter(x=>x.meins).length+' von dir</span></div><div class="ub-raster">'+karten.map((x,i)=>{
+        box.innerHTML=(n?'':'<p>Öffne ein Pack und entdecke das erste Unikat.</p>')+'<div class="ub-stand"><b>Icons · '+n+' / 12 entdeckt</b><span>'+karten.filter(x=>x.meins).length+' von dir</span></div><div class="ub-raster">'+karten.map((x,i)=>{
           const num=String(i+1).padStart(2,'0');
           return x.gezogen?'<button type="button" data-unikat="'+i+'" aria-label="'+unikatSerie[i][1]+(x.meins?' · Deine Karte':'')+'">'+unikatDruck(i)+(x.meins?'<i class="ml-gold" aria-hidden="true"></i>':'')+'</button>':'<span class="ub-frei" aria-label="Motiv '+num+' noch frei"><b>'+num+'</b>1/1</span>';
-        }).join('')+'</div>'+(s.verein?'':'<details><summary>Chancen pro Pack</summary><p>Bronze 1 % · Silber 2 % · Gold 3 % · Legende 5 %</p><p>Jedes Motiv gibt es nur einmal. Sind alle vergeben, pausiert die Ziehung. Bei Vereinsaustritt oder Kontolöschung wird die Karte wieder frei. Kein Spielvorteil.</p></details>');
+        }).join('')+iconReserve()+'</div>'+(s.verein?'':'<details><summary>Chancen pro Pack</summary><p>Bronze 1 % · Silber 2 % · Gold 3 % · Legende 5 %</p><p>Jedes Motiv gibt es nur einmal. Sind alle vergeben, pausiert die Ziehung. Bei Vereinsaustritt oder Kontolöschung wird die Karte wieder frei. Kein Spielvorteil.</p></details>');
+        for(const b of box.querySelectorAll('[data-unikat]'))b.dataset.mlKey='icon:'+unikatSerie[Number(b.dataset.unikat)][0];
+        const first=karten.find(x=>x.gezogen&&x.besitzer&&!x.meins);
+        if(first&&s.spielleitung){
+          const line=document.createElement('p');line.className='ml-found';
+          line.textContent=karten.filter(x=>x.gezogen&&x.besitzer).map(x=>unikatSerie.find(([id])=>id===x.motiv)[1]+' · '+x.besitzer).join('  /  ');
+          box.querySelector('.ub-raster').after(line);
+        }
+        sub.dispatchEvent(new Event('ml-loaded'));
         for(const b of box.querySelectorAll('[data-unikat]'))b.onclick=()=>{
           if(!aktuell())return;
           const i=Number(b.dataset.unikat),x=karten[i];
@@ -1402,6 +1468,7 @@
     }
     const buch=dlg.querySelector('[data-sammelbuch]'),buchKonto=P696Tracker.owner();
     const buchAktuell=()=>buchKonto&&buchKonto===P696Tracker.owner()&&buch.isConnected&&dlg.open&&states.get(d)===s;
+    if(buch)void window.svAlbumNeu(buch,'run',buchAktuell);
     if(buch)buch.onclick=async()=>{
       if(!buchAktuell())return;
       if(s.jahrLaden){

@@ -1054,6 +1054,7 @@ function jkWinter696(k,d){
   document.body.append(room);room.showModal();
   const active=()=>valid()&&room.open,guard=setInterval(()=>{if(!active())room.close()},500);
   room.onclose=()=>{clearInterval(guard);room.remove()};
+  void window.svAlbumNeu?.(room.querySelector('.rc-book'),'run',active);
   const values=room.querySelector('.jr-values');
   room.oncancel=e=>{if(!values.hidden){e.preventDefault();values.hidden=true}};
   room.onclick=async e=>{
@@ -1076,7 +1077,7 @@ function jkWinter696(k,d){
     values.hidden=false;values.querySelector('button').focus();
    }else if(b.matches('.rc-parcel')){
     room.close();out.querySelector('[data-jaktion="pack"]')?.click();
-   }else if(window.sv696Vereinsbuch)void window.sv696Vereinsbuch(room,active,uid);
+   }else if(window.sv696Vereinsbuch)void window.sv696Vereinsbuch(room,active,uid,null,b);
    else window.svKontoAlbum?.(active);
   };
  }
