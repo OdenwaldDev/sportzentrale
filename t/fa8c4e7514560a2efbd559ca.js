@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1287',v:'0.99.1287',datum:'2027-01-02',titel:'Frischer Puls nach der Rückkehr',kurz:'Training',punkte:[{t:'Nach dem Entsperren warten Run Club und Fit-Inn auf eine neue Messung deiner Uhr.'}]},
   {id:'0.99.1286',v:'0.99.1286',datum:'2027-01-02',titel:'Puls beim Krafttraining',kurz:'Fit-Inn',punkte:[{t:'Antwortet die Uhr 15 Sekunden lang nicht, siehst du den Signalverlust. Dein Training läuft weiter und die App fragt die Uhr erneut ab.'}]},
   {id:'0.99.1285',v:'0.99.1285',datum:'2027-01-02',titel:'696 auf deiner Uhr',kurz:'Health',punkte:[{t:'Die Installationshilfe bleibt auch bei einer erreichbaren Wear-OS-Uhr verfügbar. Beim Zurückkehren prüft die App die Verbindung erneut.'}]},
   {id:'0.99.1284',v:'0.99.1284',datum:'2027-01-02',titel:'Rechnungen teilen',kurz:'Partner',punkte:[{t:'Brutto und Netto sind leichter zu erkennen. Die App prüft vor dem Teilen, ob dein Konto und der Dialog noch aktiv sind.'}]},

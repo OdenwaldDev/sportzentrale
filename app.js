@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1286', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1287', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21468,6 +21468,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1287',v:'0.99.1287',datum:'2027-01-02',titel:'Frischer Puls nach der Rückkehr',kurz:'Training',punkte:[{t:'Nach dem Entsperren warten Run Club und Fit-Inn auf eine neue Messung deiner Uhr.'}]},
   {id:'0.99.1286',v:'0.99.1286',datum:'2027-01-02',titel:'Puls beim Krafttraining',kurz:'Fit-Inn',punkte:[{t:'Antwortet die Uhr 15 Sekunden lang nicht, siehst du den Signalverlust. Dein Training läuft weiter und die App fragt die Uhr erneut ab.'}]},
   {id:'0.99.1285',v:'0.99.1285',datum:'2027-01-02',titel:'696 auf deiner Uhr',kurz:'Health',punkte:[{t:'Die Installationshilfe bleibt auch bei einer erreichbaren Wear-OS-Uhr verfügbar. Beim Zurückkehren prüft die App die Verbindung erneut.'}]},
   {id:'0.99.1284',v:'0.99.1284',datum:'2027-01-02',titel:'Rechnungen teilen',kurz:'Partner',punkte:[{t:'Brutto und Netto sind leichter zu erkennen. Die App prüft vor dem Teilen, ob dein Konto und der Dialog noch aktiv sind.'}]},
@@ -49671,7 +49672,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null,onWatchSample=n
      onGap?.();return;
     }
     if(!link.sleeping)return;
-    link.sleeping=false;
+    link.sleeping=false;link.resumedAt=performance.now();
     if(link.remaining!==undefined){
      link.retryUntil=Date.now()+link.remaining;
      link.retryTick=performance.now()+link.remaining;
@@ -49722,6 +49723,11 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null,onWatchSample=n
      const {ageMillis,bpm}=sample;
      const age=ageMillis+elapsed();
      if(!Number.isInteger(ageMillis)||ageMillis<0||age>=15000||Date.now()<link.sent||!Number.isInteger(bpm)||bpm<25||bpm>250)throw Error();
+     // Eine neue Anfrage kann noch den Wert aus der Zeit vor dem Entsperren liefern.
+     if(link.resumedAt!=null&&ageMillis>performance.now()-link.resumedAt){
+      if(value.hidden)gap();
+      return;
+     }
      // Eine ältere Messung darf weder die Anzeige ersetzen noch deren Ablauf verschieben.
      if(!value.hidden&&link.lastWatch&&ageMillis>link.lastWatch.age+Math.max(Date.now()-link.lastWatch.time,performance.now()-link.lastWatch.tick))return;
      if(source.apple&&typeof svWatchTraining==='function')svWatchTraining(owner,link.sent-ageMillis);
@@ -76597,13 +76603,13 @@ function fwWatchToggle(){
   sequence++;clearTimeout(pending?.timer);clearInterval(interval);unwatch();FW.watchPulse=null;clear();
  };
  const watch={stop,series:[],name:source.name,hint:source.apple?fwAppleWatchHint():'',missing:false,value:()=>point&&valid()&&!unwatch.suspended()&&elapsed(point)<15000?point.bpm:null};
- let resumePending=false;
+ let resumePending=false,resumedAt=null;
  const wake=()=>{
   if(!valid()){stop();return}
   if(unwatch.suspended()){resumePending=true;sequence++;clearTimeout(pending?.timer);pending=null;clear();return}
   if(!watch.value())clear();
   if(resumePending){
-   resumePending=false;
+   resumePending=false;resumedAt=performance.now();
    clearInterval(interval);
    interval=setInterval(poll,4000);
    void poll();
@@ -76635,6 +76641,11 @@ function fwWatchToggle(){
    const sample={time,tick,age:r?.ageMillis,bpm:r?.bpm};
    if(unwatch.suspended()||!Number.isInteger(sample.bpm)||sample.bpm<25||sample.bpm>250||
       !Number.isInteger(sample.age)||sample.age<0||elapsed(sample)>=15000){watch.missing=true;clear();return}
+   // Nach dem Entsperren nur neue Messungen anzeigen und in die Kurve aufnehmen.
+   if(resumedAt!==null&&sample.age>performance.now()-resumedAt){
+    if(!point){watch.hint='Warte auf neuen Puls …';render()}
+    return;
+   }
    // Auch die neueste Abfrage kann eine ältere Messung aus dem Uhrenspeicher liefern.
    // Beide Messalter auf den Empfang beziehen. Für den Ablauf bleibt der frühere Anfragebeginn maßgeblich.
    if(point&&sample.age>elapsed(point.received))return;

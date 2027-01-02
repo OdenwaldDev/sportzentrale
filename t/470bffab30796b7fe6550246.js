@@ -58,13 +58,13 @@ function fwWatchToggle(){
   sequence++;clearTimeout(pending?.timer);clearInterval(interval);unwatch();FW.watchPulse=null;clear();
  };
  const watch={stop,series:[],name:source.name,hint:source.apple?fwAppleWatchHint():'',missing:false,value:()=>point&&valid()&&!unwatch.suspended()&&elapsed(point)<15000?point.bpm:null};
- let resumePending=false;
+ let resumePending=false,resumedAt=null;
  const wake=()=>{
   if(!valid()){stop();return}
   if(unwatch.suspended()){resumePending=true;sequence++;clearTimeout(pending?.timer);pending=null;clear();return}
   if(!watch.value())clear();
   if(resumePending){
-   resumePending=false;
+   resumePending=false;resumedAt=performance.now();
    clearInterval(interval);
    interval=setInterval(poll,4000);
    void poll();
@@ -96,6 +96,11 @@ function fwWatchToggle(){
    const sample={time,tick,age:r?.ageMillis,bpm:r?.bpm};
    if(unwatch.suspended()||!Number.isInteger(sample.bpm)||sample.bpm<25||sample.bpm>250||
       !Number.isInteger(sample.age)||sample.age<0||elapsed(sample)>=15000){watch.missing=true;clear();return}
+   // Nach dem Entsperren nur neue Messungen anzeigen und in die Kurve aufnehmen.
+   if(resumedAt!==null&&sample.age>performance.now()-resumedAt){
+    if(!point){watch.hint='Warte auf neuen Puls …';render()}
+    return;
+   }
    // Auch die neueste Abfrage kann eine ältere Messung aus dem Uhrenspeicher liefern.
    // Beide Messalter auf den Empfang beziehen. Für den Ablauf bleibt der frühere Anfragebeginn maßgeblich.
    if(point&&sample.age>elapsed(point.received))return;
