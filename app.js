@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1242', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1243', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21297,6 +21297,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1243',v:'0.99.1243',datum:'2027-01-02',titel:'Mein Spieltag',kurz:'Orga',punkte:[{t:'Beim Kontowechsel bleiben Spieltagsaufgaben des vorherigen Kontos ausgeblendet.'}]},
   {id:'0.99.1242',v:'0.99.1242',datum:'2027-01-02',titel:'Spieleranfragen',kurz:'Leitung',punkte:[{t:'Nach einer Verbindungsstörung kann die Startseite offene Anfragen wieder abrufen.'}]},
   {id:'0.99.1241',v:'0.99.1241',datum:'2027-01-02',titel:'Deine Termine',kurz:'Fit-Inn',punkte:[{t:'Ändert sich deine Teilnahme während der Antwortprüfung, blendet Fit-Inn die alten Termine aus.'}]},
   {id:'0.99.1240',v:'0.99.1240',datum:'2027-01-02',titel:'Uhr wiederfinden',kurz:'Run Club',punkte:[{t:'Die Pulssuche pausiert bei gesperrtem Bildschirm und läuft nach dem Entsperren weiter.'}]},
@@ -24551,19 +24552,28 @@ function sptAnsageLeeren(){
     if(SPT.micSession)sptStopp(false);
     Object.assign(SPT,{auswertung:null,busy:false,text:'',zwischen:'',erg:null,weiter:null,liste:null,modus:null});
 }
+function sptKontoAktuell(owner){
+  return !!owner&&owner===SVU?.id&&!window.__svbcOut&&
+    [window.SVBC?.profile?.id,window.SVBC?.user?.id,window.__SVBC_USER?.id].every(id=>!id||id===owner);
+}
+function sptKontoLeeren(){
+  sptAnsageLeeren();
+  Object.assign(SPT,{C:null,eigen:false,darf:undefined,laedt:null,ladestand:null,micZiel:null});
+  document.getElementById('sptHome')?.remove();
+  document.getElementById('panel-sptag')?.replaceChildren();
+}
 async function sptLaden(still){
   const owner=SVU?.id;
-  if(!owner||window.__svbcOut)return null;
-  if(SPT.C&&SPT.C.ich?.id!==owner){
-    sptAnsageLeeren();
-    SPT.C=null;SPT.eigen=false;SPT.darf=undefined;
-    document.getElementById('sptHome')?.remove();
-    document.getElementById('panel-sptag')?.replaceChildren();
-  }
+  if(!sptKontoAktuell(owner)){sptKontoLeeren();return null}
+  if(SPT.C&&SPT.C.ich?.id!==owner)sptKontoLeeren();
   // Startseite und Detailseite warten auf dieselbe Antwort für dieses Konto.
   const ticket=SPT.laedt?.owner===owner?SPT.laedt:{owner,mark:Symbol(),job:sptRpc('spieltag_cockpit')};
   SPT.laedt=ticket;SPT.ladestand=ticket.mark;
-  const current=()=>SVU?.id===owner&&!window.__svbcOut&&SPT.ladestand===ticket.mark;
+  const current=()=>{
+    if(SPT.ladestand!==ticket.mark)return false;
+    if(sptKontoAktuell(owner))return true;
+    sptKontoLeeren();return false;
+  };
   try{
     const C=await ticket.job;
     if(!current())return null;
@@ -24593,10 +24603,11 @@ function sptTabbar(){ try{ const r=svRole(), L=SV_TABBAR[r]; if(!Array.isArray(L
 /* ---------- Seite ---------- */
 async function sptRender(neu){
   const P=sptPanel(); if(!P)return;
+  if(!sptKontoAktuell(SVU?.id)){sptKontoLeeren();return}
   if(SPT.C?.ich?.id!==SVU?.id||window.__svbcOut){P.replaceChildren();sptAnsageLeeren();SPT.C=null}
   if(!SPT.C||neu){ if(!SPT.C)P.innerHTML='<div class="card"><div class="empty">Lade deinen Spieltag …</div></div>';
     try{ await sptLaden(); }catch(e){ P.innerHTML=`<div class="card"><div class="empty">${/Could not find the function|schema cache|PGRST202/i.test(e.message)?'Dieser Bereich ist auf dem Server noch nicht freigeschaltet. Bitte etwas später nochmal.':sptE(e.message)}</div></div>`; try{ sv4NavVis(); svBuildTabbar(); }catch(x){} return; } }
-  if(!SPT.C||SPT.C.ich.id!==SVU?.id||window.__svbcOut||svCurTab()!=='sptag')return;
+  if(!SPT.C||!sptKontoAktuell(SPT.C.ich.id)||svCurTab()!=='sptag')return;
   const C=SPT.C, vn=C.ich.vorname||'du', N=C.naechste, L=C.letzte, W=C.wissen||[], K=(C.kommende||[]).filter(k=>!N||k.liste!==N.id).slice(0,4);
   const offen=N?N.punkte.filter(p=>!p.e):[], fertig=N?N.punkte.length-offen.length:0;
   const termin=N||K[0], datum=termin&&(N?N.datum:termin.d), zeit=termin&&(N?N.zeit:termin.z);
@@ -24895,7 +24906,7 @@ async function sptHome(){
   box.innerHTML=`<button type="button" class="spt-home-mic" id="sptHomeMic" aria-label="Ansage starten">${SPT_MIC}</button>
     <div class="spt-home-t"><h3>Mein Spieltag <em class="spt-home-st">Übergabe ${sptStand(C.wissen||[])} %</em></h3><p>${N?`${sptE(sptTag(N.datum))}${N.zeit?', '+sptE(N.zeit)+' Uhr':''}: ${sptE(N.titel.replace(/^Heimspiel /,''))}. ${offen?`<b>${offen} offen</b>.`:'Alles abgehakt.'}`:K?`Nächstes Heimspiel ${sptE(sptTag(K.d))} gegen ${sptE(K.gegner||'?')}.`:'Gerade kein Heimspiel.'}</p></div>
     ${N&&typeof ogRing==='function'?ogRing(N.punkte.length-offen,N.punkte.length):''}<button type="button" class="btn ghost sm" id="sptHomeGo">Öffnen ${sptSVG('chev')}</button>`;
-  const current=()=>box.isConnected&&owner===SVU?.id&&!window.__svbcOut&&SPT.C?.ich?.id===owner&&SPT.C.ich.spieltag;
+  const current=()=>box.isConnected&&sptKontoAktuell(owner)&&SPT.C?.ich?.id===owner&&SPT.C.ich.spieltag;
   box.querySelector('#sptHomeGo').onclick=()=>{if(current())goTab('sptag')};
   box.querySelector('#sptHomeMic').onclick=()=>{if(current())return sptAnsageDirekt(owner,null)};
 }

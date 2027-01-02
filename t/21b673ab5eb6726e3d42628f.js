@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1243',v:'0.99.1243',datum:'2027-01-02',titel:'Mein Spieltag',kurz:'Orga',punkte:[{t:'Beim Kontowechsel bleiben Spieltagsaufgaben des vorherigen Kontos ausgeblendet.'}]},
   {id:'0.99.1242',v:'0.99.1242',datum:'2027-01-02',titel:'Spieleranfragen',kurz:'Leitung',punkte:[{t:'Nach einer Verbindungsstörung kann die Startseite offene Anfragen wieder abrufen.'}]},
   {id:'0.99.1241',v:'0.99.1241',datum:'2027-01-02',titel:'Deine Termine',kurz:'Fit-Inn',punkte:[{t:'Ändert sich deine Teilnahme während der Antwortprüfung, blendet Fit-Inn die alten Termine aus.'}]},
   {id:'0.99.1240',v:'0.99.1240',datum:'2027-01-02',titel:'Uhr wiederfinden',kurz:'Run Club',punkte:[{t:'Die Pulssuche pausiert bei gesperrtem Bildschirm und läuft nach dem Entsperren weiter.'}]},
