@@ -1226,8 +1226,21 @@ function fiUmfrage(d,kopf){
   const box=M.querySelector('[data-fi-antworten]'), feedback=M.querySelector('[data-fi-feedback]'), pbox=M.querySelector('[data-fi-pushbox]');
   const dialog=box.closest('[data-fi-wahl]'),owner=typeof SVU!=='undefined'&&SVU?.id;
   let veraltet=false;
-  const aktuell=()=>!veraltet&&dialog.isConnected&&!!owner&&!window.__svbcOut&&owner===SVU?.id&&
-    (!window.__SVBC_USER?.id||window.__SVBC_USER.id===owner)&&!fiJugend();
+  const kontoPasst=()=>!!owner&&!window.__svbcOut&&owner===SVU?.id&&!fiJugend()&&
+    [window.__SVBC_USER,window.SVBC?.user,window.SVBC?.profile].every(x=>!x?.id||x.id===owner);
+  const aktuell=()=>!veraltet&&dialog.isConnected&&!!dialog.closest('#overlay.open')&&kontoPasst();
+  // Auch ohne weiteren Klick dürfen alte Termine und Kalenderlinks nicht stehen bleiben.
+  let anfrage;
+  const guard=setInterval(()=>{
+    if(dialog.isConnected&&kontoPasst()&&dialog.closest('#overlay.open'))return;
+    clearInterval(guard);
+    veraltet=true;
+    if(!kontoPasst())anfrage?.abort();
+    if(!dialog.isConnected)return;
+    const overlay=dialog.closest('#overlay.open');
+    dialog.remove();
+    if(overlay&&!M.querySelector(':scope > :not(#svClose)'))closeOverlay();
+  },250);
   // Auch native Linkaktionen abfangen, bevor der Browser einen Kalender öffnet.
   const pruefeKonto=ev=>{
     if(aktuell()||ev.target.closest('[data-fi-schluss]'))return;
@@ -1275,6 +1288,7 @@ function fiUmfrage(d,kopf){
   let speichert=false;
   async function terminRpc(name,args,ms){
     const controller=new AbortController();
+    anfrage=controller;
     let uhr;
     try{
       const rpc=fiSb().rpc(name,args);
@@ -1284,7 +1298,7 @@ function fiUmfrage(d,kopf){
       ]);
       if(antwort.error)throw antwort.error;
       return antwort.data;
-    }finally{clearTimeout(uhr);}
+    }finally{clearTimeout(uhr);if(anfrage===controller)anfrage=null;}
   }
   let pruefen=null;
   async function senden(art,dabei,slot,fokus,nurLesen=false){

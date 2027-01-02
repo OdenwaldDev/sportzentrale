@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1279', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1280', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21468,6 +21468,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1280',v:'0.99.1280',datum:'2027-01-02',titel:'Fit-Inn-Termine',kurz:'Athletik',punkte:[{t:'Wenn du das Konto wechselst, schließt sich die bisherige Terminwahl automatisch.'}]},
   {id:'0.99.1279',v:'0.99.1279',datum:'2027-01-02',titel:'Letzte Messung',kurz:'Health',punkte:[{t:'Dein Wochenvergleich zeigt beim Öffnen den jüngsten Tag mit Messwerten. Alle 14 Tage sind für Screenreader beschriftet.'}]},
   {id:'0.99.1278',v:'0.99.1278',datum:'2027-01-02',titel:'Deine Woche in Health',kurz:'Health',punkte:[{t:'Tippe auf einen Balken oder wische über die Tage. Schlaf, Ruhepuls und Aktivenergie zeigen gemeinsam den gewählten Tag.'}]},
   {id:'0.99.1277',v:'0.99.1277',datum:'2027-01-02',titel:'Wischen im Feed',kurz:'Run & Pump Club',punkte:[{t:'Du kannst auch über dem Daumen scrollen. Halte ihn gedrückt und ziehe zum gewünschten Emoji.'}]},
@@ -65106,8 +65107,21 @@ function fiUmfrage(d,kopf){
   const box=M.querySelector('[data-fi-antworten]'), feedback=M.querySelector('[data-fi-feedback]'), pbox=M.querySelector('[data-fi-pushbox]');
   const dialog=box.closest('[data-fi-wahl]'),owner=typeof SVU!=='undefined'&&SVU?.id;
   let veraltet=false;
-  const aktuell=()=>!veraltet&&dialog.isConnected&&!!owner&&!window.__svbcOut&&owner===SVU?.id&&
-    (!window.__SVBC_USER?.id||window.__SVBC_USER.id===owner)&&!fiJugend();
+  const kontoPasst=()=>!!owner&&!window.__svbcOut&&owner===SVU?.id&&!fiJugend()&&
+    [window.__SVBC_USER,window.SVBC?.user,window.SVBC?.profile].every(x=>!x?.id||x.id===owner);
+  const aktuell=()=>!veraltet&&dialog.isConnected&&!!dialog.closest('#overlay.open')&&kontoPasst();
+  // Auch ohne weiteren Klick dürfen alte Termine und Kalenderlinks nicht stehen bleiben.
+  let anfrage;
+  const guard=setInterval(()=>{
+    if(dialog.isConnected&&kontoPasst()&&dialog.closest('#overlay.open'))return;
+    clearInterval(guard);
+    veraltet=true;
+    if(!kontoPasst())anfrage?.abort();
+    if(!dialog.isConnected)return;
+    const overlay=dialog.closest('#overlay.open');
+    dialog.remove();
+    if(overlay&&!M.querySelector(':scope > :not(#svClose)'))closeOverlay();
+  },250);
   // Auch native Linkaktionen abfangen, bevor der Browser einen Kalender öffnet.
   const pruefeKonto=ev=>{
     if(aktuell()||ev.target.closest('[data-fi-schluss]'))return;
@@ -65155,6 +65169,7 @@ function fiUmfrage(d,kopf){
   let speichert=false;
   async function terminRpc(name,args,ms){
     const controller=new AbortController();
+    anfrage=controller;
     let uhr;
     try{
       const rpc=fiSb().rpc(name,args);
@@ -65164,7 +65179,7 @@ function fiUmfrage(d,kopf){
       ]);
       if(antwort.error)throw antwort.error;
       return antwort.data;
-    }finally{clearTimeout(uhr);}
+    }finally{clearTimeout(uhr);if(anfrage===controller)anfrage=null;}
   }
   let pruefen=null;
   async function senden(art,dabei,slot,fokus,nurLesen=false){
