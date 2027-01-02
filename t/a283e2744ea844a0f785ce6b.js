@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1265',v:'0.99.1265',datum:'2027-01-02',titel:'Lauf bei gesperrtem Standort',kurz:'Run Club',punkte:[{t:'Wenn du GPS ausschaltest oder den Standortzugriff entziehst, pausiert dein Lauf. Deine bisherige Strecke bleibt erhalten.'}]},
   {id:'0.99.1264',v:'0.99.1264',datum:'2027-01-02',titel:'GPS im Jugendbereich',kurz:'Run Club',punkte:[{t:'Bei kurzem Signalverlust bleibt die Strecke im geöffneten Laufdialog erhalten. Die Messung läuft weiter, sobald GPS zurück ist.'}]},
   {id:'0.99.1263',v:'0.99.1263',datum:'2027-01-02',titel:'Gerätestatus',kurz:'Run Club',punkte:[{t:'Die Geräteanzeige bleibt nach dem Abgleich aktuell. Beim Zurücksetzen verschwindet der letzte Puls sofort.'}]},
   {id:'0.99.1262',v:'0.99.1262',datum:'2027-01-02',titel:'Kaderplanung',kurz:'Kader',punkte:[{t:'Während des Speicherns bleibt die Zeile gesperrt. Bei Sammeländerungen siehst du, wie viele bestätigt wurden.'}]},

@@ -353,8 +353,9 @@ const P696Tracker = (() => {
     if(uid!==owner())throw new Error('Das Konto hat gewechselt.');
     return data;
   }
+  const gpsDenied=error=>error?.code===1||error?.code==='NOT_AUTHORIZED'||error?.name==='NotAllowedError';
   function gpsProblem(error){
-    if(error?.code===1||error?.code==='NOT_AUTHORIZED'||error?.name==='NotAllowedError')return 'Standort gesperrt. Erlaube den genauen Standort in den App- oder Website-Einstellungen und versuche es erneut.';
+    if(gpsDenied(error))return 'Standort gesperrt. Erlaube den genauen Standort in den App- oder Website-Einstellungen und versuche es erneut.';
     if(error?.code==='GPS_DISABLED')return 'GPS ist ausgeschaltet. Aktiviere den Standort am Handy und tippe auf „Fortsetzen“.';
     if(error?.code===3)return 'Noch kein GPS-Signal. Geh ins Freie und versuche es erneut.';
     return error?.code===2?'Der Standort ist gerade nicht verfügbar. Prüfe, ob GPS eingeschaltet ist.':error?.message||'Prüfe die Standortfreigabe und versuche es erneut.';
@@ -738,7 +739,7 @@ const P696Tracker = (() => {
       if(run.bewegt&&!spielt(run))run.bewegt=Math.max(run.bewegt,Date.now()/1000);
       clearInterval(stillTimer);stillTimer=setInterval(()=>{if(gen!==generation)return;void wakeOn();stillPruefen();},30000);
       const fail=err=>{if(gen!==generation)return;signal=gpsProblem(err);
-        if(useSystemGps||err?.code===1||err?.code==='NOT_AUTHORIZED')void pause(signal);notify();};
+        if(useSystemGps||gpsDenied(err)||err?.code==='GPS_DISABLED')void pause(signal);notify();};
       if(native){
         let id;
         if(iosGps)watchStarted=Date.parse(run.data.beginn);
