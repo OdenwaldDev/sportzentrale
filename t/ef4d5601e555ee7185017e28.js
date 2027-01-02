@@ -424,11 +424,23 @@
       const ende=start+sekunden*1000;
       if(ende>Date.now()+60000)throw new Error('Das Training muss schon vorbei sein.');
       if(!activePeriod(d,start)||!activePeriod(d,ende))throw new Error('Das Training liegt außerhalb deiner Teilnahme.');
+      const beginn=new Date(start).toISOString();
+      const run={quelle:'manuell',sport:'treadmill',indoor:true,beginn,ende:new Date(ende).toISOString(),meter,sekunden};
+      const checkOverlap=async()=>{
+        const rows=await E.list(uid);
+        if(!validRun())return false;
+        if(workoutHold(run,d.meine)||pendingWatch(run,rows.filter(x=>x.c===c))){
+          throw new Error('Für diese Zeit gibt es bereits einen Lauf. Prüfe den Start und deinen Laufverlauf.');
+        }
+        return true;
+      };
+      if(!await checkOverlap())return;
       const foto=await rewardPhoto(f.foto);
       if(!validRun())return;
       if(!foto)throw new Error('Bitte ein Foto vom Display machen.');
-      const beginn=new Date(start).toISOString();
-      const localId=await T.enqueue(c,{quelle:'manuell',sport:'treadmill',indoor:true,beginn,ende:new Date(ende).toISOString(),meter,sekunden,foto},uid);
+      // Während der Fotoverarbeitung kann eine Uhr synchronisieren.
+      if(!await checkOverlap())return;
+      const localId=await T.enqueue(c,{...run,foto},uid);
       if(!validRun())return;
       lastReceipt={owner:uid,c,id:localId,source:'manuell',start:beginn};
       msg('Gespeichert. Den Stand siehst du im Laufverlauf.');

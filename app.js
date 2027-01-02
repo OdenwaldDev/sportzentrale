@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1309', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1310', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21517,6 +21517,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1310',v:'0.99.1310',datum:'2027-01-02',titel:'Laufband und Uhr',kurz:'Run Club',punkte:[{t:'Wenn die Uhr deinen Lauf während der Fotoverarbeitung meldet, weist dich die App vor dem Speichern auf die Überschneidung hin.'}]},
   {id:'0.99.1309',v:'0.99.1309',datum:'2027-01-02',titel:'Läufe von der Uhr abgleichen',kurz:'Run Club',punkte:[{t:'Die Uhr meldet einen Lauf später? Auch Laufband-, GPX- und TCX-Einträge werden vor dem Import auf Überschneidungen geprüft.'}]},
   {id:'0.99.1308',v:'0.99.1308',datum:'2027-01-02',titel:'Papierkorb erneut laden',kurz:'Bildarchiv',punkte:[{t:'Bei einer Netzpause kannst du den Papierkorb erneut laden. Während du ein Bild zurückholst, bleibt Löschen gesperrt.'}]},
   {id:'0.99.1307',v:'0.99.1307',datum:'2027-01-02',titel:'Bilder zurückholen',kurz:'Studio',punkte:[{t:'Entfernte Bilder findest du im Papierkorb des Bildarchivs. Die Datei bleibt für gespeicherte Folien erhalten.'}]},
@@ -94531,11 +94532,23 @@ const P696 = (() => {
       const ende=start+sekunden*1000;
       if(ende>Date.now()+60000)throw new Error('Das Training muss schon vorbei sein.');
       if(!activePeriod(d,start)||!activePeriod(d,ende))throw new Error('Das Training liegt außerhalb deiner Teilnahme.');
+      const beginn=new Date(start).toISOString();
+      const run={quelle:'manuell',sport:'treadmill',indoor:true,beginn,ende:new Date(ende).toISOString(),meter,sekunden};
+      const checkOverlap=async()=>{
+        const rows=await E.list(uid);
+        if(!validRun())return false;
+        if(workoutHold(run,d.meine)||pendingWatch(run,rows.filter(x=>x.c===c))){
+          throw new Error('Für diese Zeit gibt es bereits einen Lauf. Prüfe den Start und deinen Laufverlauf.');
+        }
+        return true;
+      };
+      if(!await checkOverlap())return;
       const foto=await rewardPhoto(f.foto);
       if(!validRun())return;
       if(!foto)throw new Error('Bitte ein Foto vom Display machen.');
-      const beginn=new Date(start).toISOString();
-      const localId=await T.enqueue(c,{quelle:'manuell',sport:'treadmill',indoor:true,beginn,ende:new Date(ende).toISOString(),meter,sekunden,foto},uid);
+      // Während der Fotoverarbeitung kann eine Uhr synchronisieren.
+      if(!await checkOverlap())return;
+      const localId=await T.enqueue(c,{...run,foto},uid);
       if(!validRun())return;
       lastReceipt={owner:uid,c,id:localId,source:'manuell',start:beginn};
       msg('Gespeichert. Den Stand siehst du im Laufverlauf.');
