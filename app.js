@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1306', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1307', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21517,6 +21517,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1307',v:'0.99.1307',datum:'2027-01-02',titel:'Bilder zurückholen',kurz:'Studio',punkte:[{t:'Entfernte Bilder findest du im Papierkorb des Bildarchivs. Die Datei bleibt für gespeicherte Folien erhalten.'}]},
   {id:'0.99.1306',v:'0.99.1306',datum:'2027-01-02',titel:'Bilder im Studio',kurz:'Kommunikation',punkte:[{t:'Vor dem Löschen prüft das Studio erneut, ob das Bild inzwischen auf einer Folie zu sehen ist.'}]},
   {id:'0.99.1305',v:'0.99.1305',datum:'2027-01-02',titel:'Beobachtungsliste',kurz:'Scouting',punkte:[{t:'Spielberichte findest du unter „Neu für dich“. Bei beobachteten Spielern siehst du Verein oder Saisonwerte.'}]},
   {id:'0.99.1304',v:'0.99.1304',datum:'2027-01-02',titel:'Aktuelle Hinweise',kurz:'Leitung',punkte:[{t:'Beim Zurückkehren verschwinden Scouting-Hinweise nach sieben Tagen auch ohne Netz aus der Übersicht.'}]},
@@ -32052,7 +32053,7 @@ async function stMedienDetail(pfad,neu,quelle){
     <label class="st-tl">Name</label><input class="st-in" id="stMdN" value="${stE(m.name||'')}" ${stKann()?'':'readonly'}>
     <label class="st-tl">Kategorien</label><div class="st-mf">${ST_POOL.map(([k,t])=>`<button type="button" class="${(m.tags||[]).includes(k)?'on':''}" data-mt="${k}" ${stKann()?'':'disabled'}>${t}</button>`).join('')}</div>
     <p class="note small">${m.breite&&m.hoehe?m.breite+' × '+m.hoehe+' px · ':''}${count?`In ${count} Folie${count>1?'n':''} verwendet`:'Auf keiner Folie verwendet'}</p>
-    ${stKann()?`<div class="btnrow"><button type="button" class="btn sm" id="stMdS">Speichern</button>${!count?`<button type="button" class="btn sm ghost st-rot" id="stMdX">Aus dem Pool löschen</button>`:''}</div>`:''}</div></div>`); M.classList.add('st-modal');
+    ${stKann()?`<div class="btnrow"><button type="button" class="btn sm" id="stMdS">Speichern</button>${!count?`<button type="button" class="btn sm ghost st-rot" id="stMdX">In den Papierkorb</button>`:''}</div>`:''}</div></div>`); M.classList.add('st-modal');
   const tags=new Set(m.tags||[]); M.querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{ const k=b.dataset.mt; if(tags.has(k))tags.delete(k); else tags.add(k); b.classList.toggle('on',tags.has(k)); });
   const detail=M.querySelector('.st-md'),sp=detail.querySelector('#stMdS'),x=detail.querySelector('#stMdX');
   const offen=()=>detail.isConnected&&detail.closest('#overlay')?.classList.contains('open');
@@ -32071,28 +32072,27 @@ async function stMedienDetail(pfad,neu,quelle){
           kToast('Bild bleibt erhalten. Es wird inzwischen verwendet.');
           return;
         }
-        const datei=await client.storage.from('studio').remove([pfad]);
-        if(datei.error)throw datei.error;
+        // Gleichzeitige Folienänderungen behalten die Originaldatei unter ihrem Pfad.
+        const result=await client.rpc('bild_papierkorb',{p_pfad:pfad,p_rein:true});
         if(!berechtigt())return;
-        const zeile=await SVB.sb.from('studio_medien').delete().eq('pfad',pfad);
-        if(zeile.error)throw zeile.error;
+        if(result.error||result.data?.ok!==true)throw Error();
       }else{
         const name=detail.querySelector('#stMdN').value.trim().slice(0,120);
         const r=await SVB.sb.from('studio_medien').update({name,tags:[...tags]}).eq('pfad',pfad);
         if(r.error)throw r.error;
       }
       ST.medien=null;
-      if(offen()){closeOverlay();kToast(loeschen?'Bild gelöscht':'Gespeichert');}
+      if(offen()){closeOverlay();kToast(loeschen?'Im Papierkorb des Bildarchivs':'Gespeichert');}
     }catch{
       if(!offen())return;
       felder.forEach(f=>f.disabled=false);
-      if(loeschen){x.classList.remove('sure');x.textContent='Aus dem Pool löschen';}
-      kToast(loeschen?'Bild konnte nicht gelöscht werden. Bitte erneut versuchen.':'Änderungen konnten nicht gespeichert werden. Bitte erneut versuchen.');
+      if(loeschen){x.classList.remove('sure');x.textContent='In den Papierkorb';}
+      kToast(loeschen?'Bild konnte nicht verschoben werden. Bitte erneut versuchen.':'Änderungen konnten nicht gespeichert werden. Bitte erneut versuchen.');
     }
   }
   if(sp)sp.onclick=()=>schreiben(false);
   if(x)x.onclick=()=>{
-    if(!x.classList.contains('sure')){x.classList.add('sure');x.textContent='Wirklich löschen?';return;}
+    if(!x.classList.contains('sure')){x.classList.add('sure');x.textContent='Wirklich verschieben?';return;}
     return schreiben(true);
   };
   return true;
