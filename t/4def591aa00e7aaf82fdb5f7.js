@@ -168,8 +168,14 @@
         msg('Gemeldet. Die Spielleitung sieht sich den Eintrag von '+e.name+' an. Bis dahin bleibt alles, wie es ist.');},'Melden',()=>{});
     sub.nurBeiAenderung=true;
   }
-  async function nachweis(dlg,d,e,zeichnen,msg){
-    const r=await api(d,'bild',{id:e.id}),s=states.get(d)||{};
+  async function nachweis(dlg,d,e,zeichnen,msg,quelle){
+    const konto=mittKey(d),fenster=quelle.closest('dialog');
+    const aktuell=()=>quelle.isConnected&&(!fenster||fenster.open)&&konto===mittKey(d);
+    let r;
+    try{r=await api(d,'bild',{id:e.id});}
+    catch(err){if(aktuell())throw err;return;}
+    if(!aktuell()||(r?.id&&r.id!==e.id))return;
+    const s=states.get(d)||{};
     const sub=blatt(dlg,'Nachweis',r?.bild&&/^data:image\/jpeg;base64,/.test(r.bild)?'<p>'+esc(e.name)+' · '+zeile(e)+'</p><img class="p696sp-bild" alt="Nachweis von '+esc(e.name)+'" src="'+esc(r.bild)+'">':'<p>Der Nachweis ist nicht mehr gespeichert.</p>',null,'',null);
     sub.ohneNeuladen=true;
     // Wer sich den Nachweis ansieht, kann den Eintrag gleich hier melden
@@ -1207,7 +1213,7 @@
         }
         else if(EX&&art.startsWith('ex-')){b.disabled=true;await EX.tun(art,b,dlg,d,s,refresh,msg);b.disabled=false;}
         else if(art==='melden'&&e)melden(dlg,d,e,zeichnen||refresh,msg);
-        else if(art==='nachweis'&&e){b.disabled=true;await nachweis(dlg,d,e,zeichnen||refresh,msg);b.disabled=false;}
+        else if(art==='nachweis'&&e){b.disabled=true;try{await nachweis(dlg,d,e,zeichnen||refresh,msg,b);}finally{b.disabled=false;}}
         else if(art==='streichen'&&e)streichen(dlg,d,e,refresh,msg);
         else if(art==='passt'&&e){b.disabled=true;await api(d,'passt',{id:e.id});b.closest('li')?.remove();msg('Bestätigt.');await refresh();}
         else if(art==='nachtragen')nachtragen(dlg,d,refresh,msg);
