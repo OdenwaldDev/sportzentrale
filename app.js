@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1312', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1313', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21517,6 +21517,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1313',v:'0.99.1313',datum:'2027-01-02',titel:'Dein Kursplatz',kurz:'Fit-Inn',punkte:[{t:'Bei einer offenen Bestätigung prüft die App deinen Platz nach der Rückkehr automatisch, sobald du wieder online bist.'}]},
   {id:'0.99.1312',v:'0.99.1312',datum:'2027-01-02',titel:'Deine erste Nacht',kurz:'Health',punkte:[{t:'Schon die erste gemessene Nacht erscheint im Wochenverlauf. Fehlende Messungen bleiben als Lücken sichtbar.'}]},
   {id:'0.99.1311',v:'0.99.1311',datum:'2027-01-02',titel:'Brasilien ’02',kurz:'Mörlini',punkte:[{t:'Die Nummer 11 trägt jetzt auch auf dem Rücken die richtige Nummer.'}]},
   {id:'0.99.1310',v:'0.99.1310',datum:'2027-01-02',titel:'Laufband und Uhr',kurz:'Run Club',punkte:[{t:'Wenn die Uhr deinen Lauf während der Fotoverarbeitung meldet, weist dich die App vor dem Speichern auf die Überschneidung hin.'}]},
@@ -65446,7 +65447,10 @@ function fiUmfrage(d,kopf){
   // Auch ohne weiteren Klick dürfen alte Termine und Kalenderlinks nicht stehen bleiben.
   let beiNetz=null;
   function netzAus(){
-    if(beiNetz)window.removeEventListener('online',beiNetz);
+    if(beiNetz){
+      window.removeEventListener('online',beiNetz);
+      document.removeEventListener('visibilitychange',beiNetz);
+    }
     beiNetz=null;
   }
   let anfrage;
@@ -65599,10 +65603,11 @@ function fiUmfrage(d,kopf){
           b.onclick=()=>{if(b.isConnected&&pruefen===b)void senden(art,dabei,slot,fokus,true);};
           pruefen=b;
           beiNetz=()=>{
-            if(!document.hidden&&aktuell()&&!fiJugend()&&pruefen===b&&b.isConnected&&!speichert)
+            if(!document.hidden&&navigator.onLine!==false&&aktuell()&&!fiJugend()&&pruefen===b&&b.isConnected&&!speichert)
               void senden(art,dabei,slot,fokus,true);
           };
           window.addEventListener('online',beiNetz);
+          document.addEventListener('visibilitychange',beiNetz);
           feedback.after(b);
         }
       }

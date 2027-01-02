@@ -1242,7 +1242,10 @@ function fiUmfrage(d,kopf){
   // Auch ohne weiteren Klick dürfen alte Termine und Kalenderlinks nicht stehen bleiben.
   let beiNetz=null;
   function netzAus(){
-    if(beiNetz)window.removeEventListener('online',beiNetz);
+    if(beiNetz){
+      window.removeEventListener('online',beiNetz);
+      document.removeEventListener('visibilitychange',beiNetz);
+    }
     beiNetz=null;
   }
   let anfrage;

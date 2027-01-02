@@ -415,7 +415,10 @@ function fiUmfrage(d,kopf){
   // Auch ohne weiteren Klick dürfen alte Termine und Kalenderlinks nicht stehen bleiben.
   let beiNetz=null;
   function netzAus(){
-    if(beiNetz)window.removeEventListener('online',beiNetz);
+    if(beiNetz){
+      window.removeEventListener('online',beiNetz);
+      document.removeEventListener('visibilitychange',beiNetz);
+    }
     beiNetz=null;
   }
   let anfrage;
@@ -568,10 +571,11 @@ function fiUmfrage(d,kopf){
           b.onclick=()=>{if(b.isConnected&&pruefen===b)void senden(art,dabei,slot,fokus,true);};
           pruefen=b;
           beiNetz=()=>{
-            if(!document.hidden&&aktuell()&&!fiJugend()&&pruefen===b&&b.isConnected&&!speichert)
+            if(!document.hidden&&navigator.onLine!==false&&aktuell()&&!fiJugend()&&pruefen===b&&b.isConnected&&!speichert)
               void senden(art,dabei,slot,fokus,true);
           };
           window.addEventListener('online',beiNetz);
+          document.addEventListener('visibilitychange',beiNetz);
           feedback.after(b);
         }
       }
