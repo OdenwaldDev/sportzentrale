@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1305', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1306', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21517,6 +21517,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1306',v:'0.99.1306',datum:'2027-01-02',titel:'Bilder im Studio',kurz:'Kommunikation',punkte:[{t:'Vor dem Löschen prüft das Studio erneut, ob das Bild inzwischen auf einer Folie zu sehen ist.'}]},
   {id:'0.99.1305',v:'0.99.1305',datum:'2027-01-02',titel:'Beobachtungsliste',kurz:'Scouting',punkte:[{t:'Spielberichte findest du unter „Neu für dich“. Bei beobachteten Spielern siehst du Verein oder Saisonwerte.'}]},
   {id:'0.99.1304',v:'0.99.1304',datum:'2027-01-02',titel:'Aktuelle Hinweise',kurz:'Leitung',punkte:[{t:'Beim Zurückkehren verschwinden Scouting-Hinweise nach sieben Tagen auch ohne Netz aus der Übersicht.'}]},
   {id:'0.99.1303',v:'0.99.1303',datum:'2027-01-02',titel:'Spielerfreigabe beim Start',kurz:'Anfragen',punkte:[{t:'Beim Öffnen einer Anfrage wartet die App auf deine Vereinsrechte. Fehlen sie, bleibt die Meldung ungelesen.'}]},
@@ -32031,15 +32032,22 @@ let stDetailFolge=0;
 async function stMedienDetail(pfad,neu,quelle){
   const folge=++stDetailFolge;
   const aktuell=()=>folge===stDetailFolge&&(!quelle||(quelle.isConnected&&!quelle.closest('[hidden]')&&(!quelle.closest('#overlay')||quelle.closest('#overlay').classList.contains('open'))));
+  const kontoId=()=>typeof SVU==='undefined'?null:SVU?.id;
+  const konto=kontoId(),client=SVB.sb;
+  const gleichesKonto=()=>client===SVB.sb&&konto===kontoId()&&!window.__svbcOut;
+  const berechtigt=()=>gleichesKonto()&&stKann();
+  async function verwendung(){
+    const r=await client.from('studio_folien').select('id',{count:'exact',head:true}).ilike('html','%'+pfad+'%');
+    if(r.error||!Number.isInteger(r.count)||r.count<0)throw Error();
+    return r.count;
+  }
   let m,count;
   try{
     m=(await stMedienLaden()).find(x=>x.pfad===pfad);
     if(!m||!aktuell())return;
-    const r=await SVB.sb.from('studio_folien').select('id',{count:'exact',head:true}).ilike('html','%'+pfad+'%');
-    if(r.error||!Number.isInteger(r.count))throw Error();
-    count=r.count;
+    count=await verwendung();
   }catch{if(aktuell())kToast('Bildverwendung konnte nicht geprüft werden. Bitte erneut versuchen.');return;}
-  if(!aktuell())return;
+  if(!aktuell()||!gleichesKonto())return;
   const M=svModal(`<h2>Bild im Pool</h2><div class="st-md"><img src="${stE(stUrl(pfad))}" alt=""><div>
     <label class="st-tl">Name</label><input class="st-in" id="stMdN" value="${stE(m.name||'')}" ${stKann()?'':'readonly'}>
     <label class="st-tl">Kategorien</label><div class="st-mf">${ST_POOL.map(([k,t])=>`<button type="button" class="${(m.tags||[]).includes(k)?'on':''}" data-mt="${k}" ${stKann()?'':'disabled'}>${t}</button>`).join('')}</div>
@@ -32049,13 +32057,23 @@ async function stMedienDetail(pfad,neu,quelle){
   const detail=M.querySelector('.st-md'),sp=detail.querySelector('#stMdS'),x=detail.querySelector('#stMdX');
   const offen=()=>detail.isConnected&&detail.closest('#overlay')?.classList.contains('open');
   async function schreiben(loeschen){
-    if(!offen()||!stKann()||sp.disabled)return;
+    if(!offen()||!berechtigt()||sp.disabled)return;
     const felder=detail.querySelectorAll('button,input');
     felder.forEach(f=>f.disabled=true);
     try{
       if(loeschen){
-        const datei=await SVB.sb.storage.from('studio').remove([pfad]);
+        const belegt=await verwendung();
+        if(!offen()||!berechtigt()||folge!==stDetailFolge)return;
+        if(belegt){
+          x.remove();
+          felder.forEach(f=>f.disabled=false);
+          detail.querySelector('.note').textContent='In '+belegt+' Folie'+(belegt===1?'':'n')+' verwendet';
+          kToast('Bild bleibt erhalten. Es wird inzwischen verwendet.');
+          return;
+        }
+        const datei=await client.storage.from('studio').remove([pfad]);
         if(datei.error)throw datei.error;
+        if(!berechtigt())return;
         const zeile=await SVB.sb.from('studio_medien').delete().eq('pfad',pfad);
         if(zeile.error)throw zeile.error;
       }else{
@@ -32068,6 +32086,7 @@ async function stMedienDetail(pfad,neu,quelle){
     }catch{
       if(!offen())return;
       felder.forEach(f=>f.disabled=false);
+      if(loeschen){x.classList.remove('sure');x.textContent='Aus dem Pool löschen';}
       kToast(loeschen?'Bild konnte nicht gelöscht werden. Bitte erneut versuchen.':'Änderungen konnten nicht gespeichert werden. Bitte erneut versuchen.');
     }
   }
