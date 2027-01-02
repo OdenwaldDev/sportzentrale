@@ -862,7 +862,7 @@ function sv60BackupHtml(all,s,team){
 
 /* ---------- Übergang aus der A-Jugend ---------- */
 function sv60Jahrgang(p){
-  const k=(SV4.ju&&SV4.ju.k||[]).find(x=>x.player_id===p.id||x.name===p.name);
+  const k=(typeof ju4Current==="function"&&ju4Current(SV4.ju)&&SV4.ju.k||[]).find(x=>x.player_id===p.id||x.name===p.name);
   if(k&&k.jahrgang)return {j:k.jahrgang,est:false};
   if(p.geb)return {j:+String(p.geb).slice(0,4),est:false};
   const a=p.alter!=null?p.alter:p.estAlter; if(a!=null)return {j:2026-a,est:true};

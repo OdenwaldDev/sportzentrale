@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1257', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1258', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -10171,15 +10171,48 @@ try{ const gp=document.getElementById('panel-gegner'); if(gp&&window.MutationObs
   d.innerHTML='Wozu? <b>Wer ist gerade in Form?</b> Die Besten des Spieltags je Liga. Karte antippen, Profil öffnen und mit 🔔 beobachten oder über „Zu Bedarf“ als Kandidat übernehmen. Die Auswahl basiert auf Toren (Torjägerlisten); Abwehrspieler fehlen deshalb oft.'; P.prepend(d); } }catch(e){} return r; }; }
 
 /* ---------- Eigene Jugend ---------- */
-const JU4={team:'A',open:null,busy:false};
-async function ju4Load(force){ if(!sv4Jugend()||JU4.busy)return; if(SV4.ju.loaded&&!force)return; JU4.busy=true;
-  try{ const [k,e]=await Promise.all([SVB.sb.from('jugend_kader').select('*').order('name').limit(400),SVB.sb.from('jugend_eintraege').select('*').order('datum',{ascending:false}).limit(3000)]);
-    if(k.error)throw k.error; if(e.error)throw e.error; SV4.ju={k:k.data||[],e:e.data||[],loaded:true}; }catch(x){ console.warn('Jugend',x); SV4.ju.loaded=true; }
-  JU4.busy=false; if(svCurTab()==='ejugend')ju4Render(); }
+const JU4={team:'A',open:null,busy:false,owner:null};
+function ju4Owner(){return sv4Jugend()?SVB?.user?.id||null:null;}
+function ju4Scope(){
+  const owner=ju4Owner();
+  if(owner!==JU4.owner){
+    Object.assign(JU4,{owner,team:'A',open:null,busy:false});
+    SV4.ju={k:[],e:[],loaded:false};
+    document.getElementById('panel-ejugend')?.replaceChildren();
+  }
+  return owner;
+}
+function ju4Current(cache){return cache===SV4.ju&&!!JU4.owner&&JU4.owner===ju4Owner();}
+async function ju4Load(force){
+  if(!ju4Scope()||JU4.busy||(SV4.ju.loaded&&!force))return;
+  const cache=SV4.ju;
+  JU4.busy=cache;
+  try{
+    const [k,e]=await Promise.all([SVB.sb.from('jugend_kader').select('*').order('name').limit(400),SVB.sb.from('jugend_eintraege').select('*').order('datum',{ascending:false}).limit(3000)]);
+    if(!ju4Current(cache))return;
+    if(k.error||e.error||!Array.isArray(k.data)||!Array.isArray(e.data))throw Error();
+    SV4.ju={k:k.data,e:e.data,loaded:true};
+  }catch{
+    if(!ju4Current(cache))return;
+    JU4.open=null;
+    SV4.ju={k:[],e:[],loaded:false,failed:true};
+  }finally{
+    ju4Scope();
+    if(JU4.busy===cache){
+      JU4.busy=false;
+      if(svCurTab()==='ejugend')ju4Render();
+    }
+  }
+}
 function ju4Render(){
   const P=document.getElementById('panel-ejugend'); if(!P)return;
-  if(!sv4Jugend()){ P.innerHTML='<div class="card"><div class="empty">Die eigene Jugend sehen Trainer, Kaderplanung, Vorstand und Jugendtrainer (Aufgabe „Jugend“).</div></div>'; return; }
-  if(!SV4.ju.loaded){ P.innerHTML='<div class="card"><div class="empty">Lade …</div></div>'; ju4Load(); return; }
+  if(!ju4Scope()){P.replaceChildren();return;}
+  if(SV4.ju.failed){
+    P.innerHTML='<div class="card"><p role="status">Jugendkader konnte nicht geladen werden.</p><button type="button" class="btn sm">Erneut versuchen</button></div>';
+    P.querySelector('button').onclick=()=>{SV4.ju.failed=false;ju4Render();};
+    return;
+  }
+  if(!SV4.ju.loaded){ P.innerHTML='<div class="card"><div class="empty" role="status">Lade …</div></div>'; ju4Load(); return; }
   const s=sv4S(), t=JU4.team, K=SV4.ju.k.filter(k=>k.team===t&&k.aktiv&&k.saison<=s).sort((a,b)=>(a.jahrgang||0)-(b.jahrgang||0)||a.name.localeCompare(b.name,'de'));
   const E=kid=>SV4.ju.e.filter(e=>e.kid===kid);
   const [a0,b0]=tm4Range(s);
@@ -10189,7 +10222,7 @@ function ju4Render(){
   const senior=K.filter(k=>k.jahrgang&&(2000+(+s.slice(0,2)))+1-k.jahrgang>=19);
   P.innerHTML=`<div class="card"><div class="kd4-lh"><div class="seg4">${[['A','A-Jugend (U19)'],['B','B-Jugend (U17)']].map(([k,l])=>`<button type="button" class="${t===k?'on':''}" data-jt="${k}">${l}</button>`).join('')}</div>
       <button class="btn sm" data-jadd>${SVI('plus')} Spieler</button></div>
-      <p class="note small">Statistik, Entwicklung und Einschätzungen der Jugendtrainer. Direkt in der App oder per Sprache. 🔒 Keine Kontaktdaten, keine Fotos. Sichtbar für Trainer, Kaderplanung, Vorstand und Jugendtrainer.</p>
+      <p class="note small">Intern · Keine Kontaktdaten oder Fotos eintragen.</p>
       ${senior.length&&t==='A'?`<div class="hint">${SVI('info')}<span><b>${senior.length}</b> werden zur Saison ${sv4SL(sv4SAdd(s,1))} Senioren: ${senior.map(k=>sv4Esc(k.name)).join(', ')} · im Kaderplan unter „Bedarfsanalyse“ als Option.</span></div>`:''}
       <div class="ju4l">${K.map(k=>{ const st=stat(k.id), pt=pot(k.id), last=E(k.id)[0]; return `<div class="ju4r${JU4.open===k.id?' on':''}"><button type="button" class="ju4h" data-jo="${k.id}"><b>${sv4Esc(k.name)}</b><span>${k.jahrgang||'?'} · ${sv4Esc(k.pos||'–')}</span>
           <span class="ju4s">${st.sp?`${st.sp} Sp. · ${st.t} T`:'–'}</span><span class="ju4p" title="Perspektive 1. Mannschaft">${pt?'★'.repeat(pt)+'☆'.repeat(5-pt):'<i>keine Einschätzung</i>'}</span><em>${last?sv4Ago(last.datum):''}</em></button>
@@ -10198,29 +10231,56 @@ function ju4Render(){
   P.querySelectorAll('[data-jt]').forEach(b=>b.onclick=()=>{ JU4.team=b.dataset.jt; JU4.open=null; ju4Render(); });
   P.querySelectorAll('[data-jo]').forEach(b=>b.onclick=()=>{ JU4.open=JU4.open===b.dataset.jo?null:b.dataset.jo; ju4Render(); });
   P.querySelector('[data-jadd]').onclick=()=>ju4Editor(null);
-  P.querySelectorAll('[data-jimp]').forEach(b=>b.onclick=async()=>{ const p=sv4P(b.dataset.jimp); const {data,error}=await SVB.sb.from('jugend_kader').insert({name:p.name,team:'A',pos:SV4_POS.includes(p.pos)?p.pos:null,saison:sv4S(),player_id:p.id,jahrgang:p.estAlter?(2000+(+sv4S().slice(0,2)))-p.estAlter:null}).select().single(); if(error)return kToast('⚠️ '+error.message); SV4.ju.k.push(data); kToast('✓ '+p.name+' übernommen'); ju4Render(); });
-  if(JU4.open)ju4Wire(P,SV4.ju.k.find(k=>k.id===JU4.open));
+  const stand=SV4.ju;
+  P.querySelectorAll('[data-jimp]').forEach(b=>b.onclick=async()=>{
+    if(!ju4Current(stand)||!b.isConnected||b.disabled)return;
+    const p=sv4P(b.dataset.jimp);
+    if(!p)return;
+    b.disabled=true;
+    try{
+      const {data,error}=await SVB.sb.from('jugend_kader').insert({name:p.name,team:t,pos:SV4_POS.includes(p.pos)?p.pos:null,saison:sv4S(),player_id:p.id,jahrgang:p.estAlter?(2000+(+sv4S().slice(0,2)))-p.estAlter:null}).select().single();
+      if(!ju4Current(stand))return;
+      if(error||!data)throw Error();
+      stand.k.push(data);
+      if(b.isConnected){kToast('✓ '+p.name+' übernommen');ju4Render();}
+    }catch{if(ju4Current(stand)&&b.isConnected)kToast('Übernahme nicht bestätigt. Bitte prüfen.');}
+    finally{b.disabled=false;}
+  });
+  if(JU4.open)ju4Wire(P,K.find(k=>k.id===JU4.open));
 }
 function ju4Detail(k){
   const L=SV4.ju.e.filter(e=>e.kid===k.id);
   return `<div class="ju4d"><div class="ju4f"><select id="j4a">${[['einschaetzung','Einschätzung'],['spiel','Spiel'],['statistik','Statistik (Zeitraum)'],['entwicklung','Entwicklung']].map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select>
       <input type="date" id="j4d" value="${sv4Today()}"><input type="number" id="j4s" min="0" max="60" placeholder="Spiele"><input type="number" id="j4t" min="0" max="100" placeholder="Tore">
       <span class="ju4pp" title="Perspektive 1. Mannschaft">${[1,2,3,4,5].map(n=>`<button type="button" data-jp="${n}">☆</button>`).join('')}</span>
-      <div class="r4sp w"><textarea id="j4x" maxlength="1500" placeholder="Einschätzung, Entwicklung, Stärken/Schwächen … (🎤 für Sprache)"></textarea><button type="button" class="btn sm ghost" id="j4mic">🎤</button></div>
+      <div class="r4sp w"><textarea id="j4x" maxlength="1500" placeholder="Stärken und Entwicklung …"></textarea><button type="button" class="btn sm ghost" id="j4mic">🎤</button></div>
       <div class="btnrow"><button class="btn sm" id="j4save">${SVI('check')} Eintragen</button><button class="btn sm ghost" id="j4ed">${SVI('sliders')} Stammdaten</button>${k.player_id&&sv4Can()?`<button class="btn sm ghost" id="j4up">⬆ Für die Erste vormerken</button>`:''}</div></div>
     <div class="ju4t">${L.map(e=>`<div class="ju4e"><b>${sv4D(e.datum)} · ${sv4Esc(({einschaetzung:'Einschätzung',spiel:'Spiel',statistik:'Statistik',entwicklung:'Entwicklung'})[e.art]||e.art)}</b><span>${sv4Esc(e.von_name||'')}${e.spiele!=null?` · ${e.spiele} Sp.`:''}${e.tore!=null?` · ${e.tore} T`:''}${e.potenzial?' · '+'★'.repeat(e.potenzial):''}</span>${e.text?`<p>${sv4Esc(e.text)}</p>`:''}</div>`).join('')||'<p class="note small">Noch keine Einträge.</p>'}</div></div>`;
 }
-function ju4Wire(P,k){ if(!k)return; let pot=null;
+function ju4Wire(P,k){ if(!k)return; let pot=null; const cache=SV4.ju;
   P.querySelectorAll('[data-jp]').forEach(b=>b.onclick=()=>{ pot=+b.dataset.jp; P.querySelectorAll('[data-jp]').forEach(x=>x.textContent=+x.dataset.jp<=pot?'★':'☆'); });
   sv4Mic(P.querySelector('#j4mic'),P.querySelector('#j4x'));
   P.querySelector('#j4save').onclick=async e=>{ const v=s=>P.querySelector(s).value.trim(); const row={kid:k.id,art:v('#j4a'),datum:v('#j4d')||sv4Today(),text:v('#j4x')||null,spiele:v('#j4s')?+v('#j4s'):null,tore:v('#j4t')?+v('#j4t'):null,potenzial:pot,von_name:(SVU.name||'').slice(0,60)};
-    if(!row.text&&row.spiele==null&&row.tore==null&&!pot)return kToast('Bitte etwas eintragen'); e.currentTarget.disabled=true;
-    const {data,error}=await SVB.sb.from('jugend_eintraege').insert(row).select().single(); if(error){ e.currentTarget.disabled=false; return kToast('⚠️ '+error.message); }
+    if(!row.text&&row.spiele==null&&row.tore==null&&!pot)return kToast('Bitte etwas eintragen'); const button=e.currentTarget;
+    if(!ju4Current(cache)||!button.isConnected||button.disabled)return;
+    button.disabled=true;
+    let data;
+    try{
+      const result=await SVB.sb.from('jugend_eintraege').insert(row).select().single();
+      if(result.error||!result.data)throw Error();
+      data=result.data;
+    }catch{
+      if(ju4Current(cache)&&button.isConnected)kToast('Eintrag nicht bestätigt. Bitte prüfen.');
+      return;
+    }finally{button.disabled=false;}
+    if(!ju4Current(cache))return;
+    if(!button.isConnected){cache.e.unshift(data);return;}
     SV4.ju.e.unshift(data); kToast('✓ Eingetragen'); ju4Render(); };
   P.querySelector('#j4ed').onclick=()=>ju4Editor(k);
   const up=P.querySelector('#j4up'); if(up)up.onclick=async()=>{ const s=sv4SAdd(sv4S(),1); try{ await sv4SSSet(k.player_id,s,{team:'1',zukunft:'hoch'}); kToast('⬆ '+k.name+' für '+sv4SL(s)+' in der Ersten vorgemerkt'); }catch(x){ kToast('⚠️ '+x.message); } };
 }
 function ju4Editor(k){
+  const cache=SV4.ju; if(!ju4Current(cache))return;
   const M=svModal(`<h2 style="margin:0 0 8px">${k?'Stammdaten':'Jugendspieler anlegen'}</h2><div class="editgrid">
       <div class="field"><label>Name</label><input id="j5n" maxlength="60" value="${sv4Esc(k?k.name:'')}"></div>
       <div class="field"><label>Mannschaft</label><select id="j5t"><option value="A"${(k?k.team:JU4.team)==='A'?' selected':''}>A-Jugend</option><option value="B"${(k?k.team:JU4.team)==='B'?' selected':''}>B-Jugend</option></select></div>
@@ -10229,11 +10289,12 @@ function ju4Editor(k){
     <p class="note small">Nur Name, Jahrgang und Position, keine Kontaktdaten, keine Fotos.</p>
     <div class="btnrow" style="margin-top:12px"><button class="btn" id="j5ok">${SVI('check')} Speichern</button>${k?`<button class="btn ghost" id="j5off">Nicht mehr aktiv</button>`:''}<button class="btn ghost" id="j5x">Abbrechen</button></div>`);
   M.querySelector('#j5x').onclick=()=>closeOverlay();
-  M.querySelector('#j5ok').onclick=async()=>{ const v=s=>M.querySelector(s).value.trim(); const row={name:v('#j5n'),team:v('#j5t'),jahrgang:v('#j5j')?+v('#j5j'):null,pos:v('#j5p')||null};
+  M.querySelector('#j5ok').onclick=async()=>{ if(!ju4Current(cache)||!M.isConnected)return; const v=s=>M.querySelector(s).value.trim(); const row={name:v('#j5n'),team:v('#j5t'),jahrgang:v('#j5j')?+v('#j5j'):null,pos:v('#j5p')||null};
     if(row.name.length<2)return kToast('Name fehlt');
     const r=k?await SVB.sb.from('jugend_kader').update(row).eq('id',k.id).select().single():await SVB.sb.from('jugend_kader').insert(Object.assign(row,{saison:sv4S()})).select().single();
+    if(!ju4Current(cache)||!M.isConnected)return;
     if(r.error)return kToast('⚠️ '+r.error.message); SV4.ju.k=SV4.ju.k.filter(x=>x.id!==r.data.id).concat([r.data]); JU4.team=r.data.team; JU4.open=r.data.id; closeOverlay(); ju4Render(); };
-  const off=M.querySelector('#j5off'); if(off)off.onclick=async()=>{ const {error}=await SVB.sb.from('jugend_kader').update({aktiv:false}).eq('id',k.id); if(error)return kToast('⚠️ '+error.message); k.aktiv=false; closeOverlay(); ju4Render(); };
+  const off=M.querySelector('#j5off'); if(off)off.onclick=async()=>{ if(!ju4Current(cache)||!off.isConnected)return; const {error}=await SVB.sb.from('jugend_kader').update({aktiv:false}).eq('id',k.id); if(!ju4Current(cache)||!off.isConnected)return; if(error)return kToast('⚠️ '+error.message); k.aktiv=false; closeOverlay(); ju4Render(); };
 }
 
 /* ---------- Übersicht je Rolle: Arbeitsabläufe statt Funktionen ---------- */
@@ -11774,7 +11835,7 @@ function sv60BackupHtml(all,s,team){
 
 /* ---------- Übergang aus der A-Jugend ---------- */
 function sv60Jahrgang(p){
-  const k=(SV4.ju&&SV4.ju.k||[]).find(x=>x.player_id===p.id||x.name===p.name);
+  const k=(typeof ju4Current==="function"&&ju4Current(SV4.ju)&&SV4.ju.k||[]).find(x=>x.player_id===p.id||x.name===p.name);
   if(k&&k.jahrgang)return {j:k.jahrgang,est:false};
   if(p.geb)return {j:+String(p.geb).slice(0,4),est:false};
   const a=p.alter!=null?p.alter:p.estAlter; if(a!=null)return {j:2026-a,est:true};
@@ -21402,6 +21463,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1258',v:'0.99.1258',datum:'2027-01-02',titel:'Eigene Jugend',kurz:'Kader',punkte:[{t:'Die Übernahme verwendet die gewählte Mannschaft. Bei Ladefehlern kannst du es erneut versuchen.'}]},
   {id:'0.99.1257',v:'0.99.1257',datum:'2027-01-02',titel:'Laufnachweise',kurz:'Run Club',punkte:[{t:'Nach dem Zurückgehen oder Kontowechsel öffnet sich kein verspätet geladenes Bild.'}]},
   {id:'0.99.1256',v:'0.99.1256',datum:'2027-01-02',titel:'Einweisung',kurz:'Fit-Inn',punkte:[{t:'Bei einer unterbrochenen Terminänderung kannst du deine Antwort prüfen. Erledigte Einweisungen bleiben ausgeblendet.'}]},
   {id:'0.99.1255',v:'0.99.1255',datum:'2027-01-02',titel:'Athletikkurs',kurz:'Fit-Inn',punkte:[{t:'Bei einer unterbrochenen Anmeldung kannst du deine Antwort prüfen. Der Kalenderlink erscheint erst bei bestätigtem Platz.'}]},

@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1258',v:'0.99.1258',datum:'2027-01-02',titel:'Eigene Jugend',kurz:'Kader',punkte:[{t:'Die Übernahme verwendet die gewählte Mannschaft. Bei Ladefehlern kannst du es erneut versuchen.'}]},
   {id:'0.99.1257',v:'0.99.1257',datum:'2027-01-02',titel:'Laufnachweise',kurz:'Run Club',punkte:[{t:'Nach dem Zurückgehen oder Kontowechsel öffnet sich kein verspätet geladenes Bild.'}]},
   {id:'0.99.1256',v:'0.99.1256',datum:'2027-01-02',titel:'Einweisung',kurz:'Fit-Inn',punkte:[{t:'Bei einer unterbrochenen Terminänderung kannst du deine Antwort prüfen. Erledigte Einweisungen bleiben ausgeblendet.'}]},
   {id:'0.99.1255',v:'0.99.1255',datum:'2027-01-02',titel:'Athletikkurs',kurz:'Fit-Inn',punkte:[{t:'Bei einer unterbrochenen Anmeldung kannst du deine Antwort prüfen. Der Kalenderlink erscheint erst bei bestätigtem Platz.'}]},
