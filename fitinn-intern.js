@@ -409,12 +409,13 @@ function fiUmfrage(d,kopf){
     feedback.textContent='Bitte öffne den Termin mit deinem aktuellen Konto erneut.';
   };
   for(const name of ['click','auxclick','contextmenu'])dialog.addEventListener(name,pruefeKonto,true);
-  let daten=fiEigeneTermine(d.teilnahme,d.terminwahl)||{}, pushAn=!fiPushPflicht();
+  let teilnahme=d.teilnahme;
+  let daten=fiEigeneTermine(teilnahme,d.terminwahl)||{}, pushAn=!fiPushPflicht();
   function zeichnen(fokus){
     if(!aktuell())return;
     if(!pushAn){ box.innerHTML=''; M.querySelector('[data-fi-fehlt]').textContent=''; return; }
     const kurs=daten.athletik;
-    M.querySelector('[data-fi-vorab]').hidden=!!(fiEingewiesen(d.teilnahme)&&kurs&&(!kurs.offen||kurs.dabei===false||kurs.verstanden&&kurs.dabei));
+    M.querySelector('[data-fi-vorab]').hidden=!!(fiEingewiesen(teilnahme)&&kurs&&(!kurs.offen||kurs.dabei===false||kurs.verstanden&&kurs.dabei));
     box.innerHTML=Object.entries(fiBenannt).sort(([a],[b])=>Number(!!daten[b]?.offen)-Number(!!daten[a]?.offen)).map(([art,name])=>{
       const e=daten[art];if(!e)return '';
       if(!e.offen)return '<details class="fi-vergangen"><summary>'+fiE(name)+' · '+(e.status==='abgesagt'?'abgesagt':'geschlossen')+'</summary><p>'+fiE(fiZeitAnzeige(e))+' · '+fiE(fiAntwortText(e,art))+'</p></details>';
@@ -469,7 +470,7 @@ function fiUmfrage(d,kopf){
     const beginn=Date.parse(daten[art]?.beginn);
     const passt=w=>Number.isFinite(beginn)&&Date.parse(w?.[art]?.beginn)===beginn&&w[art].dabei===dabei&&
       (!slot||w[art].slot===slot)&&w[art].status!=='abgesagt'&&
-      (art!=='athletik'||(dabei?w[art].verstanden===true&&['platz','warteliste'].includes(w[art].stand):w[art].stand==='nein'));
+      (dabei?(art!=='athletik'||w[art].verstanden===true)&&['platz','warteliste'].includes(w[art].stand):w[art].stand==='nein');
     box.querySelectorAll('button').forEach(x=>x.disabled=true);
     if(art==='athletik')box.querySelector('.fi-kalender')?.remove();
     feedback.textContent=nurLesen?'Antwort wird geprüft …':'Wird gespeichert …';
@@ -497,8 +498,15 @@ function fiUmfrage(d,kopf){
           return;
         }
         if(!stand?.ok||!stand.darf||!stand.terminwahl)throw Error('Teilnahme prüfen');
+        teilnahme=stand.teilnahme;
         w=stand.terminwahl;
         if(art==='athletik'&&(!w.athletik||!Number.isFinite(Date.parse(w.athletik.beginn))))throw Error('Kursstatus fehlt');
+        if(art==='einweisung'&&fiEingewiesen(stand.teilnahme)){
+          daten=fiEigeneTermine(stand.teilnahme,w);
+          feedback.textContent='Einweisung bereits erledigt.';
+          return;
+        }
+        if(art==='einweisung'&&!Number.isFinite(Date.parse(w.einweisung?.beginn)))throw Error('Einweisung fehlt');
         leseFehler=false;
         w=fiEigeneTermine(stand.teilnahme,w);
         daten=w;
@@ -509,14 +517,14 @@ function fiUmfrage(d,kopf){
         if(!passt(daten))throw Error('Antwort offen');
       }
       if(!aktuell()||fiJugend())return;
-      daten=fiEigeneTermine(d.teilnahme,w);
+      daten=fiEigeneTermine(teilnahme,w);
       feedback.textContent=art==='athletik'&&daten[art].stand==='warteliste'?'':('Gespeichert. '+fiAntwortText(daten[art],art));
     }catch{
       if(aktuell()&&!fiJugend()){
         feedback.textContent='Antwort nicht bestätigt. Bitte prüfe deine Auswahl erneut.';
         if(leseFehler){
           // Bis zur Rücklese ist weder der alte Platz noch die neue Antwort sicher.
-          if(art==='athletik')daten={...daten,athletik:{...daten.athletik,dabei:null,stand:'offen',fehlt:true,rang:null,verstanden:false}};
+          daten={...daten,[art]:{...daten[art],dabei:null,slot:null,stand:'offen',fehlt:true,rang:null,verstanden:false}};
           const b=document.createElement('button');
           b.type='button';
           b.className='btn ghost';

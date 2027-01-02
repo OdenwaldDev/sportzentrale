@@ -3,14 +3,14 @@
         if(!passt(daten))throw Error('Antwort offen');
       }
       if(!aktuell()||fiJugend())return;
-      daten=fiEigeneTermine(d.teilnahme,w);
+      daten=fiEigeneTermine(teilnahme,w);
       feedback.textContent=art==='athletik'&&daten[art].stand==='warteliste'?'':('Gespeichert. '+fiAntwortText(daten[art],art));
     }catch{
       if(aktuell()&&!fiJugend()){
         feedback.textContent='Antwort nicht bestätigt. Bitte prüfe deine Auswahl erneut.';
         if(leseFehler){
           // Bis zur Rücklese ist weder der alte Platz noch die neue Antwort sicher.
-          if(art==='athletik')daten={...daten,athletik:{...daten.athletik,dabei:null,stand:'offen',fehlt:true,rang:null,verstanden:false}};
+          daten={...daten,[art]:{...daten[art],dabei:null,slot:null,stand:'offen',fehlt:true,rang:null,verstanden:false}};
           const b=document.createElement('button');
           b.type='button';
           b.className='btn ghost';
