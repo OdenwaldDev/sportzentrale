@@ -270,15 +270,19 @@ async function ssLaden(neu){
   const job=Promise.resolve().then(async()=>{
    if(ssKonto()!==uid||SS.laedt!==job)return;
    const controller=SS.controller=new AbortController();
-   const rpc=SVB.sb.rpc('spielerstart_offen');
+   const gesperrt=r=>[401,403].includes(r?.status)||['42501','PGRST301','PGRST303'].includes(r?.error?.code??r?.code);
+   const entfernen=()=>{if(SS.uid===uid&&SS.laedt===job){SS.L=[];SS.am=0;ssHomeZeigen();ssZahlZeigen();}};
    let timer;
    try{
-    const {data,error}=await Promise.race([
+    const rpc=SVB.sb.rpc('spielerstart_offen');
+    const result=await Promise.race([
      typeof rpc.abortSignal==='function'?rpc.abortSignal(controller.signal):rpc,
      new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('Zeitüberschreitung'));},10000)})
     ]);
+    if(gesperrt(result))return entfernen();
+    const {data,error}=result;
     if(ssKonto()===uid&&SS.laedt===job&&!error&&Array.isArray(data)){SS.L=data;SS.am=Date.now()}
-   }finally{clearTimeout(timer)}
+   }catch(error){if(gesperrt(error))entfernen();else throw error}finally{clearTimeout(timer)}
   }).finally(()=>{if(SS.laedt===job){SS.laedt=null;SS.controller=null}});
   SS.laedt=job;
  }

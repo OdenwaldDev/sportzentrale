@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1267',v:'0.99.1267',datum:'2027-01-02',titel:'Spieleranfragen',kurz:'Leitung',punkte:[{t:'Wenn der Server den Zugriff verweigert, verschwinden offene Anfragen und ihr Zähler aus der Übersicht.'}]},
   {id:'0.99.1266',v:'0.99.1266',datum:'2027-01-02',titel:'GPS im Jugendbereich',kurz:'Run Club',punkte:[{t:'Wenn du während der Startprüfung die App wechselst, bleibt GPS bei der Rückkehr aus. Die Stoppuhr läuft weiter.'}]},
   {id:'0.99.1265',v:'0.99.1265',datum:'2027-01-02',titel:'Lauf bei gesperrtem Standort',kurz:'Run Club',punkte:[{t:'Wenn du GPS ausschaltest oder den Standortzugriff entziehst, pausiert dein Lauf. Deine bisherige Strecke bleibt erhalten.'}]},
   {id:'0.99.1264',v:'0.99.1264',datum:'2027-01-02',titel:'GPS im Jugendbereich',kurz:'Run Club',punkte:[{t:'Bei kurzem Signalverlust bleibt die Strecke im geöffneten Laufdialog erhalten. Die Messung läuft weiter, sobald GPS zurück ist.'}]},

@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1266', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1267', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21467,6 +21467,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1267',v:'0.99.1267',datum:'2027-01-02',titel:'Spieleranfragen',kurz:'Leitung',punkte:[{t:'Wenn der Server den Zugriff verweigert, verschwinden offene Anfragen und ihr Zähler aus der Übersicht.'}]},
   {id:'0.99.1266',v:'0.99.1266',datum:'2027-01-02',titel:'GPS im Jugendbereich',kurz:'Run Club',punkte:[{t:'Wenn du während der Startprüfung die App wechselst, bleibt GPS bei der Rückkehr aus. Die Stoppuhr läuft weiter.'}]},
   {id:'0.99.1265',v:'0.99.1265',datum:'2027-01-02',titel:'Lauf bei gesperrtem Standort',kurz:'Run Club',punkte:[{t:'Wenn du GPS ausschaltest oder den Standortzugriff entziehst, pausiert dein Lauf. Deine bisherige Strecke bleibt erhalten.'}]},
   {id:'0.99.1264',v:'0.99.1264',datum:'2027-01-02',titel:'GPS im Jugendbereich',kurz:'Run Club',punkte:[{t:'Bei kurzem Signalverlust bleibt die Strecke im geöffneten Laufdialog erhalten. Die Messung läuft weiter, sobald GPS zurück ist.'}]},
@@ -72275,15 +72276,19 @@ async function ssLaden(neu){
   const job=Promise.resolve().then(async()=>{
    if(ssKonto()!==uid||SS.laedt!==job)return;
    const controller=SS.controller=new AbortController();
-   const rpc=SVB.sb.rpc('spielerstart_offen');
+   const gesperrt=r=>[401,403].includes(r?.status)||['42501','PGRST301','PGRST303'].includes(r?.error?.code??r?.code);
+   const entfernen=()=>{if(SS.uid===uid&&SS.laedt===job){SS.L=[];SS.am=0;ssHomeZeigen();ssZahlZeigen();}};
    let timer;
    try{
-    const {data,error}=await Promise.race([
+    const rpc=SVB.sb.rpc('spielerstart_offen');
+    const result=await Promise.race([
      typeof rpc.abortSignal==='function'?rpc.abortSignal(controller.signal):rpc,
      new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('Zeitüberschreitung'));},10000)})
     ]);
+    if(gesperrt(result))return entfernen();
+    const {data,error}=result;
     if(ssKonto()===uid&&SS.laedt===job&&!error&&Array.isArray(data)){SS.L=data;SS.am=Date.now()}
-   }finally{clearTimeout(timer)}
+   }catch(error){if(gesperrt(error))entfernen();else throw error}finally{clearTimeout(timer)}
   }).finally(()=>{if(SS.laedt===job){SS.laedt=null;SS.controller=null}});
   SS.laedt=job;
  }
