@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1288', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1289', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21468,6 +21468,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1289',v:'0.99.1289',datum:'2027-01-02',titel:'Neuigkeiten ohne Netz',kurz:'Leitung',punkte:[{t:'Bei einer unterbrochenen Verbindung zählt die Vorschau nur die verfügbaren Hinweise der letzten sieben Tage.'}]},
   {id:'0.99.1288',v:'0.99.1288',datum:'2027-01-02',titel:'Kursabsagen erkennen',kurz:'Fit-Inn',punkte:[{t:'Bei einer Kursabsage verschwinden die Anmeldung und der Kalenderlink. Für geschlossene Termine ist keine Antwort mehr nötig.'}]},
   {id:'0.99.1287',v:'0.99.1287',datum:'2027-01-02',titel:'Frischer Puls nach der Rückkehr',kurz:'Training',punkte:[{t:'Nach dem Entsperren warten Run Club und Fit-Inn auf eine neue Messung deiner Uhr.'}]},
   {id:'0.99.1286',v:'0.99.1286',datum:'2027-01-02',titel:'Puls beim Krafttraining',kurz:'Fit-Inn',punkte:[{t:'Antwortet die Uhr 15 Sekunden lang nicht, siehst du den Signalverlust. Dein Training läuft weiter und die App fragt die Uhr erneut ab.'}]},
@@ -50602,8 +50603,16 @@ function hzNeuigkeiten(home,hello){
    }
    if(retryOnline){again=true;return}
    leer(false);
-   note.textContent='Neuigkeiten konnten nicht aktualisiert werden.';
-   moreAuto=false;more.hidden=false;more.textContent='Erneut versuchen';more.onclick=()=>load(!!cursor);
+   // Hinter dem Puffer ist das Alter unbekannt. Nach einem Netzfehler nur
+   // tatsächlich verfügbare Hinweise zählen und beim nächsten Abruf neu zählen.
+   const unvollstaendig=leitung&&Number(badge.textContent)>rows.length+(folgender?1:0);
+   if(unvollstaendig){
+    if(folgender){rows.push(folgender);list.append(button(folgender));folgender=null}
+    anzeigenAnzahl(rows.length);
+    planeAblauf();
+   }
+   note.textContent=unvollstaendig?'Nur gespeicherte Hinweise · Aktualisierung fehlgeschlagen.':'Neuigkeiten konnten nicht aktualisiert werden.';
+   moreAuto=false;more.hidden=false;more.textContent='Erneut versuchen';more.onclick=()=>load(!unvollstaendig&&!!cursor);
   }finally{
    busy=false;more.disabled=false;
    if(again&&valid()){again=false;refresh()}

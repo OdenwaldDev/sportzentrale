@@ -528,8 +528,16 @@ function hzNeuigkeiten(home,hello){
    }
    if(retryOnline){again=true;return}
    leer(false);
-   note.textContent='Neuigkeiten konnten nicht aktualisiert werden.';
-   moreAuto=false;more.hidden=false;more.textContent='Erneut versuchen';more.onclick=()=>load(!!cursor);
+   // Hinter dem Puffer ist das Alter unbekannt. Nach einem Netzfehler nur
+   // tatsächlich verfügbare Hinweise zählen und beim nächsten Abruf neu zählen.
+   const unvollstaendig=leitung&&Number(badge.textContent)>rows.length+(folgender?1:0);
+   if(unvollstaendig){
+    if(folgender){rows.push(folgender);list.append(button(folgender));folgender=null}
+    anzeigenAnzahl(rows.length);
+    planeAblauf();
+   }
+   note.textContent=unvollstaendig?'Nur gespeicherte Hinweise · Aktualisierung fehlgeschlagen.':'Neuigkeiten konnten nicht aktualisiert werden.';
+   moreAuto=false;more.hidden=false;more.textContent='Erneut versuchen';more.onclick=()=>load(!unvollstaendig&&!!cursor);
   }finally{
    busy=false;more.disabled=false;
    if(again&&valid()){again=false;refresh()}
