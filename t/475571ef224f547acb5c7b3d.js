@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1241',v:'0.99.1241',datum:'2027-01-02',titel:'Deine Termine',kurz:'Fit-Inn',punkte:[{t:'Ändert sich deine Teilnahme während der Antwortprüfung, blendet Fit-Inn die alten Termine aus.'}]},
   {id:'0.99.1240',v:'0.99.1240',datum:'2027-01-02',titel:'Uhr wiederfinden',kurz:'Run Club',punkte:[{t:'Die Pulssuche pausiert bei gesperrtem Bildschirm und läuft nach dem Entsperren weiter.'}]},
   {id:'0.99.1239',v:'0.99.1239',datum:'2027-01-02',titel:'Live-Puls',kurz:'Pump Club',punkte:[{t:'Beim Zurückkehren ins Training fragt die App deine Uhr sofort nach dem aktuellen Puls.'}]},
   {id:'0.99.1238',v:'0.99.1238',datum:'2027-01-02',titel:'Uhr einrichten',kurz:'Health',punkte:[{t:'Ist die Watch-App installiert, geht es direkt zur Trainingsauswahl. Auch wenn die Uhr gerade schläft.'}]},

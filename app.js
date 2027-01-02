@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1240', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1241', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21297,6 +21297,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1241',v:'0.99.1241',datum:'2027-01-02',titel:'Deine Termine',kurz:'Fit-Inn',punkte:[{t:'Ändert sich deine Teilnahme während der Antwortprüfung, blendet Fit-Inn die alten Termine aus.'}]},
   {id:'0.99.1240',v:'0.99.1240',datum:'2027-01-02',titel:'Uhr wiederfinden',kurz:'Run Club',punkte:[{t:'Die Pulssuche pausiert bei gesperrtem Bildschirm und läuft nach dem Entsperren weiter.'}]},
   {id:'0.99.1239',v:'0.99.1239',datum:'2027-01-02',titel:'Live-Puls',kurz:'Pump Club',punkte:[{t:'Beim Zurückkehren ins Training fragt die App deine Uhr sofort nach dem aktuellen Puls.'}]},
   {id:'0.99.1238',v:'0.99.1238',datum:'2027-01-02',titel:'Uhr einrichten',kurz:'Health',punkte:[{t:'Ist die Watch-App installiert, geht es direkt zur Trainingsauswahl. Auch wenn die Uhr gerade schläft.'}]},
@@ -64704,7 +64705,8 @@ function fiUmfrage(d,kopf){
     '<p data-fi-fehlt></p><p role="status" aria-live="polite" data-fi-feedback></p><button class="btn ghost" type="button" data-fi-schluss>Schließen</button></div>');
   const box=M.querySelector('[data-fi-antworten]'), feedback=M.querySelector('[data-fi-feedback]'), pbox=M.querySelector('[data-fi-pushbox]');
   const dialog=box.closest('[data-fi-wahl]'),owner=typeof SVU!=='undefined'&&SVU?.id;
-  const aktuell=()=>dialog.isConnected&&!!owner&&!window.__svbcOut&&owner===SVU?.id&&
+  let veraltet=false;
+  const aktuell=()=>!veraltet&&dialog.isConnected&&!!owner&&!window.__svbcOut&&owner===SVU?.id&&
     (!window.__SVBC_USER?.id||window.__SVBC_USER.id===owner)&&!fiJugend();
   // Auch native Linkaktionen abfangen, bevor der Browser einen Kalender öffnet.
   const pruefeKonto=ev=>{
@@ -64791,7 +64793,16 @@ function fiUmfrage(d,kopf){
         const stand=await terminRpc('fitinn_stand',{},5000);
         leseFehler=false;
         if(!aktuell()||fiJugend())return;
-        if(!stand?.ok||!stand.darf||!stand.teilnahme?.id||stand.teilnahme.id!==d.teilnahme?.id||!stand.terminwahl)throw Error('Teilnahme prüfen');
+        if(stand?.darf===false||stand?.ok&&(!stand.teilnahme?.id||stand.teilnahme.id!==d.teilnahme?.id)){
+          veraltet=true;
+          box.replaceChildren();pbox.replaceChildren();
+          for(const node of dialog.querySelectorAll('[data-fi-vorab],[data-fi-fehlt],.fi-mit'))node.hidden=true;
+          dialog.querySelector('h2').textContent='Fit-Inn';
+          feedback.textContent='Antwort nicht bestätigt. Bitte öffne Fit-Inn erneut.';
+          dialog.querySelector('[data-fi-schluss]').focus();
+          return;
+        }
+        if(!stand?.ok||!stand.darf||!stand.terminwahl)throw Error('Teilnahme prüfen');
         w=stand.terminwahl;
         w=fiEigeneTermine(stand.teilnahme,w);
         daten=w;

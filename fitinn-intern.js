@@ -398,7 +398,8 @@ function fiUmfrage(d,kopf){
     '<p data-fi-fehlt></p><p role="status" aria-live="polite" data-fi-feedback></p><button class="btn ghost" type="button" data-fi-schluss>Schließen</button></div>');
   const box=M.querySelector('[data-fi-antworten]'), feedback=M.querySelector('[data-fi-feedback]'), pbox=M.querySelector('[data-fi-pushbox]');
   const dialog=box.closest('[data-fi-wahl]'),owner=typeof SVU!=='undefined'&&SVU?.id;
-  const aktuell=()=>dialog.isConnected&&!!owner&&!window.__svbcOut&&owner===SVU?.id&&
+  let veraltet=false;
+  const aktuell=()=>!veraltet&&dialog.isConnected&&!!owner&&!window.__svbcOut&&owner===SVU?.id&&
     (!window.__SVBC_USER?.id||window.__SVBC_USER.id===owner)&&!fiJugend();
   // Auch native Linkaktionen abfangen, bevor der Browser einen Kalender öffnet.
   const pruefeKonto=ev=>{
@@ -485,7 +486,16 @@ function fiUmfrage(d,kopf){
         const stand=await terminRpc('fitinn_stand',{},5000);
         leseFehler=false;
         if(!aktuell()||fiJugend())return;
-        if(!stand?.ok||!stand.darf||!stand.teilnahme?.id||stand.teilnahme.id!==d.teilnahme?.id||!stand.terminwahl)throw Error('Teilnahme prüfen');
+        if(stand?.darf===false||stand?.ok&&(!stand.teilnahme?.id||stand.teilnahme.id!==d.teilnahme?.id)){
+          veraltet=true;
+          box.replaceChildren();pbox.replaceChildren();
+          for(const node of dialog.querySelectorAll('[data-fi-vorab],[data-fi-fehlt],.fi-mit'))node.hidden=true;
+          dialog.querySelector('h2').textContent='Fit-Inn';
+          feedback.textContent='Antwort nicht bestätigt. Bitte öffne Fit-Inn erneut.';
+          dialog.querySelector('[data-fi-schluss]').focus();
+          return;
+        }
+        if(!stand?.ok||!stand.darf||!stand.terminwahl)throw Error('Teilnahme prüfen');
         w=stand.terminwahl;
         w=fiEigeneTermine(stand.teilnahme,w);
         daten=w;
