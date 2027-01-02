@@ -315,7 +315,7 @@ function hzOrgaBanner(kinder,folge,A,B,D,fremd,orga){
           btn.querySelector('.hz-geb-heute')?.remove();
           const calendar=items.find(x=>x.id==='kalHome'&&orga(x));
           const birthday=HZ.k==='leitung'&&calendar?.dataset.birthdayFirst!=='0'&&calendar?.querySelector('.kal-fest summary span')?.textContent;
-          const next=!expanded&&calendar?.querySelector('[data-kal-neu]')?'Kalender nicht aktuell':birthday?'Geburtstage · '+birthday:calendar?.dataset.next;
+          const next=!expanded&&calendar?.querySelector('[data-kal-neu]')?'Kalender nicht aktuell':birthday?(calendar.dataset.firstBirthdays||'Geburtstage · '+birthday):calendar?.dataset.next;
           if(next){btn.dataset.hinweis=next;btn.setAttribute('aria-label',btn.textContent+' · '+next)}
           else{btn.dataset.hinweis='Zum Kalender';btn.setAttribute('aria-label',btn.textContent+' · Zum Kalender')}
           const today=Number(calendar?.dataset.birthdaysToday);

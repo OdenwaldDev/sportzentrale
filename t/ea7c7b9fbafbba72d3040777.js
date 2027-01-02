@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1272',v:'0.99.1272',datum:'2027-01-02',titel:'Geburtstage und Sitzungen',kurz:'Heute',punkte:[{t:'Mehrere Geburtstage am selben Tag siehst du als Anzahl. Öffne die Liste für alle Namen.'}]},
   {id:'0.99.1271',v:'0.99.1271',datum:'2027-01-02',titel:'Aufgaben und Termine',kurz:'Heute',punkte:[{t:'Jede offene Frage zählt einzeln. Wenn Fragen oder Termine nicht geladen werden, siehst du das schon vor dem Öffnen.'}]},
   {id:'0.99.1270',v:'0.99.1270',datum:'2027-01-02',titel:'Heute',kurz:'Leitung',punkte:[{t:'Neuigkeiten, Aufgaben und Termine stehen auch ohne Sportprofil oben auf deiner Startseite.'}]},
   {id:'0.99.1269',v:'0.99.1269',datum:'2027-01-02',titel:'Neuigkeiten',kurz:'Startseite',punkte:[{t:'Wenn deine Sitzung abläuft, verschwinden die Vorschau und die Anzahl ungelesener Nachrichten.'}]},
