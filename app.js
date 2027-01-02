@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1310', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1311', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21517,6 +21517,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1311',v:'0.99.1311',datum:'2027-01-02',titel:'Brasilien ’02',kurz:'Mörlini',punkte:[{t:'Die Nummer 11 trägt jetzt auch auf dem Rücken die richtige Nummer.'}]},
   {id:'0.99.1310',v:'0.99.1310',datum:'2027-01-02',titel:'Laufband und Uhr',kurz:'Run Club',punkte:[{t:'Wenn die Uhr deinen Lauf während der Fotoverarbeitung meldet, weist dich die App vor dem Speichern auf die Überschneidung hin.'}]},
   {id:'0.99.1309',v:'0.99.1309',datum:'2027-01-02',titel:'Läufe von der Uhr abgleichen',kurz:'Run Club',punkte:[{t:'Die Uhr meldet einen Lauf später? Auch Laufband-, GPX- und TCX-Einträge werden vor dem Import auf Überschneidungen geprüft.'}]},
   {id:'0.99.1308',v:'0.99.1308',datum:'2027-01-02',titel:'Papierkorb erneut laden',kurz:'Bildarchiv',punkte:[{t:'Bei einer Netzpause kannst du den Papierkorb erneut laden. Während du ein Bild zurückholst, bleibt Löschen gesperrt.'}]},
@@ -90254,7 +90255,7 @@ const P696Spiel = (() => {
   ];
   function unikatDruck(i){
     const media=window.Capacitor?.isNativePlatform?.()?'https://svbsc.kaderwerk.pro/':'';
-    return '<span class="ub-druck ub-serie ub-n'+i+'" style="--motiv:url('+media+'project696/media/696-u'+i+'.webp)" role="img" aria-label="Bomber · '+unikatSerie[i][1]+' · Unikat 1/1"><i aria-hidden="true"></i></span>';
+    return '<span class="ub-druck ub-serie ub-n'+i+'" style="--motiv:url('+media+'project696/media/696-u'+i+'.webp'+(Number(i)===10?'?v=1311':'')+')" role="img" aria-label="Bomber · '+unikatSerie[i][1]+' · Unikat 1/1"><i aria-hidden="true"></i></span>';
   }
   window.sv696Druck=key=>Object.hasOwn(SONDER,key)?heimdruck(key):'';
   // Kontoübergreifende Geräteanzeige, ohne lokale Besitz- oder Lesekopie.

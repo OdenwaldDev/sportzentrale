@@ -380,7 +380,7 @@
   ];
   function unikatDruck(i){
     const media=window.Capacitor?.isNativePlatform?.()?'https://svbsc.kaderwerk.pro/':'';
-    return '<span class="ub-druck ub-serie ub-n'+i+'" style="--motiv:url('+media+'project696/media/696-u'+i+'.webp)" role="img" aria-label="Bomber · '+unikatSerie[i][1]+' · Unikat 1/1"><i aria-hidden="true"></i></span>';
+    return '<span class="ub-druck ub-serie ub-n'+i+'" style="--motiv:url('+media+'project696/media/696-u'+i+'.webp'+(Number(i)===10?'?v=1311':'')+')" role="img" aria-label="Bomber · '+unikatSerie[i][1]+' · Unikat 1/1"><i aria-hidden="true"></i></span>';
   }
   window.sv696Druck=key=>Object.hasOwn(SONDER,key)?heimdruck(key):'';
   // Kontoübergreifende Geräteanzeige, ohne lokale Besitz- oder Lesekopie.
