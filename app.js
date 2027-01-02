@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1243', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1244', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21297,6 +21297,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1244',v:'0.99.1244',datum:'2027-01-02',titel:'Vereinsfinanzen',kurz:'Orga',punkte:[{t:'Posten planen und Excel-Export stehen auch auf kleinen Geräten nebeneinander.'}]},
   {id:'0.99.1243',v:'0.99.1243',datum:'2027-01-02',titel:'Mein Spieltag',kurz:'Orga',punkte:[{t:'Beim Kontowechsel bleiben Spieltagsaufgaben des vorherigen Kontos ausgeblendet.'}]},
   {id:'0.99.1242',v:'0.99.1242',datum:'2027-01-02',titel:'Spieleranfragen',kurz:'Leitung',punkte:[{t:'Nach einer Verbindungsstörung kann die Startseite offene Anfragen wieder abrufen.'}]},
   {id:'0.99.1241',v:'0.99.1241',datum:'2027-01-02',titel:'Deine Termine',kurz:'Fit-Inn',punkte:[{t:'Ändert sich deine Teilnahme während der Antwortprüfung, blendet Fit-Inn die alten Termine aus.'}]},
@@ -43815,7 +43816,9 @@ function fbOeffnen(check=false){
  dlg.innerHTML=`<style>
  dialog.fbDialog{padding-inline:clamp(12px,4vw,24px);background:#1b2221;color:#f1f5ef}
  dialog.fbDialog header{background:#1b2221;font:800 clamp(24px,6vw,32px)/1.1 Heim,system-ui}
- @media(max-width:350px){dialog.fbDialog header{font-size:21px}}
+ dialog.fbDialog header button{display:grid;place-items:center;min-width:44px;padding:0;border-radius:50%;background:#293331}
+ dialog.fbDialog :is(header,.fbActions) svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+ dialog.fbDialog header b{overflow-wrap:anywhere;min-width:0}
  dialog.fbDialog :is(button,summary,a,select,input):focus-visible{outline:3px solid #bbd9b4;outline-offset:2px}
  dialog.fbDialog .fbHead,dialog.fbDialog .fbPlanHead,dialog.fbDialog .fbSparen summary{
   padding:16px;border-radius:20px;margin:0;text-shadow:0 1px 5px #071010;background-color:#26312e;
@@ -43830,7 +43833,9 @@ function fbOeffnen(check=false){
  dialog.fbDialog .fbSparen summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}
  dialog.fbDialog .fbSparen summary::after{grid-column:2;grid-row:1/3;align-self:center}
  dialog.fbDialog .fbSparen summary small{display:flex;flex-wrap:wrap;gap:0 12px;color:#e3ebe9;font:500 14px/1.4 InterV,system-ui}
- dialog.fbDialog .fbActions button{flex:1 1 118px;padding:8px;font-size:14px;background:#34453e}
+ dialog.fbDialog .fbActions button{display:flex;align-items:center;justify-content:center;gap:7px;flex:1 1 auto;padding:10px;font-size:14px;background:#34453e}
+ dialog.fbDialog .fbActions [data-export]{flex:0 0 auto;background:transparent;color:#c7dfbb}
+ dialog.fbDialog .fbActions svg{width:18px;height:18px}
  dialog.fbDialog .fbCheck{background:#26312e;border:0;border-radius:16px;padding:4px 14px;margin:12px 0}
  dialog.fbDialog .fbCheck .fbPair{margin:0 0 12px}
  dialog.fbDialog .fbCheck summary{font-size:15px}
@@ -43840,7 +43845,7 @@ function fbOeffnen(check=false){
  dialog.fbDialog .fbOutlook div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px}
  dialog.fbDialog .fbOutlook dd{margin:0 0 0 auto;font-weight:700;white-space:nowrap}
  dialog.fbDialog .fbOutlook .fbShortfall{color:#ffbe87}
- </style><header><b>Vereinsfinanzen</b><button type="button">Schließen</button></header><main>Finanzdaten werden geladen …</main>`;
+ </style><header><b>Vereinsfinanzen</b><button type="button" aria-label="Schließen" title="Schließen"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><main>Finanzdaten werden geladen …</main>`;
  document.body.append(dlg);dlg.showModal();
  const main=dlg.querySelector('main'),esc=x=>svEsc(String(x??'')),money=n=>(n/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'}),date=t=>t.split('-').reverse().join('.');
  const rolle=()=>typeof SVR==='undefined'?null:SVR.role;
@@ -43962,7 +43967,7 @@ function fbOeffnen(check=false){
   <div class="fbPair"><div>Erwartete Eingänge<b>${money(sum(horizon.filter(r=>r.wert>0)))}</b></div><div>Ausgaben<b>${money(-sum(horizon.filter(r=>r.wert<0)))}</b></div></div></section>
   <details class="fbSparen" ${expanded?'open':''}><summary><span class="fbTitle">Rücklagen prüfen</span><small><span>${stand}</span><span>${frei!==null?money(frei)+' rechnerisch&nbsp;frei':ok?'Puffer fehlt':'Aktueller Kontostand fehlt'}</span></small></summary>
   <p>${frei!==null?'Nach erfassten Planausgaben und Puffer bleiben rechnerisch <b>'+money(frei)+'</b>.':ok?'Trage zuerst den geplanten Puffer ein.':'Für die Berechnung fehlt der heutige Kontostand.'}</p><p>Volksbank · Alle Jahre, ohne erwartete Einnahmen. Offene Serien für 36 Monate, ohne unsichere Posten. Fehlende Kosten und bereits verrechnete Beträge prüfen. Keine Überweisung.</p></details>
-  <div class="fbActions"><button data-new>Posten planen</button><button data-export>Excel exportieren</button></div><div role="status" data-info></div>
+  <div class="fbActions"><button data-new><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Posten planen</button><button data-export aria-label="Excel exportieren" title="Excel exportieren"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Excel</button></div><div role="status" data-info></div>
   ${ok&&reserve!==null?`<dl class="fbOutlook">
    <div><dt>Tiefster Stand im Plan</dt><dd>${money(low)}</dd></div>
    <div class="${low<reserve?'fbShortfall':''}"><dt>${low<reserve?'Puffer unterschritten um':'Abstand zum Puffer'}</dt><dd>${money(Math.abs(low-reserve))}</dd></div>
