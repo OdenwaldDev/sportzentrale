@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1314',v:'0.99.1314',datum:'2027-01-02',titel:'Jugendanfragen öffnen',kurz:'Freigaben',punkte:[{t:'Wenn die Teamrechte nicht rechtzeitig laden, bleibt die Anfrage ungelesen und du kannst sie erneut öffnen.'}]},
   {id:'0.99.1313',v:'0.99.1313',datum:'2027-01-02',titel:'Dein Kursplatz',kurz:'Fit-Inn',punkte:[{t:'Bei einer offenen Bestätigung prüft die App deinen Platz nach der Rückkehr automatisch, sobald du wieder online bist.'}]},
   {id:'0.99.1312',v:'0.99.1312',datum:'2027-01-02',titel:'Deine erste Nacht',kurz:'Health',punkte:[{t:'Schon die erste gemessene Nacht erscheint im Wochenverlauf. Fehlende Messungen bleiben als Lücken sichtbar.'}]},
   {id:'0.99.1311',v:'0.99.1311',datum:'2027-01-02',titel:'Brasilien ’02',kurz:'Mörlini',punkte:[{t:'Die Nummer 11 trägt jetzt auch auf dem Rücken die richtige Nummer.'}]},

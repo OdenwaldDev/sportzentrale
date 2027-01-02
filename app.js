@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1313', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1314', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -15723,12 +15723,15 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
       }
     }catch{}
   }
+  async function rechteNachladen(){
+    let limit;
+    try{await Promise.race([svrLoad(true),new Promise(resolve=>{limit=setTimeout(resolve,5000)})])}
+    catch{}finally{clearTimeout(limit)}
+  }
   if(M.every(m=>m.data?.typ==='spielerstart')){
     const rechtePassend=()=>typeof SVR==='undefined'||(SVR.loaded===true&&!SVR.inaktiv&&SVR.konto==='svbc-rechte-'+owner);
     if(!rechtePassend()){
-      let limit;
-      try{await Promise.race([svrLoad(true),new Promise(resolve=>{limit=setTimeout(resolve,5000)})])}
-      catch{}finally{clearTimeout(limit)}
+      await rechteNachladen();
       if(!aktuell()||!auswahlOffen())return;
       if(!rechtePassend()){kToast('Vereinsrechte konnten nicht geladen werden. Bitte erneut tippen.');return;}
     }
@@ -15755,7 +15758,7 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
   }
   if(M.every(m=>m.data?.typ==='jugendfreigabe')){
     const teamBereit=()=>SVR.loaded===true&&!SVR.inaktiv&&SVR.konto==='svbc-rechte-'+owner;
-    if(!teamBereit())try{await svrLoad(true)}catch{}
+    if(!teamBereit())await rechteNachladen();
     if(!aktuell()||!auswahlOffen())return;
     if(!teamBereit()){kToast('Teamrechte konnten nicht geladen werden. Bitte erneut tippen.');return;}
     if(!svDarf('team:b')||!svrTeams().some(t=>t.id==='b')){kToast('Für diese Mannschaft fehlt die Freigabe.');return;}
@@ -21517,6 +21520,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1314',v:'0.99.1314',datum:'2027-01-02',titel:'Jugendanfragen öffnen',kurz:'Freigaben',punkte:[{t:'Wenn die Teamrechte nicht rechtzeitig laden, bleibt die Anfrage ungelesen und du kannst sie erneut öffnen.'}]},
   {id:'0.99.1313',v:'0.99.1313',datum:'2027-01-02',titel:'Dein Kursplatz',kurz:'Fit-Inn',punkte:[{t:'Bei einer offenen Bestätigung prüft die App deinen Platz nach der Rückkehr automatisch, sobald du wieder online bist.'}]},
   {id:'0.99.1312',v:'0.99.1312',datum:'2027-01-02',titel:'Deine erste Nacht',kurz:'Health',punkte:[{t:'Schon die erste gemessene Nacht erscheint im Wochenverlauf. Fehlende Messungen bleiben als Lücken sichtbar.'}]},
   {id:'0.99.1311',v:'0.99.1311',datum:'2027-01-02',titel:'Brasilien ’02',kurz:'Mörlini',punkte:[{t:'Die Nummer 11 trägt jetzt auch auf dem Rücken die richtige Nummer.'}]},
