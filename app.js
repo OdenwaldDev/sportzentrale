@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1241', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1242', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21297,6 +21297,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1242',v:'0.99.1242',datum:'2027-01-02',titel:'Spieleranfragen',kurz:'Leitung',punkte:[{t:'Nach einer Verbindungsstörung kann die Startseite offene Anfragen wieder abrufen.'}]},
   {id:'0.99.1241',v:'0.99.1241',datum:'2027-01-02',titel:'Deine Termine',kurz:'Fit-Inn',punkte:[{t:'Ändert sich deine Teilnahme während der Antwortprüfung, blendet Fit-Inn die alten Termine aus.'}]},
   {id:'0.99.1240',v:'0.99.1240',datum:'2027-01-02',titel:'Uhr wiederfinden',kurz:'Run Club',punkte:[{t:'Die Pulssuche pausiert bei gesperrtem Bildschirm und läuft nach dem Entsperren weiter.'}]},
   {id:'0.99.1239',v:'0.99.1239',datum:'2027-01-02',titel:'Live-Puls',kurz:'Pump Club',punkte:[{t:'Beim Zurückkehren ins Training fragt die App deine Uhr sofort nach dem aktuellen Puls.'}]},
@@ -71978,16 +71979,25 @@ function ssKonto(){
 async function ssLaden(neu){
  const uid=ssKonto();
  if(!uid||SS.uid!==uid){
-  Object.assign(SS,{uid,L:[],am:0,laedt:null});
+  SS.controller?.abort();
+  Object.assign(SS,{uid,L:[],am:0,laedt:null,controller:null});
   ssHomeZeigen();ssZahlZeigen();
  }
  if(!uid||(!neu&&Date.now()-SS.am<20000))return SS.L;
  if(!SS.laedt){
   const job=Promise.resolve().then(async()=>{
    if(ssKonto()!==uid||SS.laedt!==job)return;
-   const {data,error}=await SVB.sb.rpc('spielerstart_offen');
-   if(ssKonto()===uid&&SS.laedt===job&&!error&&Array.isArray(data)){SS.L=data;SS.am=Date.now()}
-  }).finally(()=>{if(SS.laedt===job)SS.laedt=null});
+   const controller=SS.controller=new AbortController();
+   const rpc=SVB.sb.rpc('spielerstart_offen');
+   let timer;
+   try{
+    const {data,error}=await Promise.race([
+     typeof rpc.abortSignal==='function'?rpc.abortSignal(controller.signal):rpc,
+     new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('Zeitüberschreitung'));},10000)})
+    ]);
+    if(ssKonto()===uid&&SS.laedt===job&&!error&&Array.isArray(data)){SS.L=data;SS.am=Date.now()}
+   }finally{clearTimeout(timer)}
+  }).finally(()=>{if(SS.laedt===job){SS.laedt=null;SS.controller=null}});
   SS.laedt=job;
  }
  try{await SS.laedt}catch{}
@@ -72021,7 +72031,7 @@ function ssZahlZeigen(){
   document.querySelectorAll('a[data-spielerstart]').forEach(a => {
     const html = 'Spieleranfragen prüfen' + (n ? ` <span class="ss-zahl" data-ss-zahl>${n}</span>` : '');
     if(a.dataset.h !== html){ a.dataset.h = html; a.innerHTML = html; }
-    a.setAttribute('aria-label', n ? `Spieleranfragen prüfen, ${n} offen` : 'Spieleranfragen prüfen, keine offen');
+    a.setAttribute('aria-label', n ? `Spieleranfragen prüfen, ${n} offen` : SS.am&&SS.uid===ssKonto()?'Spieleranfragen prüfen, keine offen':'Spieleranfragen prüfen');
   });
 }
 async function ssAuffrischen(neu){ await ssLaden(neu); ssHomeZeigen(); ssZahlZeigen(); }

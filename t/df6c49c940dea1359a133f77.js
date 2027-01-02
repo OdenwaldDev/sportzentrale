@@ -260,16 +260,25 @@ function ssKonto(){
 async function ssLaden(neu){
  const uid=ssKonto();
  if(!uid||SS.uid!==uid){
-  Object.assign(SS,{uid,L:[],am:0,laedt:null});
+  SS.controller?.abort();
+  Object.assign(SS,{uid,L:[],am:0,laedt:null,controller:null});
   ssHomeZeigen();ssZahlZeigen();
  }
  if(!uid||(!neu&&Date.now()-SS.am<20000))return SS.L;
  if(!SS.laedt){
   const job=Promise.resolve().then(async()=>{
    if(ssKonto()!==uid||SS.laedt!==job)return;
-   const {data,error}=await SVB.sb.rpc('spielerstart_offen');
-   if(ssKonto()===uid&&SS.laedt===job&&!error&&Array.isArray(data)){SS.L=data;SS.am=Date.now()}
-  }).finally(()=>{if(SS.laedt===job)SS.laedt=null});
+   const controller=SS.controller=new AbortController();
+   const rpc=SVB.sb.rpc('spielerstart_offen');
+   let timer;
+   try{
+    const {data,error}=await Promise.race([
+     typeof rpc.abortSignal==='function'?rpc.abortSignal(controller.signal):rpc,
+     new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('Zeitüberschreitung'));},10000)})
+    ]);
+    if(ssKonto()===uid&&SS.laedt===job&&!error&&Array.isArray(data)){SS.L=data;SS.am=Date.now()}
+   }finally{clearTimeout(timer)}
+  }).finally(()=>{if(SS.laedt===job){SS.laedt=null;SS.controller=null}});
   SS.laedt=job;
  }
  try{await SS.laedt}catch{}
@@ -303,7 +312,7 @@ function ssZahlZeigen(){
   document.querySelectorAll('a[data-spielerstart]').forEach(a => {
     const html = 'Spieleranfragen prüfen' + (n ? ` <span class="ss-zahl" data-ss-zahl>${n}</span>` : '');
     if(a.dataset.h !== html){ a.dataset.h = html; a.innerHTML = html; }
-    a.setAttribute('aria-label', n ? `Spieleranfragen prüfen, ${n} offen` : 'Spieleranfragen prüfen, keine offen');
+    a.setAttribute('aria-label', n ? `Spieleranfragen prüfen, ${n} offen` : SS.am&&SS.uid===ssKonto()?'Spieleranfragen prüfen, keine offen':'Spieleranfragen prüfen');
   });
 }
 async function ssAuffrischen(neu){ await ssLaden(neu); ssHomeZeigen(); ssZahlZeigen(); }
