@@ -118,9 +118,9 @@ function hzBereiche(home,hello,plan){
   let row=hello.querySelector('.hz-bereiche');
   if(!uid||(!linked&&!view&&!fitness.length&&!minimal&&plan.k!=='spieler')){
     fitinnWeg();removeTabs();
-    // Bei der Kaderplanung steht Orga schon vor der ersten Antwort fest.
+    // Bei Leitung und Kaderplanung steht Orga schon vor der ersten Antwort fest.
     // Die zweite Registerkarte braucht weiterhin eine bestätigte Zuordnung.
-    if(uid&&!junior&&!window.__svbcOut&&plan.k==='planer'){
+    if(uid&&!junior&&!window.__svbcOut&&['planer','leitung'].includes(plan.k)){
       HZ.bereichUid=null;HZ.player=false;HZ.fbPreview=false;
       home.classList.remove('hz-player');home.dataset.bereich='orga';
     }else{HZ.bereichUid=null;delete home.dataset.bereich}

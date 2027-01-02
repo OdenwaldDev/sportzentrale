@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1269', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1270', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21467,6 +21467,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1270',v:'0.99.1270',datum:'2027-01-02',titel:'Heute',kurz:'Leitung',punkte:[{t:'Neuigkeiten, Aufgaben und Termine stehen auch ohne Sportprofil oben auf deiner Startseite.'}]},
   {id:'0.99.1269',v:'0.99.1269',datum:'2027-01-02',titel:'Neuigkeiten',kurz:'Startseite',punkte:[{t:'Wenn deine Sitzung abläuft, verschwinden die Vorschau und die Anzahl ungelesener Nachrichten.'}]},
   {id:'0.99.1268',v:'0.99.1268',datum:'2027-01-02',titel:'Spielerfreigabe',kurz:'Leitung',punkte:[{t:'Wenn deine Sitzung abläuft, schließt die Freigabeseite auch offene Anträge und Einladungslinks.'}]},
   {id:'0.99.1267',v:'0.99.1267',datum:'2027-01-02',titel:'Spieleranfragen',kurz:'Leitung',punkte:[{t:'Wenn der Server den Zugriff verweigert, verschwinden offene Anfragen und ihr Zähler aus der Übersicht.'}]},
@@ -50060,9 +50061,9 @@ function hzBereiche(home,hello,plan){
   let row=hello.querySelector('.hz-bereiche');
   if(!uid||(!linked&&!view&&!fitness.length&&!minimal&&plan.k!=='spieler')){
     fitinnWeg();removeTabs();
-    // Bei der Kaderplanung steht Orga schon vor der ersten Antwort fest.
+    // Bei Leitung und Kaderplanung steht Orga schon vor der ersten Antwort fest.
     // Die zweite Registerkarte braucht weiterhin eine bestätigte Zuordnung.
-    if(uid&&!junior&&!window.__svbcOut&&plan.k==='planer'){
+    if(uid&&!junior&&!window.__svbcOut&&['planer','leitung'].includes(plan.k)){
       HZ.bereichUid=null;HZ.player=false;HZ.fbPreview=false;
       home.classList.remove('hz-player');home.dataset.bereich='orga';
     }else{HZ.bereichUid=null;delete home.dataset.bereich}

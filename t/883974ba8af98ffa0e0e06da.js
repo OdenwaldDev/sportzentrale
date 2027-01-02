@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1270',v:'0.99.1270',datum:'2027-01-02',titel:'Heute',kurz:'Leitung',punkte:[{t:'Neuigkeiten, Aufgaben und Termine stehen auch ohne Sportprofil oben auf deiner Startseite.'}]},
   {id:'0.99.1269',v:'0.99.1269',datum:'2027-01-02',titel:'Neuigkeiten',kurz:'Startseite',punkte:[{t:'Wenn deine Sitzung abläuft, verschwinden die Vorschau und die Anzahl ungelesener Nachrichten.'}]},
   {id:'0.99.1268',v:'0.99.1268',datum:'2027-01-02',titel:'Spielerfreigabe',kurz:'Leitung',punkte:[{t:'Wenn deine Sitzung abläuft, schließt die Freigabeseite auch offene Anträge und Einladungslinks.'}]},
   {id:'0.99.1267',v:'0.99.1267',datum:'2027-01-02',titel:'Spieleranfragen',kurz:'Leitung',punkte:[{t:'Wenn der Server den Zugriff verweigert, verschwinden offene Anfragen und ihr Zähler aus der Übersicht.'}]},
