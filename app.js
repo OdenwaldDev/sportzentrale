@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1272', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1273', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21468,6 +21468,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1273',v:'0.99.1273',datum:'2027-01-02',titel:'Merchandise',kurz:'Kommunikation',punkte:[{t:'Du erkennst, ob noch kein Drop angelegt ist oder der Abruf fehlgeschlagen ist. Bei einem Fehler kannst du direkt neu laden.'}]},
   {id:'0.99.1272',v:'0.99.1272',datum:'2027-01-02',titel:'Geburtstage und Sitzungen',kurz:'Heute',punkte:[{t:'Mehrere Geburtstage am selben Tag siehst du als Anzahl. Öffne die Liste für alle Namen.'}]},
   {id:'0.99.1271',v:'0.99.1271',datum:'2027-01-02',titel:'Aufgaben und Termine',kurz:'Heute',punkte:[{t:'Jede offene Frage zählt einzeln. Wenn Fragen oder Termine nicht geladen werden, siehst du das schon vor dem Öffnen.'}]},
   {id:'0.99.1270',v:'0.99.1270',datum:'2027-01-02',titel:'Heute',kurz:'Leitung',punkte:[{t:'Neuigkeiten, Aufgaben und Termine stehen auch ohne Sportprofil oben auf deiner Startseite.'}]},
@@ -58151,25 +58152,51 @@ function drpPasst(t){ const q = DRP.q.trim().toLowerCase();
   if(!q) return true;
   return t.some(v => String(v.name || '').toLowerCase().includes(q) || String(v.nr) === q.replace(/^nr\.?\s*/, '') || String(v.ort || '').toLowerCase().includes(q)); }
 
+function drpKonto(){
+  const uid=typeof SVU!=='undefined'&&SVU?.id;
+  return uid&&!window.__svbcOut&&drpDarf()&&[window.SVBC?.user,window.SVBC?.profile,window.__SVBC_USER].every(x=>!x?.id||x.id===uid)?uid:null;
+}
+let drpStandNr=0;
+function drpWechsel(uid){
+  clearInterval(DRP.uhr);drpStandNr++;
+  Object.assign(DRP,{uid,drops:null,d:null,slug:null,q:'',st:'alle',fehler:'',geladen:0,versatz:0});
+}
 async function drpLaden(neu){
-  if(!DRP.drops || neu){ DRP.drops = await svtRpc('app_drops', {}); }
-  if(!DRP.slug || !DRP.drops.some(x => x.slug === DRP.slug)){ const of = DRP.drops.find(x => drpStand(x).k === 'offen'); DRP.slug = (of || DRP.drops[0] || {}).slug || null; }
-  if(DRP.drops[0] && DRP.drops[0].jetzt) DRP.versatz = new Date(DRP.drops[0].jetzt).getTime() - Date.now();
-  DRP.d = DRP.slug ? await svtRpc('shop_bo_vorbestellungen', { p_slug:DRP.slug }) : null;
-  DRP.geladen = Date.now(); }
+  const uid=drpKonto();
+  if(!uid||uid!==DRP.uid)drpWechsel(uid);
+  if(!uid)return false;
+  const nr=++drpStandNr,aktuell=()=>nr===drpStandNr&&uid===drpKonto();
+  try{
+    const drops=neu||!DRP.drops?await svtRpc('app_drops',{}):DRP.drops;
+    if(!aktuell())return false;
+    if(!Array.isArray(drops)||drops.some(x=>typeof x?.slug!=='string'||!x.slug))throw Error();
+    const slug=drops.some(x=>x.slug===DRP.slug)?DRP.slug:(drops.find(x=>drpStand(x).k==='offen')||drops[0])?.slug||null;
+    const d=slug?await svtRpc('shop_bo_vorbestellungen',{p_slug:slug}):null;
+    if(!aktuell())return false;
+    if(slug&&(!d?.drop||!Array.isArray(d.liste)))throw Error();
+    const stamp=Date.parse(drops[0]?.jetzt);
+    Object.assign(DRP,{drops,slug,d,geladen:Date.now(),versatz:Number.isFinite(stamp)?stamp-Date.now():0,fehler:''});
+  }catch{
+    if(!aktuell())return false;
+    Object.assign(DRP,{drops:null,d:null,geladen:Date.now(),fehler:'Drops konnten nicht geladen werden.'});
+  }
+  return true;
+}
 
 async function drpRender(B){
-  if(!drpDarf()){ B.innerHTML = '<div class="card"><div class="empty">Die Drops sehen Admins und wer den Shop betreut.</div></div>'; return; }
-  if(!DRP.d) B.innerHTML = '<div class="card"><div class="empty">Lade Drops …</div></div>';
-  try{ await drpLaden(!DRP.drops); DRP.fehler = ''; }catch(e){ DRP.fehler = (e && e.message) || String(e); }
+  const uid=drpKonto();
+  if(!uid||uid!==DRP.uid)drpWechsel(uid);
+  if(!uid){B.replaceChildren();return;}
+  if(!DRP.d) B.innerHTML = '<div class="drp-hinweis" role="status">Lade Drops …</div>';
+  if(!await drpLaden(!DRP.drops)||uid!==drpKonto())return;
   if(!drpAn() || !B.isConnected || !drpDarf()) return;
   drpZeichnen(B); drpUhr(B); }
 
 function drpZeichnen(B){
-  if(!drpDarf()){B.replaceChildren();return;}
-  if(DRP.fehler){ B.innerHTML = `<div class="card"><div class="empty">⚠️ ${svEsc(DRP.fehler)}</div><div class="btnrow"><button type="button" class="btn ghost" id="drpNochmal">Noch einmal laden</button></div></div>`;
+  if(!DRP.uid||DRP.uid!==drpKonto()){B.replaceChildren();return;}
+  if(DRP.fehler){ B.innerHTML = `<div class="drp-hinweis"><div role="status">${svEsc(DRP.fehler)}</div><button type="button" class="btn ghost" id="drpNochmal">Noch einmal laden</button></div>`;
     B.querySelector('#drpNochmal').onclick = () => { DRP.drops = null; drpRender(B); }; return; }
-  if(!DRP.d || !DRP.d.drop){ B.innerHTML = '<div class="card"><div class="empty">Noch kein Drop angelegt.</div></div>'; return; }
+  if(!DRP.d || !DRP.d.drop){ B.innerHTML = '<div class="drp-hinweis" role="status">Noch kein Drop angelegt.</div>'; return; }
   const D = DRP.d, dr = D.drop, S = drpStand(dr), Z = drpZaehlen(D), A = drpPersonen(D.liste).filter(drpPasst);
   const tab = (titel, R, n) => R.length ? `<div class="drp-gr"><h4>${titel} <span>${n}</span></h4><table class="drp-tab"><tbody>${R.map(([g, k]) => `<tr><th>${svEsc(g)}</th><td><span class="drp-bar" style="--w:${Math.max(6, Math.round(k / Math.max(1, ...R.map(x => x[1])) * 100))}%"></span><b>${k}</b></td></tr>`).join('')}</tbody><tfoot><tr><th>Summe</th><td><b>${n}</b></td></tr></tfoot></table></div>` : '';
   const zeile = t => { const v = t[0], st = t.every(x => x.status === 'storniert') ? 'storniert' : t.some(x => x.status === 'neu') ? 'neu' : 'bestaetigt',
@@ -58203,8 +58230,8 @@ function drpZeichnen(B){
   });
   const w = B.querySelector('#drpWahl'); if(w) w.onchange = () => { DRP.slug = w.value; DRP.d = null; DRP.q=''; DRP.st='alle'; drpRender(B); };
   B.querySelector('#drpNeu').onclick = () => { DRP.drops = null; drpRender(B); };
-  const k = B.querySelector('#drpKopie'); if(k) k.onclick = () => drpKopieren(drpLieferText(D));
-  const c = B.querySelector('#drpCsv'); if(c) c.onclick = () => drpCsv(D);
+  const k = B.querySelector('#drpKopie'); if(k) k.onclick = () => {if(DRP.uid===drpKonto()&&D===DRP.d)drpKopieren(drpLieferText(D));};
+  const c = B.querySelector('#drpCsv'); if(c) c.onclick = () => {if(DRP.uid===drpKonto()&&D===DRP.d)drpCsv(D);};
   const q = B.querySelector('#drpQ'); q.oninput = () => { DRP.q = q.value; const p = q.selectionStart; drpZeichnen(B); const n = B.querySelector('#drpQ'); n.focus(); try{ n.setSelectionRange(p, p); }catch(e){} };
   B.querySelectorAll('[data-drpst]').forEach(b => b.onclick = () => { DRP.st = b.dataset.drpst; drpZeichnen(B); B.querySelector('[data-drpst][aria-pressed=true]')?.focus({preventScroll:true}); });
   B.querySelectorAll('[data-drpa]').forEach(b => b.onclick = () => drpDetail(b.dataset.drpa, B)); }
@@ -58212,10 +58239,11 @@ function drpZeichnen(B){
 /* Restzeit läuft mit, alle zwei Minuten kommen neue Bestellungen dazu (nie während ein Fenster offen ist oder jemand tippt) */
 function drpUhr(B){ clearInterval(DRP.uhr);
   DRP.uhr = setInterval(() => {
+    if(DRP.uid!==drpKonto()){drpWechsel(null);B.replaceChildren();return;}
     if(!drpAn() || !B.isConnected || !drpDarf()){ if(!drpDarf())B.replaceChildren(); clearInterval(DRP.uhr); return; }
     const r = B.querySelector('#drpRest'); if(r && DRP.d && DRP.d.drop){ const S = drpStand(DRP.d.drop); if(S.rest) r.textContent = S.rest; const zb = B.querySelector('#drpZeitBalken'); if(zb){ const pz = drpFortschritt(DRP.d.drop); zb.style.width = pz + '%'; zb.parentElement.setAttribute('aria-valuenow', pz); } }
     if(Date.now() - DRP.geladen > 120000 && !document.hidden && !document.querySelector('#overlay.open') && document.activeElement?.id !== 'drpQ'){
-      DRP.geladen = Date.now(); drpLaden(true).then(() => { if(drpAn() && B.isConnected && !document.querySelector('#overlay.open')) drpZeichnen(B); }).catch(() => {}); }
+      DRP.geladen = Date.now(); drpLaden(true).then(ok => { if(ok && drpAn() && B.isConnected && !document.querySelector('#overlay.open')) drpZeichnen(B); }).catch(() => {}); }
   }, 20000); }
 
 async function drpKopieren(txt){
@@ -58235,6 +58263,8 @@ function drpCsv(D){ const z = v => '"' + String(v == null ? '' : v).replace(/"/g
 
 /* Einzelansicht: Adresse und Kontakt nur hier; Stand je Teil ändern, Storno nur mit Rückfrage im Fenster */
 function drpDetail(key, B){
+  const owner=drpKonto(),snapshot=DRP.d;
+  if(!owner||owner!==DRP.uid||!snapshot)return;
   const t = (DRP.d.liste || []).filter(v => drpPersonKey(v) === key).sort((a, b) => (a.nr || 0) - (b.nr || 0)); if(!t.length) return;
   const v = t[0];
   const M = svModal(`<div class="drp-sheet"><h2>${svEsc(v.name)}</h2><p class="msub">${t.filter(x => x.status !== 'storniert').length} ${t.filter(x => x.status !== 'storniert').length === 1 ? 'Teil' : 'Teile'} · zusammen <b>${drpEur(t.filter(x => x.status !== 'storniert').reduce((n, x) => n + drpPreis(x), 0))}</b> · zuerst bestellt ${svEsc(drpZeit(v.created_at))}</p>
@@ -58244,7 +58274,11 @@ function drpDetail(key, B){
       <div class="drp-chips">${['neu', 'bestaetigt', 'storniert'].map(s => `<button type="button" class="chip${x.status === s ? ' on' : ''}" data-drps="${s}" aria-pressed="${x.status === s}">${DRP_ST[s]}</button>`).join('')}</div></div>`).join('')}</div>
     ${t.length > 1 && t.some(x => x.status === 'neu') ? '<div class="btnrow"><button type="button" class="btn" id="drpAlleOk">Alle Teile bestätigen</button></div>' : ''}
     <p class="drp-frage" id="drpFrage" hidden></p></div>`);
-  const setzen = async (ids, s) => { try{ for(const id of ids) await svtRpc('shop_bo_vorbestellung_status', { p_id:id, p_status:s });
+  const setzen = async (ids, s) => { try{ for(const id of ids){
+       if(owner!==drpKonto()||snapshot!==DRP.d)return;
+       await svtRpc('shop_bo_vorbestellung_status', { p_id:id, p_status:s });
+      }
+      if(owner!==drpKonto()||snapshot!==DRP.d)return;
       ids.forEach(id => { const x = DRP.d.liste.find(y => y.id === id); if(x) x.status = s; });
       kToast(s === 'storniert' ? '✓ Storniert' : '✓ Gespeichert'); closeOverlay(); drpZeichnen(B); }
     catch(e){ kToast('⚠️ ' + ((e && e.message) || e)); } };
@@ -58277,7 +58311,7 @@ if(typeof svzInhalt === 'function'){ const _zi137 = svzInhalt; svzInhalt = async
 document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-drpgo]'); if(!b) return;
   e.preventDefault(); try{ closeOverlay(); }catch(x){} setTimeout(() => { if(typeof merOeffnen === 'function') merOeffnen('drops'); }, 60); });
 
-(function(){var s=document.createElement('style');s.textContent="/* Reiter „Drops“ (svm137.js) */\n.drp-kopf{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:flex-start;}\n.drp-kn{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}\n.drp-kn select{min-height:40px;border-radius:12px;padding:0 10px;}\n.drp-lauf{display:inline-block;padding:2px 9px;border-radius:999px;font-weight:700;font-size:12.5px;border:1px solid var(--line2);}\n.drp-lauf.drp-offen{background:rgba(34,197,94,.16);border-color:rgba(34,197,94,.5);}\n.drp-lauf.drp-bald{background:rgba(234,179,8,.14);border-color:rgba(234,179,8,.45);}\n.drp-lauf.drp-vorbei{background:rgba(148,163,196,.12);}\n.drp-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0 6px;}\n.drp-t{padding:12px 14px;border-radius:16px;border:1px solid var(--line2);background:rgba(148,163,196,.06);min-width:0;}\n.drp-t span{display:block;font-size:12.5px;color:var(--ink3);}\n.drp-t b{display:block;font-size:24px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums;}\n.drp-t small{display:block;font-size:12px;color:var(--ink3);margin-top:3px;line-height:1.35;}\n.drp-t.drp-warn{border-color:rgba(234,179,8,.55);}\n.drp-h{margin:18px 0 8px;font-size:15px;}\n.drp-grn{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;}\n.drp-gr h4{margin:0 0 6px;font-size:13px;color:var(--ink3);font-weight:700;}\n.drp-gr h4 span{float:right;font-variant-numeric:tabular-nums;}\n.drp-tab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;}\n.drp-tab th{text-align:left;width:64px;padding:5px 0;font-weight:700;}\n.drp-tab td{padding:5px 0;display:flex;align-items:center;gap:8px;}\n.drp-tab td b{min-width:28px;text-align:right;}\n.drp-bar{display:block;height:10px;border-radius:6px;background:var(--acc,#f59e0b);width:var(--w);max-width:calc(100% - 40px);}\n.drp-tab tfoot th,.drp-tab tfoot td{border-top:1px solid var(--line2);padding-top:7px;}\n.drp-tab tfoot td{justify-content:flex-end;}\n.drp-filter{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;}\n.drp-filter input{flex:1 1 200px;min-height:40px;border-radius:12px;padding:0 12px;}\n.drp-chips{display:flex;flex-wrap:wrap;gap:6px;}\n.drp-liste{display:flex;flex-direction:column;gap:6px;}\n.drp-z{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;border-radius:14px;border:1px solid var(--line2);background:rgba(148,163,196,.05);color:inherit;font:inherit;cursor:pointer;min-height:48px;}\n.drp-z:hover{background:rgba(148,163,196,.12);}\n.drp-z-k{flex:1 1 auto;min-width:0;}\n.drp-z-k b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}\n.drp-z-k small{display:block;color:var(--ink3);font-size:12px;}\n.drp-z-t{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;}\n.drp-z-t i{font-style:normal;font-weight:700;font-size:12.5px;padding:2px 8px;border-radius:8px;border:1px solid var(--line2);}\n.drp-z-t i.weg{text-decoration:line-through;opacity:.55;}\n.drp-st{font-size:12px;color:var(--ink3);min-width:74px;text-align:right;}\n.drp-z.drp-neu .drp-st{color:#eab308;font-weight:700;}\n.drp-z.drp-storniert{opacity:.6;}\n.drp-sheet .drp-adr{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:8px 0 14px;padding:12px;border-radius:14px;border:1px solid var(--line2);line-height:1.5;word-break:break-word;}\n.drp-teile{display:flex;flex-direction:column;gap:8px;}\n.drp-teil{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line2);}\n.drp-teil small{display:block;color:var(--ink3);font-size:12px;}\n.drp-frage{margin-top:12px;padding:10px 12px;border-radius:12px;border:1px solid rgba(239,68,68,.5);background:rgba(239,68,68,.08);}\n.drp-frage .btnrow{margin-top:8px;}\n.drp-txt{width:100%;font:13px/1.45 ui-monospace,monospace;}\n@media (max-width:560px){ .drp-z{flex-wrap:wrap;} .drp-z-t{justify-content:flex-start;} .drp-st{min-width:0;} }\n.drp-teil .chip.on{background:rgba(59,130,246,.16);border-color:rgba(59,130,246,.65);font-weight:800;}\n.drp-z-eur{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:84px;text-align:right}\n.drp-t.drp-gut{border-color:rgba(34,197,94,.5)}\n.drp-t small br{display:block}\n@media (max-width:560px){ .drp-z-eur{order:3;min-width:0} }\n\n.drp-ti{display:flex;align-items:center;gap:8px;}.drp-ti svg{width:20px;height:20px;flex:none;}\n.drp-zeit{height:6px;border-radius:999px;background:rgba(148,163,196,.2);margin-top:8px;overflow:hidden;max-width:360px;}\n.drp-zeit i{display:block;height:100%;border-radius:999px;background:var(--acc,#f59e0b);transition:width .6s ease-out;}\n.drp .btn svg,.drp-kn .btn svg,[data-drpgo] svg{width:1.1em;height:1.1em;vertical-align:-.15em;margin-right:.35em;}\n#panel-merch .drp-kopf>div{min-width:0;max-width:100%}\n#panel-merch .drp-kopf .drp-ti{white-space:normal;overflow-wrap:anywhere}\n#panel-merch .drp-sprung{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}\n#panel-merch .drp-sprung button{flex:1 1 110px}\n#panel-merch .drp-kopf .drp-kn select{flex:1 1 160px}\n#panel-merch .drp-kn #drpNeu{flex:1 0 auto}\n#panel-merch .drp-bar,#panel-merch .drp-zeit i{background:#bbd9b4}\n#panel-merch .drp-lauf.drp-offen{background:#34453e;color:#c7dfbb;border:0}\n#panel-merch .drp-grn{grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr))}\n#panel-merch .drp-tab td{box-sizing:border-box}\n#panel-merch .drp-z-k b{white-space:normal;overflow-wrap:anywhere}\n#panel-merch .drp-z-t{flex-wrap:wrap;min-width:0}\n#panel-merch .drp-z-t i{max-width:100%}\n#panel-merch .drp-chips{min-width:0}\n#panel-merch .drp-z{box-sizing:border-box}\n#panel-merch .drp-kopf .note{margin:5px 0}\n#panel-merch #drpKopie{background:#34453e!important;color:#f1f5ef!important}\n@media(max-width:560px){\n #panel-merch .drp-kn{width:100%}\n #panel-merch .drp-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}\n #panel-merch .drp-z-k{flex-basis:100%}\n}\n@media(prefers-reduced-motion:reduce){#panel-merch .drp-zeit i{transition:none}}\n";document.head.appendChild(s);})();
+(function(){var s=document.createElement('style');s.textContent="/* Reiter „Drops“ (svm137.js) */\n.drp-kopf{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:flex-start;}\n.drp-kn{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}\n.drp-kn select{min-height:40px;border-radius:12px;padding:0 10px;}\n.drp-lauf{display:inline-block;padding:2px 9px;border-radius:999px;font-weight:700;font-size:12.5px;border:1px solid var(--line2);}\n.drp-lauf.drp-offen{background:rgba(34,197,94,.16);border-color:rgba(34,197,94,.5);}\n.drp-lauf.drp-bald{background:rgba(234,179,8,.14);border-color:rgba(234,179,8,.45);}\n.drp-lauf.drp-vorbei{background:rgba(148,163,196,.12);}\n.drp-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0 6px;}\n.drp-t{padding:12px 14px;border-radius:16px;border:1px solid var(--line2);background:rgba(148,163,196,.06);min-width:0;}\n.drp-t span{display:block;font-size:12.5px;color:var(--ink3);}\n.drp-t b{display:block;font-size:24px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums;}\n.drp-t small{display:block;font-size:12px;color:var(--ink3);margin-top:3px;line-height:1.35;}\n.drp-t.drp-warn{border-color:rgba(234,179,8,.55);}\n.drp-h{margin:18px 0 8px;font-size:15px;}\n.drp-grn{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;}\n.drp-gr h4{margin:0 0 6px;font-size:13px;color:var(--ink3);font-weight:700;}\n.drp-gr h4 span{float:right;font-variant-numeric:tabular-nums;}\n.drp-tab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;}\n.drp-tab th{text-align:left;width:64px;padding:5px 0;font-weight:700;}\n.drp-tab td{padding:5px 0;display:flex;align-items:center;gap:8px;}\n.drp-tab td b{min-width:28px;text-align:right;}\n.drp-bar{display:block;height:10px;border-radius:6px;background:var(--acc,#f59e0b);width:var(--w);max-width:calc(100% - 40px);}\n.drp-tab tfoot th,.drp-tab tfoot td{border-top:1px solid var(--line2);padding-top:7px;}\n.drp-tab tfoot td{justify-content:flex-end;}\n.drp-filter{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;}\n.drp-filter input{flex:1 1 200px;min-height:40px;border-radius:12px;padding:0 12px;}\n.drp-chips{display:flex;flex-wrap:wrap;gap:6px;}\n.drp-liste{display:flex;flex-direction:column;gap:6px;}\n.drp-z{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;border-radius:14px;border:1px solid var(--line2);background:rgba(148,163,196,.05);color:inherit;font:inherit;cursor:pointer;min-height:48px;}\n.drp-z:hover{background:rgba(148,163,196,.12);}\n.drp-z-k{flex:1 1 auto;min-width:0;}\n.drp-z-k b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}\n.drp-z-k small{display:block;color:var(--ink3);font-size:12px;}\n.drp-z-t{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;}\n.drp-z-t i{font-style:normal;font-weight:700;font-size:12.5px;padding:2px 8px;border-radius:8px;border:1px solid var(--line2);}\n.drp-z-t i.weg{text-decoration:line-through;opacity:.55;}\n.drp-st{font-size:12px;color:var(--ink3);min-width:74px;text-align:right;}\n.drp-z.drp-neu .drp-st{color:#eab308;font-weight:700;}\n.drp-z.drp-storniert{opacity:.6;}\n.drp-sheet .drp-adr{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:8px 0 14px;padding:12px;border-radius:14px;border:1px solid var(--line2);line-height:1.5;word-break:break-word;}\n.drp-teile{display:flex;flex-direction:column;gap:8px;}\n.drp-teil{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line2);}\n.drp-teil small{display:block;color:var(--ink3);font-size:12px;}\n.drp-frage{margin-top:12px;padding:10px 12px;border-radius:12px;border:1px solid rgba(239,68,68,.5);background:rgba(239,68,68,.08);}\n.drp-frage .btnrow{margin-top:8px;}\n.drp-txt{width:100%;font:13px/1.45 ui-monospace,monospace;}\n@media (max-width:560px){ .drp-z{flex-wrap:wrap;} .drp-z-t{justify-content:flex-start;} .drp-st{min-width:0;} }\n.drp-teil .chip.on{background:rgba(59,130,246,.16);border-color:rgba(59,130,246,.65);font-weight:800;}\n.drp-z-eur{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:84px;text-align:right}\n.drp-t.drp-gut{border-color:rgba(34,197,94,.5)}\n.drp-t small br{display:block}\n@media (max-width:560px){ .drp-z-eur{order:3;min-width:0} }\n\n.drp-ti{display:flex;align-items:center;gap:8px;}.drp-ti svg{width:20px;height:20px;flex:none;}\n.drp-zeit{height:6px;border-radius:999px;background:rgba(148,163,196,.2);margin-top:8px;overflow:hidden;max-width:360px;}\n.drp-zeit i{display:block;height:100%;border-radius:999px;background:var(--acc,#f59e0b);transition:width .6s ease-out;}\n.drp .btn svg,.drp-kn .btn svg,[data-drpgo] svg{width:1.1em;height:1.1em;vertical-align:-.15em;margin-right:.35em;}\n#panel-merch .drp-kopf>div{min-width:0;max-width:100%}\n#panel-merch .drp-kopf .drp-ti{white-space:normal;overflow-wrap:anywhere}\n#panel-merch .drp-sprung{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}\n#panel-merch .drp-sprung button{flex:1 1 110px}\n#panel-merch .drp-kopf .drp-kn select{flex:1 1 160px}\n#panel-merch .drp-kn #drpNeu{flex:1 0 auto}\n#panel-merch .drp-bar,#panel-merch .drp-zeit i{background:#bbd9b4}\n#panel-merch .drp-lauf.drp-offen{background:#34453e;color:#c7dfbb;border:0}\n#panel-merch .drp-grn{grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr))}\n#panel-merch .drp-tab td{box-sizing:border-box}\n#panel-merch .drp-z-k b{white-space:normal;overflow-wrap:anywhere}\n#panel-merch .drp-z-t{flex-wrap:wrap;min-width:0}\n#panel-merch .drp-z-t i{max-width:100%}\n#panel-merch .drp-chips{min-width:0}\n#panel-merch .drp-z{box-sizing:border-box}\n#panel-merch .drp-kopf .note{margin:5px 0}\n#panel-merch #drpKopie{background:#34453e!important;color:#f1f5ef!important}\n@media(max-width:560px){\n #panel-merch .drp-kn{width:100%}\n #panel-merch .drp-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}\n #panel-merch .drp-z-k{flex-basis:100%}\n}\n@media(prefers-reduced-motion:reduce){#panel-merch .drp-zeit i{transition:none}}\n\n#panel-merch .drp-hinweis{\n color:#d5e2dc!important;\n background:#192220;\n padding:21px 13px;\n border-radius:13px;\n text-align:center;\n font:500 15px/1.45 InterV,system-ui,sans-serif;\n text-wrap:balance\n}\n#panel-merch .drp-hinweis button{display:block;margin:13px auto 0;min-height:44px}\n";document.head.appendChild(s);})();
 /* =====================================================================
    Sportzentrale 0.99.186 · Doppelpass: Fotos ohne Anschnitt, ziehen, Text weicht aus
    Albert, 03.12.2026: „Bilder niemals abschneiden.“ und „Fotos soll man ziehen können und Text dann dynamisch weichen.“
