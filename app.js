@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1289', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1290', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21468,6 +21468,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1290',v:'0.99.1290',datum:'2027-01-02',titel:'Sitzungen am neuen Tag',kurz:'Orga',punkte:[{t:'Die Sitzungskarte aktualisiert sich um Mitternacht oder beim nächsten Öffnen der App.'}]},
   {id:'0.99.1289',v:'0.99.1289',datum:'2027-01-02',titel:'Neuigkeiten ohne Netz',kurz:'Leitung',punkte:[{t:'Bei einer unterbrochenen Verbindung zählt die Vorschau nur die verfügbaren Hinweise der letzten sieben Tage.'}]},
   {id:'0.99.1288',v:'0.99.1288',datum:'2027-01-02',titel:'Kursabsagen erkennen',kurz:'Fit-Inn',punkte:[{t:'Bei einer Kursabsage verschwinden die Anmeldung und der Kalenderlink. Für geschlossene Termine ist keine Antwort mehr nötig.'}]},
   {id:'0.99.1287',v:'0.99.1287',datum:'2027-01-02',titel:'Frischer Puls nach der Rückkehr',kurz:'Training',punkte:[{t:'Nach dem Entsperren warten Run Club und Fit-Inn auf eine neue Messung deiner Uhr.'}]},
@@ -51721,6 +51722,8 @@ function szHeimKonto(){
     (typeof svRole!=='function'||svRole())?SVU.id:null;
 }
 function szHeimLeeren(){
+  if(SZ.heimTimer)clearTimeout(SZ.heimTimer);
+  SZ.heimTimer=null;SZ.heimTag=null;SZ.heimWartet=false;
   SZ.heimUid=null;SZ.heim=null;SZ.heimAm=0;SZ.heimAbruf=null;
   document.getElementById('szHome')?.remove();
 }
@@ -51728,12 +51731,40 @@ if(typeof SVB!=='undefined')SVB?.sb?.auth?.onAuthStateChange?.((event,session)=>
   if(SZ.dialog&&(event==='SIGNED_OUT'||(session?.user?.id&&session.user.id!==SZ.dialog.uid)))szDialogVerwerfen();
   if(event==='SIGNED_OUT'||(SZ.heimUid&&session?.user?.id&&session.user.id!==SZ.heimUid))szHeimLeeren();
 });
+function szHeimTagPruefen(){
+  if(!SZ.heimUid)return;
+  if(szHeimKonto()!==SZ.heimUid){szHeimLeeren();return}
+  if(SZ.heimTag===szHeute()){szHeimPlanen();return}
+  const uid=SZ.heimUid;
+  szHeimLeeren();
+  if(!document.hidden&&document.getElementById('panel-home')?.classList.contains('active'))void szHeim(true);
+  else SZ.heimWartet=uid;
+}
+function szHeimPlanen(){
+  if(SZ.heimTimer)clearTimeout(SZ.heimTimer);
+  if(!SZ.heimTag)return;
+  // Berliner Mitternacht fällt je nach Sommerzeit auf 22 oder 23 Uhr UTC.
+  let grenze=Date.parse(SZ.heimTag+'T22:00:00Z');
+  if(!Number.isFinite(grenze))return;
+  if(new Date(grenze).toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})===SZ.heimTag)grenze+=3600000;
+  SZ.heimTimer=setTimeout(szHeimTagPruefen,Math.max(1,grenze-Date.now()));
+}
+function szHeimZurueck(){
+  if(document.hidden)return;
+  if(SZ.heimWartet&&SZ.heimWartet!==szHeimKonto()){szHeimLeeren();return}
+  if(SZ.heimWartet&&document.getElementById('panel-home')?.classList.contains('active'))void szHeim(true);
+  else szHeimTagPruefen();
+}
+for(const name of ['pageshow','sv-native-resume','focus'])window.addEventListener?.(name,szHeimZurueck);
+window.addEventListener?.('sv-app-active',e=>{if(e.detail===true)szHeimZurueck()});
+document.addEventListener?.('visibilitychange',szHeimZurueck);
 async function szHeim(neu){
   const uid=szHeimKonto(),home=document.getElementById('panel-home');
-  if(!uid||uid!==SZ.heimUid)szHeimLeeren();
+  const tag=szHeute();
+  if(!uid||uid!==SZ.heimUid||tag!==SZ.heimTag)szHeimLeeren();
   if(!home||!uid)return;
-  SZ.heimUid=uid;
-  const aktuell=()=>SZ.heimUid===uid&&szHeimKonto()===uid&&document.getElementById('panel-home')===home;
+  SZ.heimUid=uid;SZ.heimTag=tag;SZ.heimWartet=false;szHeimPlanen();
+  const aktuell=()=>SZ.heimUid===uid&&SZ.heimTag===tag&&tag===szHeute()&&szHeimKonto()===uid&&document.getElementById('panel-home')===home;
   // Normale Aufrufe teilen die laufende Anfrage. Eine Aktualisierung ersetzt sie auch bei gleichem Konto.
   if(neu||(!SZ.heimAbruf&&(!SZ.heimAm||Date.now()-SZ.heimAm>120000))){
     const job=Promise.resolve().then(async()=>{
@@ -51759,6 +51790,7 @@ async function szHeim(neu){
     <div class="btnrow"><button type="button" class="btn" data-sz-h="${zu ? 'protokoll' : heute ? 'los' : 'agenda'}">${zu ? 'Protokoll lesen' : heute ? 'Sitzung starten' : 'Agenda öffnen'}</button>${zu ? '' : '<button type="button" class="btn ghost" data-sz-h="ein">Themen einreichen</button>'}</div>`;
   if(k.dataset.h !== html||k.dataset.sitzung!==String(x.id)){ k.dataset.h = html; k.dataset.sitzung=String(x.id); k.innerHTML = html;
     k.querySelectorAll('[data-sz-h]').forEach(b => b.onclick = async () => {
+      if(tag!==szHeute()){szHeimTagPruefen();return}
       if(!aktuell()||!k.isConnected||SZ.heim?.id!==x.id)return;
       const w = b.dataset.szH; if(await szOeffnen(x.id, w === 'protokoll' ? 'protokoll' : 'agenda')===false)return;
       if(!aktuell()||SZ.id!==x.id)return;

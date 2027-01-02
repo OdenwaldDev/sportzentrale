@@ -1646,6 +1646,8 @@ function szHeimKonto(){
     (typeof svRole!=='function'||svRole())?SVU.id:null;
 }
 function szHeimLeeren(){
+  if(SZ.heimTimer)clearTimeout(SZ.heimTimer);
+  SZ.heimTimer=null;SZ.heimTag=null;SZ.heimWartet=false;
   SZ.heimUid=null;SZ.heim=null;SZ.heimAm=0;SZ.heimAbruf=null;
   document.getElementById('szHome')?.remove();
 }
@@ -1653,12 +1655,40 @@ if(typeof SVB!=='undefined')SVB?.sb?.auth?.onAuthStateChange?.((event,session)=>
   if(SZ.dialog&&(event==='SIGNED_OUT'||(session?.user?.id&&session.user.id!==SZ.dialog.uid)))szDialogVerwerfen();
   if(event==='SIGNED_OUT'||(SZ.heimUid&&session?.user?.id&&session.user.id!==SZ.heimUid))szHeimLeeren();
 });
+function szHeimTagPruefen(){
+  if(!SZ.heimUid)return;
+  if(szHeimKonto()!==SZ.heimUid){szHeimLeeren();return}
+  if(SZ.heimTag===szHeute()){szHeimPlanen();return}
+  const uid=SZ.heimUid;
+  szHeimLeeren();
+  if(!document.hidden&&document.getElementById('panel-home')?.classList.contains('active'))void szHeim(true);
+  else SZ.heimWartet=uid;
+}
+function szHeimPlanen(){
+  if(SZ.heimTimer)clearTimeout(SZ.heimTimer);
+  if(!SZ.heimTag)return;
+  // Berliner Mitternacht fällt je nach Sommerzeit auf 22 oder 23 Uhr UTC.
+  let grenze=Date.parse(SZ.heimTag+'T22:00:00Z');
+  if(!Number.isFinite(grenze))return;
+  if(new Date(grenze).toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})===SZ.heimTag)grenze+=3600000;
+  SZ.heimTimer=setTimeout(szHeimTagPruefen,Math.max(1,grenze-Date.now()));
+}
+function szHeimZurueck(){
+  if(document.hidden)return;
+  if(SZ.heimWartet&&SZ.heimWartet!==szHeimKonto()){szHeimLeeren();return}
+  if(SZ.heimWartet&&document.getElementById('panel-home')?.classList.contains('active'))void szHeim(true);
+  else szHeimTagPruefen();
+}
+for(const name of ['pageshow','sv-native-resume','focus'])window.addEventListener?.(name,szHeimZurueck);
+window.addEventListener?.('sv-app-active',e=>{if(e.detail===true)szHeimZurueck()});
+document.addEventListener?.('visibilitychange',szHeimZurueck);
 async function szHeim(neu){
   const uid=szHeimKonto(),home=document.getElementById('panel-home');
-  if(!uid||uid!==SZ.heimUid)szHeimLeeren();
+  const tag=szHeute();
+  if(!uid||uid!==SZ.heimUid||tag!==SZ.heimTag)szHeimLeeren();
   if(!home||!uid)return;
-  SZ.heimUid=uid;
-  const aktuell=()=>SZ.heimUid===uid&&szHeimKonto()===uid&&document.getElementById('panel-home')===home;
+  SZ.heimUid=uid;SZ.heimTag=tag;SZ.heimWartet=false;szHeimPlanen();
+  const aktuell=()=>SZ.heimUid===uid&&SZ.heimTag===tag&&tag===szHeute()&&szHeimKonto()===uid&&document.getElementById('panel-home')===home;
   // Normale Aufrufe teilen die laufende Anfrage. Eine Aktualisierung ersetzt sie auch bei gleichem Konto.
   if(neu||(!SZ.heimAbruf&&(!SZ.heimAm||Date.now()-SZ.heimAm>120000))){
     const job=Promise.resolve().then(async()=>{
@@ -1684,6 +1714,7 @@ async function szHeim(neu){
     <div class="btnrow"><button type="button" class="btn" data-sz-h="${zu ? 'protokoll' : heute ? 'los' : 'agenda'}">${zu ? 'Protokoll lesen' : heute ? 'Sitzung starten' : 'Agenda öffnen'}</button>${zu ? '' : '<button type="button" class="btn ghost" data-sz-h="ein">Themen einreichen</button>'}</div>`;
   if(k.dataset.h !== html||k.dataset.sitzung!==String(x.id)){ k.dataset.h = html; k.dataset.sitzung=String(x.id); k.innerHTML = html;
     k.querySelectorAll('[data-sz-h]').forEach(b => b.onclick = async () => {
+      if(tag!==szHeute()){szHeimTagPruefen();return}
       if(!aktuell()||!k.isConnected||SZ.heim?.id!==x.id)return;
       const w = b.dataset.szH; if(await szOeffnen(x.id, w === 'protokoll' ? 'protokoll' : 'agenda')===false)return;
       if(!aktuell()||SZ.id!==x.id)return;

@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1290',v:'0.99.1290',datum:'2027-01-02',titel:'Sitzungen am neuen Tag',kurz:'Orga',punkte:[{t:'Die Sitzungskarte aktualisiert sich um Mitternacht oder beim nächsten Öffnen der App.'}]},
   {id:'0.99.1289',v:'0.99.1289',datum:'2027-01-02',titel:'Neuigkeiten ohne Netz',kurz:'Leitung',punkte:[{t:'Bei einer unterbrochenen Verbindung zählt die Vorschau nur die verfügbaren Hinweise der letzten sieben Tage.'}]},
   {id:'0.99.1288',v:'0.99.1288',datum:'2027-01-02',titel:'Kursabsagen erkennen',kurz:'Fit-Inn',punkte:[{t:'Bei einer Kursabsage verschwinden die Anmeldung und der Kalenderlink. Für geschlossene Termine ist keine Antwort mehr nötig.'}]},
   {id:'0.99.1287',v:'0.99.1287',datum:'2027-01-02',titel:'Frischer Puls nach der Rückkehr',kurz:'Training',punkte:[{t:'Nach dem Entsperren warten Run Club und Fit-Inn auf eine neue Messung deiner Uhr.'}]},
