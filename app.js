@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1304', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1305', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -8061,11 +8061,10 @@ function sc2ScoutBox(){
   const unread=sc2Offen(),visible=unread.slice(0,6),owner=SVU.id,F=[...SC2.follow].map(trP).filter(Boolean), J=SC2.jobs.slice(0,6);
   el.dataset.meldungen=JSON.stringify(unread.map(m=>m.id));
   sc2Ablauf(unread);
-  const last=pid=>SC2.meld.find(m=>m.user_id===owner&&m.player_id===pid&&m.art==='scout_update');
   el.innerHTML=`${unread.length?`<div class="card sc2meld"><div class="svc-h"><h3>${SVI('bell')} Neu für dich <span class="pill on">${unread.length}</span></h3>${visible.some(m=>!sc2Aufgabe(m))?'<button class="btn ghost sm" id="sc2Read" aria-label="Sichtbare Hinweise als gelesen markieren">Hinweise gelesen</button>':''}</div>
       ${visible.map(m=>`<button type="button" class="sc2m" data-m="${m.id}"><b>${svEsc(m.titel)}</b><span>${svEsc(m.text||'')}</span><small>${new Date(m.created_at).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small></button>`).join('')}</div>`:''}
     <div class="vrgrid"><div class="card"><div class="svc-h"><h3>${SVI('eye')} Beobachtet <small>${F.length}</small></h3></div>
-      ${F.length?F.map(p=>{ const m=last(p.id), c=p.cur||{}; return `<button type="button" class="sc2f" data-sc2open="${svEsc(p.id)}"><span class="tra-av">${avaHtml(p)}</span><span><b>${svEsc(p.name)}</b><span>${svEsc(m?m.text:(c.spiele!=null?`${c.tore||0} Tore in ${c.spiele} Spielen · ${c.club||p.club}`:p.club||''))}</span></span></button>`; }).join('')
+      ${F.length?F.map(p=>{ const c=p.cur||{}; return `<button type="button" class="sc2f" data-sc2open="${svEsc(p.id)}"><span class="tra-av">${avaHtml(p)}</span><span><b>${svEsc(p.name)}</b><span>${svEsc(c.spiele!=null?`${c.tore||0} Tore in ${c.spiele} Spielen · ${c.club||p.club||''}`:p.club||'')}</span></span></button>`; }).join('')
         :'<div class="note">Aktiviere die Glocke im Spielerprofil für Updates nach jedem Spieltag.</div>'}</div>
     <div class="card"><div class="svc-h"><h3>${SVI('search')} KI-Aufträge</h3><button class="btn sm" id="sc2New">${SVI('plus')} Neuer Auftrag</button></div>
       ${J.length?J.map(j=>`<button type="button" class="sc2j s-${j.status}" data-job="${j.id}"><b>${svEsc(j.titel||'Auftrag')}</b><span>${{wartet:'Wartet',laeuft:'Läuft',fertig:'Fertig',fehler:'Fehler · '+svEsc(j.fehler||'Fehler')}[j.status]} · ${new Date(j.created_at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}</span></button>`).join('')
@@ -21518,6 +21517,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1305',v:'0.99.1305',datum:'2027-01-02',titel:'Beobachtungsliste',kurz:'Scouting',punkte:[{t:'Spielberichte findest du unter „Neu für dich“. Bei beobachteten Spielern siehst du Verein oder Saisonwerte.'}]},
   {id:'0.99.1304',v:'0.99.1304',datum:'2027-01-02',titel:'Aktuelle Hinweise',kurz:'Leitung',punkte:[{t:'Beim Zurückkehren verschwinden Scouting-Hinweise nach sieben Tagen auch ohne Netz aus der Übersicht.'}]},
   {id:'0.99.1303',v:'0.99.1303',datum:'2027-01-02',titel:'Spielerfreigabe beim Start',kurz:'Anfragen',punkte:[{t:'Beim Öffnen einer Anfrage wartet die App auf deine Vereinsrechte. Fehlen sie, bleibt die Meldung ungelesen.'}]},
   {id:'0.99.1302',v:'0.99.1302',datum:'2027-01-02',titel:'Kursplatz nach Netzpause',kurz:'Fit-Inn',punkte:[{t:'Bei Netzrückkehr prüft Fit-Inn deine offene Antwort im sichtbaren Terminfenster automatisch.'}]},

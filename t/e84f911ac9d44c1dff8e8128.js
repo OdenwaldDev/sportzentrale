@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1305',v:'0.99.1305',datum:'2027-01-02',titel:'Beobachtungsliste',kurz:'Scouting',punkte:[{t:'Spielberichte findest du unter „Neu für dich“. Bei beobachteten Spielern siehst du Verein oder Saisonwerte.'}]},
   {id:'0.99.1304',v:'0.99.1304',datum:'2027-01-02',titel:'Aktuelle Hinweise',kurz:'Leitung',punkte:[{t:'Beim Zurückkehren verschwinden Scouting-Hinweise nach sieben Tagen auch ohne Netz aus der Übersicht.'}]},
   {id:'0.99.1303',v:'0.99.1303',datum:'2027-01-02',titel:'Spielerfreigabe beim Start',kurz:'Anfragen',punkte:[{t:'Beim Öffnen einer Anfrage wartet die App auf deine Vereinsrechte. Fehlen sie, bleibt die Meldung ungelesen.'}]},
   {id:'0.99.1302',v:'0.99.1302',datum:'2027-01-02',titel:'Kursplatz nach Netzpause',kurz:'Fit-Inn',punkte:[{t:'Bei Netzrückkehr prüft Fit-Inn deine offene Antwort im sichtbaren Terminfenster automatisch.'}]},
