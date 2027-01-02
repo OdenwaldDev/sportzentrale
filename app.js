@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1252', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1253', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -8054,7 +8054,7 @@ function sc2ScoutBox(){
     const m=visible.find(y=>String(y.id)===x.dataset.m);
     if(!sc2Offen().includes(m)){sc2ScoutBox();return}
     if(!m)return;
-    if(m.data?.job)sc2JobView(m.data.job);
+    if(m.data?.job)return sc2JobView(m.data.job);
     else if(m.player_id&&m.art==='scout_update')openModal(m.player_id);
     else return typeof svMeldungZeigen==='function'&&svMeldungZeigen([m.id]);
     void sc2Quittieren(owner,[m]);
@@ -8077,48 +8077,104 @@ function sc2HomeCard(){
 }
 
 /* ---------- KI-Aufträge ---------- */
+async function sc2JobAntwort(query){
+  const controller=new AbortController();
+  let timer;
+  try{
+    return await Promise.race([
+      typeof query.abortSignal==='function'?query.abortSignal(controller.signal):query,
+      new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('Zeitüberschreitung'))},15000)})
+    ]);
+  }finally{clearTimeout(timer)}
+}
 async function sc2JobStart(o){
-  const {data:id,error}=await SVB.sb.rpc('scout_job_neu',{p_art:o.art,p_player:o.player_id||null,p_pos:o.pos||null,p_saison:o.saison||null,p_frage:o.frage||null});
-  if(error)throw new Error(error.message);
-  SVB.sb.functions.invoke('scout-auftrag',{body:{job:id}}).then(()=>setTimeout(()=>sc2Load(true),1500)).catch(()=>{});
-  kToast('🔎 Auftrag läuft: du bekommst eine Meldung, sobald der Bericht fertig ist'); await sc2Load(true); return id;
+  const owner=SVU?.id;
+  if(!owner||!canScout())return;
+  const {data:id,error}=await sc2JobAntwort(SVB.sb.rpc('scout_job_neu',{p_art:o.art,p_player:o.player_id||null,p_pos:o.pos||null,p_saison:o.saison||null,p_frage:o.frage||null}));
+  if(owner!==SVU?.id||!canScout())return;
+  if(error||!id)throw Error('Auftrag nicht bestätigt. Bitte prüfe die Auftragsliste.');
+  SVB.sb.functions.invoke('scout-auftrag',{body:{job:id}}).then(()=>setTimeout(()=>{if(owner===SVU?.id&&canScout())sc2Load(true)},1500)).catch(()=>{});
+  kToast('Auftrag gespeichert. Wir melden uns, wenn der Bericht fertig ist.'); void sc2Load(true); return id;
 }
 function sc2JobNew(pre){
-  const P=pre||{};
-  svModal(`<div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('search')}</div><div><h2 style="margin:0">KI-Scouting-Auftrag</h2><div class="msub">Läuft im Hintergrund: Meldung, sobald fertig</div></div></div>
-    <div class="trtabs" id="sc2Art"><button class="${P.pos?'':'on'}" data-a="spieler">Einen Spieler scouten</button><button class="${P.pos?'on':''}" data-a="position">Position besetzen</button></div>
+  const owner=SVU?.id,P=pre||{};
+  if(!owner||!canScout())return;
+  svModal(`<div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('search')}</div><div><h2 style="margin:0">Neuer Auftrag</h2></div></div>
+    <div class="trtabs" id="sc2Art"><button class="${P.pos?'':'on'}" data-a="spieler">Spieler</button><button class="${P.pos?'on':''}" data-a="position">Position</button></div>
     <div id="sc2Form"></div>`);
   let art=P.pos?'position':'spieler', sel=P.player_id||null;
-  const draw=()=>{ const F=document.getElementById('sc2Form'); if(!F)return;
-    if(art==='spieler'){ F.innerHTML=`<input class="search" id="sc2Q" placeholder="Spieler suchen (Name oder Verein) …" autocomplete="off"><div class="sc2pick" id="sc2Pick"></div>
-      <div class="field"><label>Worauf besonders achten? (optional)</label><input id="sc2Fr" maxlength="300" placeholder="z.B. Passt er als Linksfuß in unsere Viererkette?"></div>
+  const F=document.getElementById('sc2Form'),tabs=document.getElementById('sc2Art');
+  const current=()=>owner===SVU?.id&&canScout()&&F.isConnected&&tabs.isConnected;
+  let busy=false;
+  async function submit(options){
+    if(busy||!current())return;
+    if(options.art==='spieler'&&!players.some(p=>p.id===sel&&!p.own&&svScoutInScope(p)))return;
+    busy=true;
+    const controls=[...tabs.querySelectorAll('button'),...F.querySelectorAll('input,button:not(:disabled)')];
+    controls.forEach(b=>b.disabled=true);
+    F.setAttribute('aria-busy','true');
+    try{
+      await sc2JobStart({...options,frage:F.querySelector('#sc2Fr').value.trim()});
+      if(current())closeOverlay();
+    }catch{
+      if(current())kToast('Auftrag nicht bestätigt. Bitte prüfe die Auftragsliste.');
+    }finally{
+      busy=false;F.removeAttribute('aria-busy');
+      if(current())controls.forEach(b=>b.disabled=false);
+    }
+  }
+  const draw=()=>{ if(!current()||busy)return;
+    if(art==='spieler'){ F.innerHTML=`<input class="search" id="sc2Q" aria-label="Spieler suchen" placeholder="Name oder Verein" autocomplete="off"><div class="sc2pick" id="sc2Pick"></div>
+      <div class="field"><label for="sc2Fr">Schwerpunkt (optional)</label><input id="sc2Fr" maxlength="300" placeholder="z. B. Spielaufbau"></div>
       <div class="btnrow sbact"><button class="btn" id="sc2Go" disabled>Bericht erstellen</button></div>`;
-      const list=q=>{ const n=TRC.N?TRC.N(q):String(q).toLowerCase(); const L=players.filter(p=>svScoutInScope(p)&&!p.own&&(!n||(TRC.N?TRC.N(p.name+' '+(p.club||'')):(p.name+' '+p.club).toLowerCase()).includes(n))).slice(0,8);
-        document.getElementById('sc2Pick').innerHTML=L.map(p=>`<button type="button" class="${sel===p.id?'on':''}" data-pp="${svEsc(p.id)}"><b>${svEsc(p.name)}</b><small>${svEsc((p.cur&&p.cur.club)||p.club||'')} · ${svEsc(sc2PN(p))}</small></button>`).join('')||'<div class="note">Kein Treffer.</div>';
-        document.querySelectorAll('#sc2Pick [data-pp]').forEach(b=>b.onclick=()=>{ sel=b.dataset.pp; document.getElementById('sc2Go').disabled=false; list(document.getElementById('sc2Q').value); }); };
-      const q=document.getElementById('sc2Q'); if(sel){ const p=trP(sel); q.value=p?p.name:''; document.getElementById('sc2Go').disabled=false; } list(q.value); q.oninput=()=>list(q.value);
-      document.getElementById('sc2Go').onclick=async()=>{ try{ await sc2JobStart({art:'spieler',player_id:sel,frage:document.getElementById('sc2Fr').value.trim()}); closeOverlay(); }catch(e){ kToast('⚠️ '+e.message); } };
+      const list=q=>{ if(!current()||busy)return; const n=TRC.N?TRC.N(q):String(q).toLowerCase(); const L=players.filter(p=>svScoutInScope(p)&&!p.own&&(!n||(TRC.N?TRC.N(p.name+' '+(p.club||'')):(p.name+' '+p.club).toLowerCase()).includes(n))).slice(0,8);
+        document.getElementById('sc2Pick').innerHTML=L.map(p=>`<button type="button" aria-pressed="${sel===p.id}" class="${sel===p.id?'on':''}" data-pp="${svEsc(p.id)}"><b>${svEsc(p.name)}</b><small>${svEsc((p.cur&&p.cur.club)||p.club||'')} · ${svEsc(sc2PN(p))}</small></button>`).join('')||'<div class="note">Kein Treffer.</div>';
+        document.querySelectorAll('#sc2Pick [data-pp]').forEach(b=>b.onclick=()=>{ if(!current()||busy)return;
+          sel=b.dataset.pp;F.querySelector('#sc2Go').disabled=false;
+          F.querySelectorAll('[data-pp]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',String(x===b))}); }); };
+      const q=F.querySelector('#sc2Q'),go=F.querySelector('#sc2Go');
+      const selected=sel&&players.find(p=>p.id===sel&&!p.own&&svScoutInScope(p));
+      if(selected){q.value=selected.name;go.disabled=false}else sel=null;
+      list(q.value);
+      q.oninput=()=>{sel=null;go.disabled=true;list(q.value)};
+      go.onclick=()=>submit({art:'spieler',player_id:sel});
     } else {
       const S=sc2Seasons();
       F.innerHTML=`<div class="chips" id="sc2Pos">${SC2_POS.map(([k,t])=>`<button type="button" class="pchip${(P.pos||'TW')===k?' on':''}" data-pos="${k}">${t}</button>`).join('')}</div>
         <div class="chips" id="sc2Sai">${S.map((s,i)=>`<button type="button" class="pchip${(P.saison||S[1])===s?' on':''}" data-sai="${s}">Saison ${sc2SN(s)}</button>`).join('')}</div>
-        <div class="field"><label>Was brauchen wir genau? (optional)</label><input id="sc2Fr" maxlength="300" placeholder="z.B. jung, Linksfuß, aus der Region"></div>
+        <div class="field"><label for="sc2Fr">Anforderungen (optional)</label><input id="sc2Fr" maxlength="300" placeholder="z. B. Linksfuß aus der Region"></div>
         <div class="btnrow sbact"><button class="btn" id="sc2Go">Suche starten</button></div>`;
       F.querySelectorAll('[data-pos]').forEach(b=>b.onclick=()=>{ F.querySelectorAll('[data-pos]').forEach(x=>x.classList.toggle('on',x===b)); });
       F.querySelectorAll('[data-sai]').forEach(b=>b.onclick=()=>{ F.querySelectorAll('[data-sai]').forEach(x=>x.classList.toggle('on',x===b)); });
-      document.getElementById('sc2Go').onclick=async()=>{ const pos=F.querySelector('[data-pos].on').dataset.pos, sai=F.querySelector('[data-sai].on').dataset.sai;
-        try{ await sc2JobStart({art:'position',pos,saison:sai,frage:document.getElementById('sc2Fr').value.trim()}); closeOverlay(); }catch(e){ kToast('⚠️ '+e.message); } };
+      F.querySelector('#sc2Go').onclick=()=>{
+        const pos=F.querySelector('[data-pos].on')?.dataset.pos,saison=F.querySelector('[data-sai].on')?.dataset.sai;
+        if(!pos||!saison)return kToast('Bitte Position und Saison wählen.');
+        return submit({art:'position',pos,saison});
+      };
     } };
-  document.querySelectorAll('#sc2Art [data-a]').forEach(b=>b.onclick=()=>{ art=b.dataset.a; document.querySelectorAll('#sc2Art [data-a]').forEach(x=>x.classList.toggle('on',x===b)); draw(); });
+  document.querySelectorAll('#sc2Art [data-a]').forEach(b=>b.onclick=()=>{ if(!current()||busy||art===b.dataset.a)return;art=b.dataset.a; document.querySelectorAll('#sc2Art [data-a]').forEach(x=>x.classList.toggle('on',x===b)); draw(); });
   draw();
 }
 function sc2PN(p){ const x=sc2Pos(p); return x?SC2_PN[x]:(p.pos||'?'); }
 async function sc2JobView(id){
-  let j=SC2.jobs.find(x=>x.id===id); if(!j){ const {data}=await SVB.sb.from('scout_jobs').select('*').eq('id',id).maybeSingle(); j=data; } if(!j)return kToast('Auftrag nicht gefunden');
+  const owner=SVU?.id;
+  if(!owner||!canScout())return;
+  const request=SC2.viewRequest={};
+  const valid=()=>owner===SVU?.id&&canScout()&&SC2.viewRequest===request;
+  let j=SC2.owner===owner&&SC2.jobs.find(x=>x.id===id);
+  if(!j){
+    try{
+      const {data,error}=await sc2JobAntwort(SVB.sb.from('scout_jobs').select('*').eq('id',id).maybeSingle());
+      if(error)throw error;
+      j=data;
+    }catch{if(valid())kToast('Bericht konnte nicht geladen werden.');return}
+  }
+  if(!valid())return;
+  if(!j)return kToast('Auftrag nicht gefunden');
   const e=j.ergebnis;
   if(j.status!=='fertig'||!e){ svModal(`<div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('search')}</div><div><h2 style="margin:0">${svEsc(j.titel||'Auftrag')}</h2><div class="msub">${{wartet:'Wartet auf den Start',laeuft:'Läuft gerade …',fehler:'Nicht geklappt: '+svEsc(j.fehler||'')}[j.status]||''}</div></div></div>
     <div class="btnrow sbact">${j.status==='fehler'?'<button class="btn" id="sc2Retry">Nochmal versuchen</button>':''}<button class="btn ghost" id="sc2Cl">Schließen</button></div>`);
-    const rt=document.getElementById('sc2Retry'); if(rt)rt.onclick=()=>{ SVB.sb.functions.invoke('scout-auftrag',{body:{job:j.id}}); closeOverlay(); kToast('🔎 Läuft nochmal'); };
+    const rt=document.getElementById('sc2Retry'); if(rt)rt.onclick=()=>{ if(!valid()||!rt.isConnected)return; SVB.sb.functions.invoke('scout-auftrag',{body:{job:j.id}}); closeOverlay(); kToast('🔎 Läuft nochmal'); };
     document.getElementById('sc2Cl').onclick=()=>closeOverlay(); return; }
   const ki=e.ki, st=e.saison||{};
   const sec=(t,h)=>h?`<div class="sbsec"><h4>${t}</h4>${h}</div>`:'';
@@ -8142,13 +8198,17 @@ async function sc2JobView(id){
   svModal(`<div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('search')}</div><div><h2 style="margin:0">${svEsc(j.titel)}</h2><div class="msub">${e.art==='spieler'?svEsc([e.pos_name,e.alter?e.alter+' J.':'',e.verein,e.liga].filter(Boolean).join(' · ')):'Bedarf: '+svEsc(e.bedarf?e.bedarf.prio+' · '+e.bedarf.horizont:'nicht festgelegt')} · ${new Date(j.done_at||j.created_at).toLocaleDateString('de-DE')}</div></div></div>
     <div class="sc2jv">${body}</div>
     <div class="btnrow sbact"><button class="btn" id="sc2JExp">${SVI('download')} Als PDF/Excel teilen</button>${e.art==='spieler'?`<button class="btn ghost" id="sc2JProf">Spielerprofil</button>`:''}<button class="btn ghost" id="sc2JCl">Schließen</button></div>`);
-  const M=document.getElementById('modal'); sc2Wire(M,()=>sc2JobView(id));
+  const M=document.getElementById('modal'); sc2Wire(M,()=>valid()&&sc2JobView(id));
+  M.querySelectorAll('.sc2jv button,.sc2jv [data-sc2open],#sc2JExp,#sc2JProf').forEach(el=>{
+    el.addEventListener('click',event=>{if(!valid()){event.preventDefault();event.stopImmediatePropagation()}},true);
+  });
   M.querySelectorAll('[data-sc2open]').forEach(x=>x.onclick=()=>openModal(x.dataset.sc2open));
   M.querySelectorAll('[data-plan]').forEach(b=>b.onclick=async()=>{ const p=trP(b.dataset.plan); const {error}=await SVB.sb.from('saison_plan').upsert({saison:j.saison,pos:e.pos,player_id:b.dataset.plan,status:'ziel'}); if(error)return kToast('⚠️ '+error.message); kToast('✓ '+(p?p.name:'Spieler')+' in der Saisonplanung '+sc2SN(j.saison)); sc2Load(true); });
   document.getElementById('sc2JExp').onclick=()=>sxExport('job',{job:j});
   const pr=document.getElementById('sc2JProf'); if(pr)pr.onclick=()=>openModal(e.player_id);
   document.getElementById('sc2JCl').onclick=()=>closeOverlay();
-  const mm=SC2.meld.filter(m=>m.data&&String(m.data.job)===String(id)&&!m.gelesen_at); if(mm.length){ SVB.sb.rpc('meldungen_gelesen',{p_ids:mm.map(m=>m.id)}); mm.forEach(m=>m.gelesen_at=new Date().toISOString()); }
+  const mm=SC2.meld.filter(m=>m.user_id===owner&&m.data&&String(m.data.job)===String(id)&&!m.gelesen_at);
+  if(mm.length)void sc2Quittieren(owner,mm);
 }
 // fertiger Auftrag → Pop-up (einmal je Auftrag), wenn die App offen ist
 function sc2JobPopup(){
@@ -21326,6 +21386,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1253',v:'0.99.1253',datum:'2027-01-02',titel:'Neuer Auftrag',kurz:'Scouting',punkte:[{t:'Eine neue Spielersuche hebt die alte Auswahl auf. Ein Doppeltipp im Formular sendet nur einen Auftrag.'}]},
   {id:'0.99.1252',v:'0.99.1252',datum:'2027-01-02',titel:'Scouting',kurz:'Übersicht',punkte:[{t:'Öffne Hinweise, beobachtete Spieler und Aufträge direkt über die ganze Zeile. Auch per Tastatur.'}]},
   {id:'0.99.1251',v:'0.99.1251',datum:'2027-01-02',titel:'Aktuelle Hinweise',kurz:'Leitung',punkte:[{t:'Nach sieben Tagen verschwinden alte Hinweise auch im offenen Scouting. Der Zähler passt sich offline an.'}]},
   {id:'0.99.1250',v:'0.99.1250',datum:'2027-01-02',titel:'Spieleranfragen',kurz:'Leitung',punkte:[{t:'Nach dem Kontowechsel prüft die App deine Vereinsrechte vor dem Öffnen einer Anfrage.'}]},

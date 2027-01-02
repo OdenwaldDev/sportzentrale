@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1253',v:'0.99.1253',datum:'2027-01-02',titel:'Neuer Auftrag',kurz:'Scouting',punkte:[{t:'Eine neue Spielersuche hebt die alte Auswahl auf. Ein Doppeltipp im Formular sendet nur einen Auftrag.'}]},
   {id:'0.99.1252',v:'0.99.1252',datum:'2027-01-02',titel:'Scouting',kurz:'Übersicht',punkte:[{t:'Öffne Hinweise, beobachtete Spieler und Aufträge direkt über die ganze Zeile. Auch per Tastatur.'}]},
   {id:'0.99.1251',v:'0.99.1251',datum:'2027-01-02',titel:'Aktuelle Hinweise',kurz:'Leitung',punkte:[{t:'Nach sieben Tagen verschwinden alte Hinweise auch im offenen Scouting. Der Zähler passt sich offline an.'}]},
   {id:'0.99.1250',v:'0.99.1250',datum:'2027-01-02',titel:'Spieleranfragen',kurz:'Leitung',punkte:[{t:'Nach dem Kontowechsel prüft die App deine Vereinsrechte vor dem Öffnen einer Anfrage.'}]},
