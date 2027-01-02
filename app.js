@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1274', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1275', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21468,6 +21468,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1275',v:'0.99.1275',datum:'2027-01-02',titel:'Shop-Rückvergütung',kurz:'Kommunikation',punkte:[{t:'Die Shop-Finanzen zeigen centgenau, wie viel zur nächsten Stufe fehlt.'}]},
   {id:'0.99.1274',v:'0.99.1274',datum:'2027-01-02',titel:'Shop-Finanzen',kurz:'Kommunikation',punkte:[{t:'Beim Wechsel des Zeitraums bleiben die neuesten Zahlen im Blick. Unvollständige Abfragen kannst du erneut laden.'}]},
   {id:'0.99.1273',v:'0.99.1273',datum:'2027-01-02',titel:'Merchandise',kurz:'Kommunikation',punkte:[{t:'Du erkennst, ob noch kein Drop angelegt ist oder der Abruf fehlgeschlagen ist. Bei einem Fehler kannst du direkt neu laden.'}]},
   {id:'0.99.1272',v:'0.99.1272',datum:'2027-01-02',titel:'Geburtstage und Sitzungen',kurz:'Heute',punkte:[{t:'Mehrere Geburtstage am selben Tag siehst du als Anzahl. Öffne die Liste für alle Namen.'}]},
@@ -29835,10 +29836,25 @@ function sfDarf(){ const r=svRole(); return r==='admin'||r==='vorstand'||(typeof
 function sfBackupDarf(){ return sfDarf()&&(svRole()==='admin'||(typeof svDarf==='function'&&svDarf('shop:einstellungen')===true)); }
 function sfEur(c){ return ((Number(c)||0)/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'}); }
 function sfEur0(c){ return ((Number(c)||0)/100).toLocaleString('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0}); }
+function sfBonus(p){
+  const saison=p?.saison?'Saison '+svEsc(p.saison)+' · ':'';
+  const fehlt=()=>['—',saison+'Keine Angaben zur Rückvergütung'];
+  if(!Array.isArray(p?.staffel))return fehlt();
+  if(!p.staffel.length)return ['—',saison+'Keine Staffel hinterlegt'];
+  if(!Number.isFinite(p.freiware)||!Number.isFinite(p.prozent))return fehlt();
+  const prozent=n=>n.toLocaleString('de-DE')+' %';
+  const aktuell=p.prozent>0?prozent(p.prozent)+' Freiware':'';
+  if(p.naechste===null){
+    if(!aktuell)return fehlt();
+    return [sfEur(p.freiware),saison+aktuell+' · Höchste Stufe erreicht'];
+  }
+  if(!Array.isArray(p.naechste)||!Number.isFinite(p.naechste[1])||!Number.isInteger(p.fehlt)||p.fehlt<=0)return fehlt();
+  return [sfEur(p.freiware),saison+(aktuell?aktuell+' · ':'')+'Noch '+sfEur(p.fehlt)+' bis '+prozent(p.naechste[1])];
+}
 function sfIso(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function sfZeitraum(k){ const h=new Date(), y=h.getFullYear();
   if(k==='saison'){ const s=h.getMonth()>=6?y:y-1; return [sfIso(new Date(s,6,1)),sfIso(new Date(s+1,5,30))]; }
-  if(k==='30')return [sfIso(new Date(h.getTime()-29*864e5)),sfIso(h)];
+  if(k==='30')return [sfIso(new Date(y,h.getMonth(),h.getDate()-29)),sfIso(h)];
   if(k==='vorjahr')return [(y-1)+'-01-01',(y-1)+'-12-31'];
   return [y+'-01-01',sfIso(h)]; }
 const SF_LINIE={mannschaft:'Mannschaft','1896':'1896',merch:'Merch'};
@@ -29877,8 +29893,7 @@ async function sfRender(B){
   const zr=[['jahr','Dieses Jahr'],['saison','Saison'],['30','30 Tage'],['vorjahr','Vorjahr']];
   const tile=(t,v,s,cls)=>`<div class="sf-t${cls?' '+cls:''}"><span>${t}</span><b>${v}</b>${s?`<small>${s}</small>`:''}</div>`;
   const mon=D.monate||[], maxM=Math.max(1,...mon.map(m=>m.netto||0));
-  const stufe=P.prozent?`${String(P.prozent).replace('.',',')} % Freiware`:'noch keine Stufe';
-  const naechste=P.naechste?`noch ${sfEur0(P.fehlt)} bis ${String(P.naechste[1]).replace('.',',')} %`:'höchste Stufe erreicht';
+  const bonus=sfBonus(P);
   const hinweise=[];
   if(K.ohne_ek)hinweise.push(`<li>⚠️ ${K.ohne_ek} verkaufte Position${K.ohne_ek>1?'en':''} ohne Einkaufspreis. Der Rohertrag ist dort zu hoch. Einkauf im Shop beim Produkt eintragen.</li>`);
   if((D.preise_abweichend||[]).length)hinweise.push(`<li>🔢 ${D.preise_abweichend.length} Preis${D.preise_abweichend.length>1?'e':''} nicht nach Hausregel (SV/BSC endet auf ,96, BSC auf ,59): ${D.preise_abweichend.slice(0,6).map(p=>svEsc(p.titel)+' '+sfEur(p.preis)).join(', ')}${D.preise_abweichend.length>6?' …':''}</li>`);
@@ -29893,7 +29908,7 @@ async function sfRender(B){
       ${tile('Wareneinsatz',sfEur(K.einsatz),`${K.teile||0} Teile, Einkauf netto`)}
       ${tile('Rohertrag',sfEur(K.rohertrag),K.marge!=null?`Marge ${String(K.marge).replace('.',',')} %`:'noch keine Umsätze','gut')}
       ${tile('Bezahlt',sfEur(K.bezahlt),K.offen?`offen ${sfEur(K.offen)}`:'nichts offen')}
-      ${tile('Rückvergütung 11teamsports',sfEur0(P.freiware||0),`Saison ${svEsc(P.saison||'')}: ${stufe}, ${naechste}`,'p')}
+      ${tile('Rückvergütung 11teamsports',bonus[0],bonus[1],'p')}
     </div>
     ${hinweise.length?`<ul class="sf-h">${hinweise.join('')}</ul>`:''}
     <div class="btnrow sf-x"><button type="button" class="btn" id="sfXlsx">${SVI('download')} Excel für die Buchhaltung</button><button type="button" class="btn ghost" id="sfCsv">${SVI('download')} CSV Bestellungen</button>
@@ -60073,7 +60088,7 @@ function merAusAdresse(){ if(location.hash !== '#merch') return; const t0 = Date
 window.addEventListener('hashchange', merAusAdresse);
 { const _si147 = svInit; svInit = function(){ const r = _si147.apply(this, arguments); merAusAdresse(); return r; }; }
 
-(function(){var s=document.createElement('style');s.textContent="/* Merchandise (0.99.207): Unterreiter wie im Bildarchiv (.ba-sichten aus svm140.css) */\n.mer-kopf{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px;}\n#panel-merch .orgTitel[data-werk=merch]{--weg:url('partner/k-trikot-hinten.webp');min-height:120px}\n#panel-merch .orgTitel h2{font:800 clamp(32px,6vw,42px)/1.05 Heim,system-ui;letter-spacing:0}\n#panel-merch .mer-kopf[hidden]{display:none!important}\n#panel-merch .mer-sichten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-width:480px;width:100%;padding:0;background:none;border:0}\n#panel-merch .mer-sichten button,#panel-merch .drp-sprung button,#panel-merch #merB .chip{\n min-height:44px!important;padding:8px 10px!important;border-radius:14px!important;\n background:#2e3b37!important;color:#f1f5ef!important;border:0!important;\n font:650 14px/1.3 InterV,system-ui;white-space:normal;cursor:pointer\n}\n#panel-merch .mer-sichten button[aria-selected=true],#panel-merch #merB .chip.on,#panel-merch #merB :is(#dgaStart,#sfXlsx){\n background:#c7dfbb!important;color:#17241e!important\n}\n#panel-merch #merB>.card{background:#202829!important;color:#f1f5ef!important;box-shadow:none!important;border:none!important;border-radius:18px;padding:clamp(12px,3vw,20px);min-width:0;overflow-wrap:anywhere}\n#panel-merch #merB :is(.drp-k,.sf-k){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:8px}\n#panel-merch #merB :is(.drp-t,.sf-t){border:0;background:#2e3b37;padding:12px;border-radius:14px}\n#panel-merch #merB :is(.drp-t,.sf-t) b{font:800 clamp(22px,5vw,29px)/1.15 Heim,system-ui;font-variant-numeric:tabular-nums}\n#panel-merch #merB :is(.drp-t,.sf-t) :is(span,small){color:#bed0c4;line-height:1.35}\n#panel-merch #merB :is(.drp-gut,.sf-t.gut) b{color:#c7dfbb}\n#panel-merch #merB :is(.drp-warn,.sf-t.p) b{color:#ffbe87}\n#panel-merch #merB :is(.btn,input,select){min-height:44px!important;height:auto;max-width:100%;min-width:0;box-sizing:border-box}\n#panel-merch #merB :is(input,select){font:500 16px/1.25 InterV,system-ui;color-scheme:dark;background:#2e3b37;color:#f1f5ef}\n#panel-merch #merB .btn{white-space:normal;line-height:1.3}\n#panel-merch :is(button,input,select,[tabindex]):focus-visible{outline:3px solid #ffbe87;outline-offset:-3px}\n#panel-merch #merB :is(.trh,.drp-h){font:800 24px/1.12 Heim,system-ui;letter-spacing:0}\n@media(max-width:600px){\n #panel-merch #merB :is(.drp-k,.sf-k){grid-template-columns:repeat(2,minmax(0,1fr))}\n #panel-merch #merB .btnrow{display:flex;flex-wrap:wrap;gap:6px}\n #panel-merch #merB .btnrow>.btn{flex:1 1 150px}\n}\n#panel-merch .orgTitel[data-werk=merch]{\n background:linear-gradient(95deg,#14211f 5%,#14211fbe 48%,#14211f05 82%),var(--weg) right 6% top 12px/auto 168% no-repeat,linear-gradient(110deg,#182220,#34453e)!important\n}\n#panel-merch #merB .trh{font-size:24px!important;line-height:1.15!important}\n#panel-merch #merB .btn.ghost{background:#34453e!important;color:#f1f5ef!important}\n#panel-merch .mer-kopf[hidden]+#merB .sf-kopf h3{display:none}\n#panel-merch .mer-kopf[hidden]+#merB .sf-kopf .note{margin:0}\n@media(min-width:800px){\n #panel-merch .orgTitel[data-werk=merch]{background-position:center,right 12% top 12px,center!important}\n}\n";document.head.appendChild(s);})();
+(function(){var s=document.createElement('style');s.textContent="/* Merchandise (0.99.207): Unterreiter wie im Bildarchiv (.ba-sichten aus svm140.css) */\n.mer-kopf{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px;}\n#panel-merch .orgTitel[data-werk=merch]{--weg:url('partner/k-trikot-hinten.webp');min-height:120px}\n#panel-merch .orgTitel h2{font:800 clamp(32px,6vw,42px)/1.05 Heim,system-ui;letter-spacing:0}\n#panel-merch .mer-kopf[hidden]{display:none!important}\n#panel-merch .mer-sichten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-width:480px;width:100%;padding:0;background:none;border:0}\n#panel-merch .mer-sichten button,#panel-merch .drp-sprung button,#panel-merch #merB .chip{\n min-height:44px!important;padding:8px 10px!important;border-radius:14px!important;\n background:#2e3b37!important;color:#f1f5ef!important;border:0!important;\n font:650 14px/1.3 InterV,system-ui;white-space:normal;cursor:pointer\n}\n#panel-merch .mer-sichten button[aria-selected=true],#panel-merch #merB .chip.on,#panel-merch #merB :is(#dgaStart,#sfXlsx){\n background:#c7dfbb!important;color:#17241e!important\n}\n#panel-merch #merB>.card{background:#202829!important;color:#f1f5ef!important;box-shadow:none!important;border:none!important;border-radius:18px;padding:clamp(12px,3vw,20px);min-width:0;overflow-wrap:anywhere}\n#panel-merch #merB :is(.drp-k,.sf-k){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:8px}\n#panel-merch #merB :is(.drp-t,.sf-t){border:0;background:#2e3b37;padding:12px;border-radius:14px}\n#panel-merch #merB :is(.drp-t,.sf-t) b{font:800 clamp(22px,5vw,29px)/1.15 Heim,system-ui;font-variant-numeric:tabular-nums}\n#panel-merch #merB :is(.drp-t,.sf-t) :is(span,small){color:#bed0c4;line-height:1.35}\n#panel-merch #merB :is(.drp-gut,.sf-t.gut) b{color:#c7dfbb}\n#panel-merch #merB :is(.drp-warn,.sf-t.p) b{color:#ffbe87}\n#panel-merch #merB :is(.btn,input,select){min-height:44px!important;height:auto;max-width:100%;min-width:0;box-sizing:border-box}\n#panel-merch #merB :is(input,select){font:500 16px/1.25 InterV,system-ui;color-scheme:dark;background:#2e3b37;color:#f1f5ef}\n#panel-merch #merB .btn{white-space:normal;line-height:1.3}\n#panel-merch :is(button,input,select,[tabindex]):focus-visible{outline:3px solid #ffbe87;outline-offset:-3px}\n#panel-merch #merB :is(.trh,.drp-h){font:800 24px/1.12 Heim,system-ui;letter-spacing:0}\n@media(max-width:600px){\n #panel-merch #merB :is(.drp-k,.sf-k){grid-template-columns:repeat(2,minmax(0,1fr))}\n #panel-merch #merB .btnrow{display:flex;flex-wrap:wrap;gap:6px}\n #panel-merch #merB .btnrow>.btn{flex:1 1 150px}\n}\n#panel-merch .orgTitel[data-werk=merch]{\n background:linear-gradient(95deg,#14211f 5%,#14211fbe 48%,#14211f05 82%),var(--weg) right 6% top 12px/auto 168% no-repeat,linear-gradient(110deg,#182220,#34453e)!important\n}\n#panel-merch #merB .trh{font-size:24px!important;line-height:1.15!important}\n#panel-merch #merB .btn.ghost{background:#34453e!important;color:#f1f5ef!important}\n#panel-merch .mer-kopf[hidden]+#merB .sf-kopf h3{display:none}\n#panel-merch .mer-kopf[hidden]+#merB .sf-kopf .note{margin:0}\n@media(min-width:800px){\n #panel-merch .orgTitel[data-werk=merch]{background-position:center,right 12% top 12px,center!important}\n}\n\n/* Sechs Kennzahlen ohne einzelne Restkachel. */\n#panel-merch #merB .sf-k{grid-template-columns:repeat(2,minmax(0,1fr))}\n@media(min-width:740px){#panel-merch #merB .sf-k{grid-template-columns:repeat(3,minmax(0,1fr))}}\n#panel-merch #merB .sf-t b{overflow-wrap:anywhere}\n";document.head.appendChild(s);})();
 /* 0.99.211 · Drop: Zahlung im Reiter Drops (287_drop_zahlung.sql, Funktion drop-zahlung)
    Albert, 01.12.2026: „Erst Bezahlung. Drop rum. Brauchen Geld vor Bestellung.“ Albert, 07.12.2026: Bestätigungsmails mit Bezahlung.
    Unter der Bestellübersicht: offen und bezahlt mit Summen, je Rechnung „Bezahlt eintragen“ (danach geht die Bestätigung mit der bezahlten

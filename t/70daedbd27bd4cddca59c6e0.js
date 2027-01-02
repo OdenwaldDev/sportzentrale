@@ -208,10 +208,25 @@ function sfDarf(){ const r=svRole(); return r==='admin'||r==='vorstand'||(typeof
 function sfBackupDarf(){ return sfDarf()&&(svRole()==='admin'||(typeof svDarf==='function'&&svDarf('shop:einstellungen')===true)); }
 function sfEur(c){ return ((Number(c)||0)/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'}); }
 function sfEur0(c){ return ((Number(c)||0)/100).toLocaleString('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0}); }
+function sfBonus(p){
+  const saison=p?.saison?'Saison '+svEsc(p.saison)+' · ':'';
+  const fehlt=()=>['—',saison+'Keine Angaben zur Rückvergütung'];
+  if(!Array.isArray(p?.staffel))return fehlt();
+  if(!p.staffel.length)return ['—',saison+'Keine Staffel hinterlegt'];
+  if(!Number.isFinite(p.freiware)||!Number.isFinite(p.prozent))return fehlt();
+  const prozent=n=>n.toLocaleString('de-DE')+' %';
+  const aktuell=p.prozent>0?prozent(p.prozent)+' Freiware':'';
+  if(p.naechste===null){
+    if(!aktuell)return fehlt();
+    return [sfEur(p.freiware),saison+aktuell+' · Höchste Stufe erreicht'];
+  }
+  if(!Array.isArray(p.naechste)||!Number.isFinite(p.naechste[1])||!Number.isInteger(p.fehlt)||p.fehlt<=0)return fehlt();
+  return [sfEur(p.freiware),saison+(aktuell?aktuell+' · ':'')+'Noch '+sfEur(p.fehlt)+' bis '+prozent(p.naechste[1])];
+}
 function sfIso(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function sfZeitraum(k){ const h=new Date(), y=h.getFullYear();
   if(k==='saison'){ const s=h.getMonth()>=6?y:y-1; return [sfIso(new Date(s,6,1)),sfIso(new Date(s+1,5,30))]; }
-  if(k==='30')return [sfIso(new Date(h.getTime()-29*864e5)),sfIso(h)];
+  if(k==='30')return [sfIso(new Date(y,h.getMonth(),h.getDate()-29)),sfIso(h)];
   if(k==='vorjahr')return [(y-1)+'-01-01',(y-1)+'-12-31'];
   return [y+'-01-01',sfIso(h)]; }
 const SF_LINIE={mannschaft:'Mannschaft','1896':'1896',merch:'Merch'};
@@ -250,8 +265,7 @@ async function sfRender(B){
   const zr=[['jahr','Dieses Jahr'],['saison','Saison'],['30','30 Tage'],['vorjahr','Vorjahr']];
   const tile=(t,v,s,cls)=>`<div class="sf-t${cls?' '+cls:''}"><span>${t}</span><b>${v}</b>${s?`<small>${s}</small>`:''}</div>`;
   const mon=D.monate||[], maxM=Math.max(1,...mon.map(m=>m.netto||0));
-  const stufe=P.prozent?`${String(P.prozent).replace('.',',')} % Freiware`:'noch keine Stufe';
-  const naechste=P.naechste?`noch ${sfEur0(P.fehlt)} bis ${String(P.naechste[1]).replace('.',',')} %`:'höchste Stufe erreicht';
+  const bonus=sfBonus(P);
   const hinweise=[];
   if(K.ohne_ek)hinweise.push(`<li>⚠️ ${K.ohne_ek} verkaufte Position${K.ohne_ek>1?'en':''} ohne Einkaufspreis. Der Rohertrag ist dort zu hoch. Einkauf im Shop beim Produkt eintragen.</li>`);
   if((D.preise_abweichend||[]).length)hinweise.push(`<li>🔢 ${D.preise_abweichend.length} Preis${D.preise_abweichend.length>1?'e':''} nicht nach Hausregel (SV/BSC endet auf ,96, BSC auf ,59): ${D.preise_abweichend.slice(0,6).map(p=>svEsc(p.titel)+' '+sfEur(p.preis)).join(', ')}${D.preise_abweichend.length>6?' …':''}</li>`);
@@ -266,7 +280,7 @@ async function sfRender(B){
       ${tile('Wareneinsatz',sfEur(K.einsatz),`${K.teile||0} Teile, Einkauf netto`)}
       ${tile('Rohertrag',sfEur(K.rohertrag),K.marge!=null?`Marge ${String(K.marge).replace('.',',')} %`:'noch keine Umsätze','gut')}
       ${tile('Bezahlt',sfEur(K.bezahlt),K.offen?`offen ${sfEur(K.offen)}`:'nichts offen')}
-      ${tile('Rückvergütung 11teamsports',sfEur0(P.freiware||0),`Saison ${svEsc(P.saison||'')}: ${stufe}, ${naechste}`,'p')}
+      ${tile('Rückvergütung 11teamsports',bonus[0],bonus[1],'p')}
     </div>
     ${hinweise.length?`<ul class="sf-h">${hinweise.join('')}</ul>`:''}
     <div class="btnrow sf-x"><button type="button" class="btn" id="sfXlsx">${SVI('download')} Excel für die Buchhaltung</button><button type="button" class="btn ghost" id="sfCsv">${SVI('download')} CSV Bestellungen</button>
