@@ -169,14 +169,23 @@ function leitungSperren(){
  $('leitung').querySelector('[data-liste-neu]')?.remove();
  fehler('Die Anmeldung hat sich geändert. Öffne die Spieleranfragen erneut.');
 }
+function zugriffVerweigert(r){
+ return [401,403].includes(r?.status)||['42501','PGRST301','PGRST303'].includes(r?.error?.code??r?.code);
+}
 async function leitungsAbruf(rpc,parameter){
  if(leitungGesperrt)throw Error('Anmeldung geändert');
  let timer;
  try{
-  return await Promise.race([
+  const result=await Promise.race([
    sb.rpc(rpc,parameter),
    new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),15000)})
   ]);
+  if(zugriffVerweigert(result))leitungSperren();
+  if(leitungGesperrt)throw Error('Anmeldung geändert');
+  return result;
+ }catch(error){
+  if(zugriffVerweigert(error))leitungSperren();
+  throw error;
  }finally{clearTimeout(timer)}
 }
 async function zugangslinks(){
