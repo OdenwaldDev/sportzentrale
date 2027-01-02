@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1245',v:'0.99.1245',datum:'2027-01-02',titel:'Partnerverwaltung',kurz:'Partner',punkte:[{t:'Die Verwaltung zeigt Verträge und Rechnungen direkt unter den Reitern. Präsentationen startest du weiterhin in der Übersicht.'}]},
   {id:'0.99.1244',v:'0.99.1244',datum:'2027-01-02',titel:'Vereinsfinanzen',kurz:'Orga',punkte:[{t:'Posten planen und Excel-Export stehen auch auf kleinen Geräten nebeneinander.'}]},
   {id:'0.99.1243',v:'0.99.1243',datum:'2027-01-02',titel:'Mein Spieltag',kurz:'Orga',punkte:[{t:'Beim Kontowechsel bleiben Spieltagsaufgaben des vorherigen Kontos ausgeblendet.'}]},
   {id:'0.99.1242',v:'0.99.1242',datum:'2027-01-02',titel:'Spieleranfragen',kurz:'Leitung',punkte:[{t:'Nach einer Verbindungsstörung kann die Startseite offene Anfragen wieder abrufen.'}]},

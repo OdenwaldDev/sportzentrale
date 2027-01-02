@@ -694,6 +694,8 @@ function s120Zeig(){
   if(!s120An()) return;
   const top = document.querySelector('#panel-sponsoring .spo-top.s120'), seg = top && top.querySelector('.spo-seg'), G = top && top.querySelector('.s120-grp'); if(!seg || !G) return;
   const akt = s120Gruppe(SPO.view); S120.letzte[akt] = SPO.view;
+  const start=G.querySelector('#s120Start');
+  if(start)start.hidden=akt==='verwaltung';
   let n = 0;
   seg.querySelectorAll('[data-spov]').forEach(b => { const da = s120Erreichbar(seg,b.dataset.spov) && s120Gruppe(b.dataset.spov) === akt && b.dataset.spov !== 'bandencreator'; b.hidden = !da; if(da) n++; if(b.dataset.spov==='banden' && SPO.view==='bandencreator'){ b.classList.add('on'); b.setAttribute('aria-selected','true'); } });
   seg.hidden = n < 2;
