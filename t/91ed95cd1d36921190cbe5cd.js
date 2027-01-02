@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1263',v:'0.99.1263',datum:'2027-01-02',titel:'Gerätestatus',kurz:'Run Club',punkte:[{t:'Die Geräteanzeige bleibt nach dem Abgleich aktuell. Beim Zurücksetzen verschwindet der letzte Puls sofort.'}]},
   {id:'0.99.1262',v:'0.99.1262',datum:'2027-01-02',titel:'Kaderplanung',kurz:'Kader',punkte:[{t:'Während des Speicherns bleibt die Zeile gesperrt. Bei Sammeländerungen siehst du, wie viele bestätigt wurden.'}]},
   {id:'0.99.1261',v:'0.99.1261',datum:'2027-01-02',titel:'Kaderübersicht',kurz:'Kader',punkte:[{t:'Auf dem Handy stehen Werte, Rolle und Status direkt unter dem Spielernamen.'}]},
   {id:'0.99.1260',v:'0.99.1260',datum:'2027-01-02',titel:'Kader und Kandidaten',kurz:'Scouting',punkte:[{t:'Bei einer leeren Auswahl kannst du die Filter zurücksetzen oder aus der Kandidatenliste direkt Spieler entdecken.'}]},

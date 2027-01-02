@@ -529,12 +529,14 @@ const P696Einladung=(()=>{
 // Die Auswahl gilt für das Konto. Verbindung und Werte kommen ausschließlich vom aktuellen Gerät.
 const P696Zubehoer=(()=>{
   let konto=null,cache,seit=0,request,epoch=0,sensorRoot=null,auto=null;
+  const anzeigen=new Map();
   const labels={apple:'Apple Watch',galaxy:'Galaxy Watch',gurt:'Brustgurt',health:'Health',handy:'Handy'};
   const ok=uid=>uid&&uid===P696Tracker.owner()&&!window.__svbcOut&&
     [window.__SVBC_USER,window.SVBC?.profile,typeof SVU==='undefined'?null:SVU].every(profile=>
       (!profile?.id||profile.id===uid)&&!profile?.jugend_spieler&&profile?.active!==false);
   function reset(){
     epoch++;konto=null;cache=undefined;seit=0;request=null;
+    for(const view of anzeigen.values())view.stop();
     auto?.stop?.();auto=null;sensorRoot=null;
   }
   async function lesen(uid){
@@ -545,7 +547,9 @@ const P696Zubehoer=(()=>{
     const generation=epoch;
     request=P696Tracker.rpc('p696_zubehoer',{aktion:'lesen',p:{}},uid).then(data=>{
       if(!ok(uid)||generation!==epoch)return null;
-      cache=data;seit=Date.now();return data;
+      cache=data;seit=Date.now();
+      for(const view of anzeigen.values())view.draw();
+      return data;
     }).finally(()=>{if(generation===epoch)request=null;});
     return request;
   }
@@ -557,6 +561,7 @@ const P696Zubehoer=(()=>{
       if(!ok(uid)||generation!==epoch||data?.art!==art)throw Error('Auswahl nicht gespeichert.');
       if(auto&&cache?.art!==art){auto.stop?.();auto=null;}
       cache=data;seit=Date.now();
+      for(const view of anzeigen.values())view.draw();
       return data;
     }).finally(()=>{if(generation===epoch)request=null;});
     const saved=await request;
@@ -576,17 +581,37 @@ const P696Zubehoer=(()=>{
     auto=root;root.open=true;watch.click();
   }
   async function status(uid,el){
-    const mode=await lesen(uid).catch(()=>null);
-    if(!mode||!ok(uid)||!el?.isConnected)return;
+    if(!el)return;
+    anzeigen.get(el)?.stop();
+    el.textContent='';
+    if(!ok(uid)||!el.isConnected)return;
+    const pending=lesen(uid);
+    let tick;
+    const stop=()=>{
+      if(anzeigen.get(el)!==view)return;
+      anzeigen.delete(el);
+      clearInterval(tick);
+      document.removeEventListener?.('visibilitychange',draw);
+      el.textContent='';
+    };
     const draw=()=>{
-      if(el._rcSignal!==tick){clearInterval(tick);return;}
-      if(!ok(uid)||!el.isConnected||cache!==mode||!el.closest('dialog[open]')){el.textContent='';clearInterval(tick);return;}
+      if(anzeigen.get(el)!==view)return;
+      if(!ok(uid)||konto!==uid||!el.isConnected||!el.closest('dialog[open]'))return stop();
+      const mode=cache;
+      if(!mode||!Object.hasOwn(labels,mode.art)){el.textContent='';return;}
       const source=sensorRoot?.isConnected&&sensorRoot.open&&sensorRoot.passt?.()?sensorRoot:null;
       const value=source?.querySelector('strong');
       const live=value&&!value.hidden&&value.textContent.trim()&&!document.hidden;
       el.textContent=live?'Live-Puls · '+value.textContent.trim():mode.art==='handy'?'GPS am Handy':mode.art==='health'?(mode.abgleich?'Health · Abgleich gewählt':'Health · kein Live-Puls'):labels[mode.art]+' · kein Live-Signal';
     };
-    const tick=setInterval(draw,1000);el._rcSignal=tick;draw();
+    const view={stop,draw};
+    anzeigen.set(el,view);
+    document.addEventListener?.('visibilitychange',draw);
+    tick=setInterval(draw,1000);
+    const mode=await pending.catch(()=>null);
+    if(anzeigen.get(el)!==view)return;
+    if(!mode&&!cache)return stop();
+    draw();
   }
   return {lesen,merken,sensor,status,reset};
 })();
