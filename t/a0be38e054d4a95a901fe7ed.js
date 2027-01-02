@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1292',v:'0.99.1292',datum:'2027-01-02',titel:'Lauf schon erfasst?',kurz:'Run Club',punkte:[{t:'Bei ähnlicher Strecke und Zeit fragt die App vor dem Nachtrag, ob du ein zweites Mal gelaufen bist.'}]},
   {id:'0.99.1291',v:'0.99.1291',datum:'2027-01-02',titel:'Vereinszeit auf Reisen',kurz:'Kalender',punkte:[{t:'Geburtstage und Termine wechseln auch im Ausland zur Ortszeit von Mörlenbach.'}]},
   {id:'0.99.1290',v:'0.99.1290',datum:'2027-01-02',titel:'Sitzungen am neuen Tag',kurz:'Orga',punkte:[{t:'Die Sitzungskarte aktualisiert sich um Mitternacht oder beim nächsten Öffnen der App.'}]},
   {id:'0.99.1289',v:'0.99.1289',datum:'2027-01-02',titel:'Neuigkeiten ohne Netz',kurz:'Leitung',punkte:[{t:'Bei einer unterbrochenen Verbindung zählt die Vorschau nur die verfügbaren Hinweise der letzten sieben Tage.'}]},

@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1291', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1292', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21486,6 +21486,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1292',v:'0.99.1292',datum:'2027-01-02',titel:'Lauf schon erfasst?',kurz:'Run Club',punkte:[{t:'Bei ähnlicher Strecke und Zeit fragt die App vor dem Nachtrag, ob du ein zweites Mal gelaufen bist.'}]},
   {id:'0.99.1291',v:'0.99.1291',datum:'2027-01-02',titel:'Vereinszeit auf Reisen',kurz:'Kalender',punkte:[{t:'Geburtstage und Termine wechseln auch im Ausland zur Ortszeit von Mörlenbach.'}]},
   {id:'0.99.1290',v:'0.99.1290',datum:'2027-01-02',titel:'Sitzungen am neuen Tag',kurz:'Orga',punkte:[{t:'Die Sitzungskarte aktualisiert sich um Mitternacht oder beim nächsten Öffnen der App.'}]},
   {id:'0.99.1289',v:'0.99.1289',datum:'2027-01-02',titel:'Neuigkeiten ohne Netz',kurz:'Leitung',punkte:[{t:'Bei einer unterbrochenen Verbindung zählt die Vorschau nur die verfügbaren Hinweise der letzten sieben Tage.'}]},
@@ -87199,6 +87200,12 @@ const P696Spiel = (() => {
   }
 
   const nachweisText=()=>'Aufzeichnung oder Foto aus der Galerie';
+  function aehnlicherLauf(eintraege,tag,meter,sekunden){
+    if(!(meter>=100&&sekunden>=60))return;
+    return (eintraege||[]).find(e=>e.art==='lauf'&&e.meins!==false&&e.tag===tag&&e.status!=='gestrichen'&&
+      e.meter>0&&e.sekunden>0&&Math.abs(e.meter-meter)<=Math.min(150,meter*0.02)&&
+      Math.abs(e.sekunden-sekunden)<=Math.min(90,sekunden*0.03));
+  }
   // 02 Einheit eintragen: Lauf in der App aufzeichnen (Hauptweg, 0.99.631), Lauf per Screenshot oder anderer Sport
   function eintragen(dlg,d,refresh,msg){
     // Nie zwei Blätter übereinander (Doppeltipp, Neuzeichnen während des Tippens)
@@ -87270,7 +87277,7 @@ const P696Spiel = (() => {
       '<label class="p696sp-suche">Mitläufer<input name="suche" type="search" autocomplete="off" placeholder="Namen suchen"></label>'+
       '<div class="p696sp-chips" style="max-height:28dvh;overflow-y:auto" data-auswahl></div><button type="button" class="p696sp-neben" data-neuladen hidden>Mitläufer neu laden</button>'+
       '<p class="p696sp-hinweis">Das Foto sieht die ganze Runde. Für das Gruppenpack brauchen alle einen passenden Lauf und ihr ein gemeinsames Foto oder einen Streckenabgleich.</p></div>'+
-      '<p class="p696sp-schnitt" data-schnitt></p><label class="p696-check"><input type="checkbox" name="laufband"><span>Auf dem Laufband gelaufen</span></label></div>'+
+      '<p class="p696sp-schnitt" data-schnitt></p><div data-laufvergleich hidden><p role="status" data-vergleichstext></p><label class="p696-check"><input type="checkbox" data-zweitlauf><span>Das ist ein anderer Lauf</span></label></div><label class="p696-check"><input type="checkbox" name="laufband"><span>Auf dem Laufband gelaufen</span></label></div>'+
       '<div data-teil="sport" hidden><p class="p696sp-klein">SPORTART</p><div class="p696sp-chips">'+arten+'</div>'+
       '<p class="p696sp-klein">NACHWEIS</p><label class="p696sp-drop"><input type="file" name="foto" accept="image/*"><span data-fotoname>'+nachweisText()+'</span></label>'+galerieHinweis()+
       '<p class="p696sp-hinweis">Alle in der Runde sehen das Bild. Bitte Karten und private Angaben vorher ausschneiden.</p>'+
@@ -87290,6 +87297,10 @@ const P696Spiel = (() => {
           const meter=metersLesen(f.get('km')),sekunden=zeitLesen(f.get('dauer'));
           if(!Number.isFinite(meter)||meter<100)throw new Error('Bitte die Strecke in km eintragen.');
           if(!Number.isFinite(sekunden)||sekunden<60)throw new Error('Bitte die Zeit eintragen, zum Beispiel 47:10.');
+          if(!laufPruefen(p.tag,meter,sekunden)){
+            zweiter.focus();
+            return false;
+          }
           p.uhrzeit=f.get('uhrzeit')||null;
           if(f.get('mitlaufen')==='gruppe'){
             if(!p.uhrzeit)throw Error('Bitte gib eure Startzeit ein.');
@@ -87312,6 +87323,18 @@ const P696Spiel = (() => {
         const status=sub.querySelector('.p696sp-status');
         status.textContent='Einheit wird gespeichert …';
         try{
+          if(weg==='screenshot'){
+            status.textContent='Läufe werden abgeglichen …';
+            const frisch=await P696Tracker.rpc('p696_einheit',{c:d.id,aktion:'stand',p:{}},uid);
+            if(!gueltig())return false;
+            if(p.tag!==heute())throw Error('Der Lauftag hat gewechselt. Bitte öffne den Eintrag erneut.');
+            if(Array.isArray(frisch?.meine))letzteLaeufe=frisch.meine;
+            if(!laufPruefen(p.tag,p.meter,p.sekunden)){
+              zweiter.disabled=false;zweiter.focus();
+              return false;
+            }
+            status.textContent='Einheit wird gespeichert …';
+          }
           if(gruppeOffen&&form.gruppenfoto.files.length){
             const bild=await bildVorbereiten(form.gruppenfoto.files[0]);
             if(!bild?.bild)throw Error('Bitte ein lesbares Gruppenfoto wählen.');
@@ -87350,6 +87373,18 @@ const P696Spiel = (() => {
       sub.ohneNeuladen=true;sub.close();
     });
     const form=sub.querySelector('form'),haupt=sub.querySelector('.p696sp-haupt');
+    const vergleich=form.querySelector('[data-laufvergleich]'),zweiter=vergleich.querySelector('[data-zweitlauf]');
+    let vergleichKey='',letzteLaeufe=null;
+    function laufPruefen(tag,meter,sekunden){
+      const e=aehnlicherLauf(letzteLaeufe||(states.get(d)||s).meine,tag,meter,sekunden);
+      const key=e?JSON.stringify([e.id,tag,meter,sekunden,shotNr,form.uhrzeit.value]):'';
+      if(key!==vergleichKey){
+        vergleichKey=key;zweiter.checked=false;vergleich.hidden=!e;
+        vergleich.querySelector('[data-vergleichstext]').textContent=e?
+          'Schon erfasst? '+km(e.meter)+' km in '+dauer(e.sekunden)+'. Für denselben Lauf brauchst du keinen Screenshot.':'';
+      }
+      return !e||zweiter.checked;
+    }
     form.insertAdjacentHTML('beforeend','<p class="p696sp-fuss">Eintragen geht nur am selben Tag bis 23:59 Uhr.</p>');
     const auswahl=form.querySelector('[data-auswahl]'),neu=form.querySelector('[data-neuladen]');
     const filter=()=>{
@@ -87390,6 +87425,7 @@ const P696Spiel = (() => {
       haupt.disabled=form.hasAttribute('aria-busy')||(weg==='sport'&&m<min);
       form.querySelector('[data-min]').textContent=weg==='sport'&&m>0&&m<min?'Noch '+(min-m)+(min-m===1?' Minute':' Minuten')+' bis zur Einheit. Zählt ab '+min+' Minuten.':'Zählt ab '+min+' Minuten.';
       const meter=metersLesen(form.km.value),sek=zeitLesen(form.dauer.value);
+      laufPruefen(weg==='screenshot'?heute():null,meter,sek);
       form.querySelector('[data-schnitt]').innerHTML=meter>0&&sek>0?'Schnitt: <b>'+schnitt(meter,sek)+' pro km</b>':'';
     };
     form.addEventListener('input',zeigen);form.addEventListener('change',zeigen);zeigen();
