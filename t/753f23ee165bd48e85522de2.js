@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1300',v:'0.99.1300',datum:'2027-01-02',titel:'Karte nach Neustart prüfen',kurz:'Run Club',punkte:[{t:'Bei unveränderter GPS-Strecke kannst du eine offene Sonderkarte bis 24 Stunden nach Start im Free Run erneut prüfen.'}]},
   {id:'0.99.1299',v:'0.99.1299',datum:'2027-01-02',titel:'Karte erneut prüfen',kurz:'Free Run',punkte:[{t:'Kurz offline gewesen? Öffne Free Run in derselben Sitzung erneut und tippe auf „Karte erneut prüfen“. Dein Lauf ist schon gespeichert.'}]},
   {id:'0.99.1298',v:'0.99.1298',datum:'2027-01-02',titel:'Zwölf Icons pro Serie',kurz:'Mörlini',punkte:[{t:'Die beiden Icon-Serien sind komplett. An Aktionstagen gibt es für einen gültigen Lauf eine Sonderkarte ohne Losglück.'}]},
   {id:'0.99.1297',v:'0.99.1297',datum:'2027-01-02',titel:'Mörlini',kurz:'Zwölf Plätze pro Serie',punkte:[{t:'Vom Cover direkt zu neuen Karten. Im Run Club sammelst du nach Jahreszeit, im Pump Club findest du Kraft und Ausdauer. Icons entdeckst du in beiden Heften.'}]},

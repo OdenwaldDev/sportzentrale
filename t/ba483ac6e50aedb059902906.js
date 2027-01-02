@@ -4,7 +4,7 @@
       }
     }
   }
-  // Nur im Arbeitsspeicher der laufenden Sitzung. Keine Route, kein erneuter Versand ohne Tipp.
+  // Nur ein Prüfvermerk im vorhandenen Verlauf. Keine Route, kein Versand ohne Tipp.
   const offeneLaufkarten=new Map();
   function merkeLaufkarte(uid,junior,payload){
     const tag=uid+'|'+junior+'|'+new Date(payload.p_start).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin'});
@@ -29,6 +29,16 @@
       return entry;
     }
     return null;
+  }
+  function ladeKartenvermerk(uid,junior,rows){
+    for(const row of rows){
+      if(row.cardPending!==true||row.manual!==junior||!Number.isFinite(row.at)||row.at>Date.now()||
+        Date.now()-row.at>=86400000||!Number.isSafeInteger(row.s)||row.s<=0||
+        !Number.isFinite(row.m)||row.m<=0||row.m>99999)continue;
+      const payload={p_start:new Date(row.at).toISOString(),p_meter:Math.round(row.m),p_sekunden:row.s};
+      if(!offeneLaufkarte(uid,junior,rows))merkeLaufkarte(uid,junior,payload);
+      break;
+    }
   }
   async function logout(uid){
     for(const entry of offeneLaufkarten.values())if(!uid||entry.uid===uid)entferneLaufkarte(entry);
@@ -340,7 +350,7 @@
         return rows.slice(0,100);
       }catch{if(beforeStart)throw Error('Verlauf nicht lesbar. Bitte vor dem Start die Spielleitung kontaktieren.');throw Error('Verlauf nicht lesbar. Deine bisherigen Läufe bleiben unverändert. Lass diese Ansicht offen und kontaktiere die Spielleitung.')}
     }
-    try{history=readFreeHistory(true)}catch{}
+    try{history=readFreeHistory(true);if(!superview)ladeKartenvermerk(uid,junior,history)}catch{}
     let draftMeters=0,splits=[];
     const laps=(values,max)=>Array.isArray(values)?values.slice(0,100).filter((v,i)=>Number.isSafeInteger(v)&&v>0&&v<=max&&(!i||v>values[i-1])):[];
     const lapRows=(values,max)=>{
@@ -414,6 +424,13 @@
           timeout=setTimeout(()=>{controller.abort();resolve(null)},6000);
         })]);
         if(typeof ok==='boolean'){
+          if(offeneLaufkarten.get(entry.tag)===entry){
+            try{
+              const rows=readFreeHistory();
+              const row=rows.find(x=>x.cardPending&&x.manual===junior&&x.at===Date.parse(payload.p_start)&&x.s===payload.p_sekunden);
+              if(row){delete row.cardPending;localStorage.setItem(key,JSON.stringify(rows))}
+            }catch{}
+          }
           entferneLaufkarte(entry);
           return ok?'Sonderkarte im Mörlini.':'Keine Sonderkarte für diesen Lauf.';
         }
@@ -1248,6 +1265,9 @@
             if(coverage?.zuSchnell)item.zuSchnell=coverage.zuSchnell;
             item.splits=(coverage?.splits||[]).map((sec,i,a)=>sec-(a[i-1]||0));
           }
+          const payload=(junior?jrEvidence>0:!superview&&festTag(item.at))&&area.querySelector('[name=jrCard]')?.checked
+            ?{p_start:new Date(item.at).toISOString(),p_meter:junior?jrEvidence:Math.round(m),p_sekunden:s}:null;
+          if(payload&&payload.p_meter===Math.round(item.m))item.cardPending=true;
           const next=[item,...currentHistory.filter(x=>x.id!==item.id)].slice(0,100);
           try{localStorage.setItem(key,JSON.stringify(next))}
           catch(err){
@@ -1255,8 +1275,6 @@
             throw Error('Speichern fehlgeschlagen. Lass den Lauf offen und prüfe den Gerätespeicher.');
           }
           history=next;finishedRun=item;
-          const payload=(junior?jrEvidence>0:!superview&&festTag(item.at))&&area.querySelector('[name=jrCard]')?.checked
-            ?{p_start:new Date(item.at).toISOString(),p_meter:junior?jrEvidence:Math.round(m),p_sekunden:s}:null;
           const award=payload?await claimRunCard(merkeLaufkarte(uid,junior,payload)):'';
           if(!valid())return;
           if(!junior){

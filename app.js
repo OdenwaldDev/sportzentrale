@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1299', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1300', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21496,6 +21496,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1300',v:'0.99.1300',datum:'2027-01-02',titel:'Karte nach Neustart prüfen',kurz:'Run Club',punkte:[{t:'Bei unveränderter GPS-Strecke kannst du eine offene Sonderkarte bis 24 Stunden nach Start im Free Run erneut prüfen.'}]},
   {id:'0.99.1299',v:'0.99.1299',datum:'2027-01-02',titel:'Karte erneut prüfen',kurz:'Free Run',punkte:[{t:'Kurz offline gewesen? Öffne Free Run in derselben Sitzung erneut und tippe auf „Karte erneut prüfen“. Dein Lauf ist schon gespeichert.'}]},
   {id:'0.99.1298',v:'0.99.1298',datum:'2027-01-02',titel:'Zwölf Icons pro Serie',kurz:'Mörlini',punkte:[{t:'Die beiden Icon-Serien sind komplett. An Aktionstagen gibt es für einen gültigen Lauf eine Sonderkarte ohne Losglück.'}]},
   {id:'0.99.1297',v:'0.99.1297',datum:'2027-01-02',titel:'Mörlini',kurz:'Zwölf Plätze pro Serie',punkte:[{t:'Vom Cover direkt zu neuen Karten. Im Run Club sammelst du nach Jahreszeit, im Pump Club findest du Kraft und Ausdauer. Icons entdeckst du in beiden Heften.'}]},
@@ -95519,7 +95520,7 @@ const P696 = (() => {
       }
     }
   }
-  // Nur im Arbeitsspeicher der laufenden Sitzung. Keine Route, kein erneuter Versand ohne Tipp.
+  // Nur ein Prüfvermerk im vorhandenen Verlauf. Keine Route, kein Versand ohne Tipp.
   const offeneLaufkarten=new Map();
   function merkeLaufkarte(uid,junior,payload){
     const tag=uid+'|'+junior+'|'+new Date(payload.p_start).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin'});
@@ -95544,6 +95545,16 @@ const P696 = (() => {
       return entry;
     }
     return null;
+  }
+  function ladeKartenvermerk(uid,junior,rows){
+    for(const row of rows){
+      if(row.cardPending!==true||row.manual!==junior||!Number.isFinite(row.at)||row.at>Date.now()||
+        Date.now()-row.at>=86400000||!Number.isSafeInteger(row.s)||row.s<=0||
+        !Number.isFinite(row.m)||row.m<=0||row.m>99999)continue;
+      const payload={p_start:new Date(row.at).toISOString(),p_meter:Math.round(row.m),p_sekunden:row.s};
+      if(!offeneLaufkarte(uid,junior,rows))merkeLaufkarte(uid,junior,payload);
+      break;
+    }
   }
   async function logout(uid){
     for(const entry of offeneLaufkarten.values())if(!uid||entry.uid===uid)entferneLaufkarte(entry);
@@ -95855,7 +95866,7 @@ const P696 = (() => {
         return rows.slice(0,100);
       }catch{if(beforeStart)throw Error('Verlauf nicht lesbar. Bitte vor dem Start die Spielleitung kontaktieren.');throw Error('Verlauf nicht lesbar. Deine bisherigen Läufe bleiben unverändert. Lass diese Ansicht offen und kontaktiere die Spielleitung.')}
     }
-    try{history=readFreeHistory(true)}catch{}
+    try{history=readFreeHistory(true);if(!superview)ladeKartenvermerk(uid,junior,history)}catch{}
     let draftMeters=0,splits=[];
     const laps=(values,max)=>Array.isArray(values)?values.slice(0,100).filter((v,i)=>Number.isSafeInteger(v)&&v>0&&v<=max&&(!i||v>values[i-1])):[];
     const lapRows=(values,max)=>{
@@ -95929,6 +95940,13 @@ const P696 = (() => {
           timeout=setTimeout(()=>{controller.abort();resolve(null)},6000);
         })]);
         if(typeof ok==='boolean'){
+          if(offeneLaufkarten.get(entry.tag)===entry){
+            try{
+              const rows=readFreeHistory();
+              const row=rows.find(x=>x.cardPending&&x.manual===junior&&x.at===Date.parse(payload.p_start)&&x.s===payload.p_sekunden);
+              if(row){delete row.cardPending;localStorage.setItem(key,JSON.stringify(rows))}
+            }catch{}
+          }
           entferneLaufkarte(entry);
           return ok?'Sonderkarte im Mörlini.':'Keine Sonderkarte für diesen Lauf.';
         }
@@ -96763,6 +96781,9 @@ const P696 = (() => {
             if(coverage?.zuSchnell)item.zuSchnell=coverage.zuSchnell;
             item.splits=(coverage?.splits||[]).map((sec,i,a)=>sec-(a[i-1]||0));
           }
+          const payload=(junior?jrEvidence>0:!superview&&festTag(item.at))&&area.querySelector('[name=jrCard]')?.checked
+            ?{p_start:new Date(item.at).toISOString(),p_meter:junior?jrEvidence:Math.round(m),p_sekunden:s}:null;
+          if(payload&&payload.p_meter===Math.round(item.m))item.cardPending=true;
           const next=[item,...currentHistory.filter(x=>x.id!==item.id)].slice(0,100);
           try{localStorage.setItem(key,JSON.stringify(next))}
           catch(err){
@@ -96770,8 +96791,6 @@ const P696 = (() => {
             throw Error('Speichern fehlgeschlagen. Lass den Lauf offen und prüfe den Gerätespeicher.');
           }
           history=next;finishedRun=item;
-          const payload=(junior?jrEvidence>0:!superview&&festTag(item.at))&&area.querySelector('[name=jrCard]')?.checked
-            ?{p_start:new Date(item.at).toISOString(),p_meter:junior?jrEvidence:Math.round(m),p_sekunden:s}:null;
           const award=payload?await claimRunCard(merkeLaufkarte(uid,junior,payload)):'';
           if(!valid())return;
           if(!junior){
