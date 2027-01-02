@@ -718,21 +718,32 @@ function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
    const check=async()=>{
     if(!valid()||ticket!==rev||document.hidden||go.disabled)return;
     const current=++request;
+    // Beim Zurückkehren darf eine alte Antwort die Installationshilfe nicht überspringen.
+    watchInstalled=false;
+    if(!keepMessage){
+     status.removeAttribute('data-reachable');status.textContent='';
+     const link=el.querySelector('.sport-beta');if(link)link.hidden=false;
+     const change=el.querySelector('.sport-change');if(change)change.textContent=selected?'Gerät wechseln':'Uhr auswählen';
+    }
     let state;
     try{state=await plugin.watchStatus({account:id})}catch{}
     if(current!==request||!valid()||ticket!==rev||document.hidden||go.disabled)return;
     const reachable=!state?.waiting&&state?.reachable===true;
-    watchInstalled=reachable||(!state?.waiting&&state?.installed===true);
-    if(state?.waiting&&++attempt<=2)setTimeout(check,800);
+    // Android meldet hier nur einen nahen Wear-OS-Knoten. Die Installation ist damit offen.
+    watchInstalled=!state?.waiting&&(state?.installed===true||(setup.os==='ios'&&reachable&&state?.installed!==false));
+    if(state?.waiting&&++attempt<=2)setTimeout(()=>{if(current===request)void check()},800);
     if(!keepMessage)status.toggleAttribute('data-reachable',reachable);
     const change=el.querySelector('.sport-change');
     if(change)change.textContent=watchInstalled?'Andere Uhr':selected?'Gerät wechseln':'Uhr auswählen';
     const install=el.querySelector('.sport-beta');
-    if(install)install.hidden=watchInstalled;
+    if(install){
+     install.hidden=watchInstalled;
+     if(setup.os==='android')install.textContent=reachable?'696 auf der Uhr installieren':'Galaxy Watch testen';
+    }
     if(keepMessage)return;
     status.textContent=state?.waiting?'':state?.reachable===true?
      (setup.os==='ios'?'Apple Watch erreichbar':'Wear OS erreichbar'):
-     state?.installed===true?'Watch-App installiert':state?.paired===true?'Apple Watch gekoppelt':'';
+     state?.installed===true?'Watch-App installiert':state?.paired===true?(setup.os==='ios'?'Apple Watch gekoppelt':'Wear OS gekoppelt'):'';
    };
    erneut=check;void check();
   }
