@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1261', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1262', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -8932,10 +8932,14 @@ function sv4Team(p,s){
 function sv4Zuk(p,s){ const r=sv4SS(p.id,s||sv4S()); return r?r.zukunft:(sv4Team(p,s)?'bleibt':null); }
 function sv4Kader(team,s){ s=s||sv4S(); return players.filter(p=>sv4Team(p,s)===team||(sv4SS(p.id,s)||{}).team===team&&(sv4SS(p.id,s)||{}).zukunft==='ziel'); }
 async function sv4SSSet(pid,s,upd){
+  const konto=SVB.user?.id, client=SVB.sb;
+  if(!konto)throw Error('Bitte erneut anmelden.');
   const cur=sv4SS(pid,s)||{}; const p=sv4P(pid);
   const row=Object.assign({player_id:pid,saison:s,team:cur.team!==undefined&&cur.player_id?cur.team:(p?sv4Team(p,s):null),zukunft:cur.zukunft||'bleibt',rolle:cur.rolle||null,pos:cur.pos||null,notiz:cur.notiz||null},upd);
   if(row.pos&&!SV4_POS.includes(row.pos))row.pos=null;
   const {data,error}=await SVB.sb.from('spieler_saison').upsert(row,{onConflict:'player_id,saison'}).select().single(); if(error)throw new Error(error.message);
+  if(konto!==SVB.user?.id||client!==SVB.sb)throw Error('Konto gewechselt.');
+  if(!data||String(data.player_id)!==String(pid)||data.saison!==s)throw Error('Speicherung nicht bestätigt.');
   SV4.ss.set(pid+'|'+s,data); sv4Bump(); return data;
 }
 /* Wie steht der Spieler zum Verein? (für Kopfzeile, Listen, Filter) */
@@ -21463,6 +21467,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1262',v:'0.99.1262',datum:'2027-01-02',titel:'Kaderplanung',kurz:'Kader',punkte:[{t:'Während des Speicherns bleibt die Zeile gesperrt. Bei Sammeländerungen siehst du, wie viele bestätigt wurden.'}]},
   {id:'0.99.1261',v:'0.99.1261',datum:'2027-01-02',titel:'Kaderübersicht',kurz:'Kader',punkte:[{t:'Auf dem Handy stehen Werte, Rolle und Status direkt unter dem Spielernamen.'}]},
   {id:'0.99.1260',v:'0.99.1260',datum:'2027-01-02',titel:'Kader und Kandidaten',kurz:'Scouting',punkte:[{t:'Bei einer leeren Auswahl kannst du die Filter zurücksetzen oder aus der Kandidatenliste direkt Spieler entdecken.'}]},
   {id:'0.99.1259',v:'0.99.1259',datum:'2027-01-02',titel:'Kaderprofil',kurz:'Kader',punkte:[{t:'Die Suche bleibt auch ohne Kaderdaten verfügbar. Unbekannte Fußangaben lösen keine Linksfuß-Warnung mehr aus.'}]},
@@ -26775,13 +26780,22 @@ function k1Sp(p){
     jetzt,status:st.status,team:st.team,rolle:st.rolle,rolleAnnahme:st.rolleAnnahme,annahme:st.annahme,quelle:st.quelle,p};
 }
 function k1Alle(){ return k1Pool().map(k1Sp); }
+const k1Offen=new Set();
+function k1PlanKonto(){return k1Darf()&&k1Schreib()?SVB.user?.id:null;}
 async function k1Speichern(id,status,rolle,team){
-  const p=sv4P(id); if(!p)return; const nx=k1Nx(), jetzt=sv4Team(p,k1S());
+  const konto=k1PlanKonto();
+  if(!konto)throw Error('Keine Schreibrechte.');
+  const p=sv4P(id); if(!p)throw Error('Spieler nicht verfügbar.'); const nx=k1Nx(), jetzt=sv4Team(p,k1S());
   const z=V1K.planZeile(status,rolle,team);
   if(status==='eingeplant'&&team&&jetzt&&team!==jetzt)z.zukunft=team==='1'?'hoch':'runter';
   if(status==='eingeplant'&&!jetzt)z.zukunft='neu';
-  await sv4SSSet(id,nx,z);
-  k1SyncBald();
+  const key=JSON.stringify([konto,nx,id]);
+  if(k1Offen.has(key))throw Error('Änderung wird noch gespeichert.');
+  k1Offen.add(key);
+  try{
+    await sv4SSSet(id,nx,z);
+    if(konto===k1PlanKonto()&&nx===k1Nx())k1SyncBald();
+  }finally{k1Offen.delete(key);}
 }
 /* ---------- Plan je Mannschaft (System, Ziel, Plätze) ---------- */
 function k1PlanLaden(force){
@@ -26810,15 +26824,24 @@ function k1BedarfeBerechnen(team){
   return V1K.bedarfe({saison:nx,team,system:pl.system,system2:pl2.system,ziel:pl.ziel,kader:alle,zweite:team==='1'?alle:[],jugend:k1Jugend().map(k1JuSp),fix})
     .map(b=>Object.assign(b,{titel:`${V1K.POSL[b.pos]}: ${K1_ART[b.art]}`}));
 }
-function k1SyncBald(){ clearTimeout(K1.syncT); K1.syncT=setTimeout(()=>k1Sync().catch(e=>console.warn('Bedarf',e)),900); }
+function k1SyncBald(){
+  clearTimeout(K1.syncT);
+  const konto=SVB.user?.id,client=SVB.sb;
+  K1.syncT=setTimeout(()=>{
+    if(konto&&konto===SVB.user?.id&&client===SVB.sb)k1Sync().catch(e=>console.warn('Bedarf',e));
+  },900);
+}
 async function k1Sync(){
-  if(!k1Darf()||K1.syncBusy||!V1.werte)return; K1.syncBusy=true;
+  const konto=SVB.user?.id,client=SVB.sb;
+  const aktuell=()=>konto&&konto===SVB.user?.id&&client===SVB.sb&&k1Darf();
+  if(!aktuell()||K1.syncBusy||!V1.werte)return; K1.syncBusy=true;
+  if(K1.syncKonto!==konto){K1.syncKonto=konto;K1.syncSig={};}
   try{ const nx=k1Nx();
     for(const t of ['1','2']){ const L=k1BedarfeBerechnen(t).map(b=>({schluessel:b.schluessel,titel:b.titel,pos:b.pos,rolle:b.rolle,art:b.art,ref:b.ref,ziel:b.ziel,grund:b.grund,
         intern:b.intern.map(x=>({id:x.id,name:x.name,stufe:x.stufe,ca:x.ca,hinweis:x.hinweis})),kriterien:b.kriterien,extern:b.extern}));
       const sig=JSON.stringify(L); if(K1.syncSig[nx+t]===sig)continue;
-      const {error}=await SVB.sb.rpc('bedarf_v1_sync',{p_saison:nx,p_team:t,p_liste:L}); if(error)throw new Error(error.message); K1.syncSig[nx+t]=sig; }
-    const {data}=await SVB.sb.from('bedarfe').select('*').order('created_at',{ascending:false}).limit(400); if(data)SV4.bed=data;
+      const {error}=await SVB.sb.rpc('bedarf_v1_sync',{p_saison:nx,p_team:t,p_liste:L}); if(!aktuell())return; if(error)throw new Error(error.message); K1.syncSig[nx+t]=sig; }
+    const {data}=await SVB.sb.from('bedarfe').select('*').order('created_at',{ascending:false}).limit(400); if(aktuell()&&data)SV4.bed=data;
   }finally{ K1.syncBusy=false; }
 }
 function k1BedarfObj(schluessel){ return (SV4.bed||[]).find(b=>b.schluessel===schluessel)||null; }
@@ -26915,17 +26938,51 @@ function k1Liste(L){
       <td><select data-k1s="team"${k1Schreib()&&s.status==='eingeplant'?'':' disabled'}><option value="1"${s.team==='1'?' selected':''}>1.</option><option value="2"${s.team==='2'?' selected':''}>2.</option></select></td></tr>`).join('')}</tbody></table></div>`;
 }
 function k1BindListe(P,again){
-  P.querySelectorAll('tr[data-id] select[data-k1s]').forEach(sel=>sel.onchange=async()=>{ const tr=sel.closest('tr'), id=tr.dataset.id, s=k1Sp(sv4P(id));
-    const st=tr.querySelector('[data-k1s="status"]').value, ro=tr.querySelector('[data-k1s="rolle"]').value, tm=tr.querySelector('[data-k1s="team"]').value||s.team||s.jetzt;
-    sel.disabled=true; try{ await k1Speichern(id,st,ro,tm); kToast('✓ Plan gespeichert'); }catch(e){ kToast('⚠️ '+e.message); } again(); }); }
+  const konto=k1PlanKonto(),nx=k1Nx();
+  P.querySelectorAll('tr[data-id] select[data-k1s]').forEach(sel=>sel.onchange=async()=>{
+    if(!konto||konto!==k1PlanKonto()||nx!==k1Nx()||!sel.isConnected||sel.disabled)return;
+    const tr=sel.closest('tr'),id=tr.dataset.id;
+    const value=key=>tr.querySelector('[data-k1s="'+key+'"]').value;
+    const st=value('status'),ro=value('rolle'),tm=value('team');
+    const inputs=[...tr.querySelectorAll('select[data-k1s]:not(:disabled)')];
+    inputs.forEach(x=>x.disabled=true);
+    tr.setAttribute('aria-busy','true');
+    let text='✓ Plan gespeichert';
+    try{await k1Speichern(id,st,ro,tm);}
+    catch(e){text='Plan nicht bestätigt. Bitte prüfen.';}
+    finally{
+      tr.removeAttribute('aria-busy');
+      if(konto===k1PlanKonto()&&nx===k1Nx()&&sel.isConnected){
+        inputs.forEach(x=>x.disabled=false);
+        kToast(text);again();
+      }
+    }
+  });
+}
 function k1BindPlanung(P,E,pl,nx,t){
   P.querySelectorAll('[data-svp]').forEach(x=>x.onclick=()=>openModal(x.dataset.svp));
   P.querySelectorAll('[data-k1t]').forEach(b=>b.onclick=()=>{ K1.team=b.dataset.k1t; k1Planung(); });
   P.querySelectorAll('.k1-leiste select[data-k1]').forEach(s=>s.onchange=async()=>{ try{ await k1PlanSet(nx,t,{[s.dataset.k1]:s.value}); kToast('✓ Gespeichert'); }catch(e){ kToast('⚠️ '+e.message); } k1Planung(); });
   k1BindListe(P,k1Planung);
   P.querySelectorAll('[data-k1g]').forEach(b=>b.onclick=()=>{ const g=k1LetztesGespraech(b.dataset.k1g); kd4GesprEditor(b.dataset.k1g,g&&g.naechstes_am?g.id:null); });
-  const best=P.querySelector('[data-k1best]'); if(best)best.onclick=async()=>{ best.disabled=true; const L=k1Alle().filter(s=>s.status==='eingeplant'&&(s.team===t)&&(s.annahme||s.rolleAnnahme));
-    try{ for(const s of L)await k1Speichern(s.id,'eingeplant',s.rolle||'offen',s.team); kToast(`✓ ${L.length} bestätigt`); }catch(e){ kToast('⚠️ '+e.message); } k1Planung(); };
+  const best=P.querySelector('[data-k1best]'),konto=k1PlanKonto();
+  if(best)best.onclick=async()=>{
+    const aktuell=()=>konto&&konto===k1PlanKonto()&&nx===k1Nx()&&best.isConnected;
+    if(!aktuell()||best.disabled)return;
+    best.disabled=true; const L=k1Alle().filter(s=>s.status==='eingeplant'&&(s.team===t)&&(s.annahme||s.rolleAnnahme));
+    let fertig=0;
+    try{
+      for(const s of L){
+        if(!aktuell())return;
+        await k1Speichern(s.id,'eingeplant',s.rolle||'offen',s.team);
+        fertig++;
+      }
+    }catch{}
+    if(aktuell()){
+      kToast(fertig===L.length?`✓ ${fertig} bestätigt`:`${fertig} von ${L.length} bestätigt. Bitte prüfen.`);
+      k1Planung();
+    }
+  };
   P.querySelectorAll('[data-k1scout]').forEach(b=>b.onclick=()=>{ const o=k1BedarfObj(b.dataset.k1scout); if(o){ S1.bedarf=o.id; goTab('sbedarf'); } });
   P.querySelectorAll('.k1-pl [data-slot]').forEach(b=>b.onclick=()=>k1SlotWahl(E[+b.dataset.slot],nx,t,'plan_slots',k1Alle().filter(s=>s.status==='eingeplant'&&s.team===t),k1Planung));
   k1JugendBind(P);
