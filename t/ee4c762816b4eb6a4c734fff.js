@@ -55,13 +55,13 @@ function fwWatchToggle(){
  };
  const stop=()=>{
   if(FW.watchPulse!==watch)return;
-  sequence++;clearInterval(interval);unwatch();FW.watchPulse=null;clear();
+  sequence++;clearTimeout(pending?.timer);clearInterval(interval);unwatch();FW.watchPulse=null;clear();
  };
  const watch={stop,series:[],name:source.name,hint:source.apple?fwAppleWatchHint():'',missing:false,value:()=>point&&valid()&&!unwatch.suspended()&&elapsed(point)<15000?point.bpm:null};
  let resumePending=false;
  const wake=()=>{
   if(!valid()){stop();return}
-  if(unwatch.suspended()){resumePending=true;sequence++;pending=null;clear();return}
+  if(unwatch.suspended()){resumePending=true;sequence++;clearTimeout(pending?.timer);pending=null;clear();return}
   if(!watch.value())clear();
   if(resumePending){
    resumePending=false;
@@ -77,13 +77,22 @@ function fwWatchToggle(){
   if(!valid()){stop();return}
   if(unwatch.suspended())return;
   if(pending&&elapsed(pending)<15000)return;
+  clearTimeout(pending?.timer);
   const n=++sequence,time=Date.now(),tick=performance.now();
-  pending={time,tick,age:0};
+  // Auch ohne erste Messung muss eine ausgebliebene Antwort erkennbar sein.
+  const timer=setTimeout(()=>{
+   if(n!==sequence)return;
+   if(!valid()){stop();return}
+   sequence++;pending=null;
+   if(unwatch.suspended())return;
+   watch.hint='';watch.retrying=true;watch.missing=true;clear();
+  },15000);
+  pending={time,tick,age:0,timer};
   try{
    const r=await source.api.watchPulse(request);
    if(n!==sequence)return;
    if(!valid()){stop();return}
-   watch.hint='';
+   watch.hint='';watch.retrying=false;
    const sample={time,tick,age:r?.ageMillis,bpm:r?.bpm};
    if(unwatch.suspended()||!Number.isInteger(sample.bpm)||sample.bpm<25||sample.bpm>250||
       !Number.isInteger(sample.age)||sample.age<0||elapsed(sample)>=15000){watch.missing=true;clear();return}
@@ -112,9 +121,9 @@ function fwWatchToggle(){
     if(status)status.textContent='Health mit diesem Konto verbinden.';
     return;
    }
-   watch.hint=source.apple?fwAppleWatchHint(error?.code):'';
+   watch.retrying=false;watch.hint=source.apple?fwAppleWatchHint(error?.code):'';
    watch.missing=true;clear();
-  }finally{if(n===sequence)pending=null}
+  }finally{clearTimeout(timer);if(n===sequence)pending=null}
  };
  render();interval=setInterval(poll,4000);void poll();
 }
@@ -145,7 +154,7 @@ function fwGurtZeigen(){
  b.disabled=!!FW.koppelt;
  b.toggleAttribute('data-linked',!!FW.gurt);
  b.textContent=FW.koppelt?'Verbinde …':FW.gurt?'Trennen':FW.gurtInfo?'Neu verbinden':'Sensor verbinden';
- const info=watch?(value?'Letzter Uhrenwert':watch.hint|| (watch.missing?(watch.name==='Galaxy Watch'?'Kein Uhrenwert · Auf der Uhr Herz und „Teilen“ antippen.':'Kein Uhrenwert · Training geht weiter'):'Warte auf Uhrenwert')):FW.gurtInfo||'Live-Anzeige · ohne Speicherung';
+ const info=watch?(value?'Letzter Uhrenwert':watch.retrying?'Keine Antwort · Verbinde Uhr erneut …':watch.hint|| (watch.missing?(watch.name==='Galaxy Watch'?'Kein Uhrenwert · Auf der Uhr Herz und „Teilen“ antippen.':'Kein Uhrenwert · Training geht weiter'):'Warte auf Uhrenwert')):FW.gurtInfo||'Live-Anzeige · ohne Speicherung';
  if(status.textContent!==info)status.textContent=info;
  const current=h.querySelector('[data-now-bpm]');current.hidden=!value;
  current.textContent=value?value+' bpm':'';
