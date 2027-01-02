@@ -407,12 +407,13 @@
     }
     async function offerJuniorGps(tip,caption){
       if(!tip||typeof juniorGpsSession!=='function')return;
-      const session=juniorGpsSession(uid,()=>valid()&&session===jrGps,meters=>{
+      const session=juniorGpsSession(uid,()=>valid()&&session===jrGps,(meters,signal)=>{
         if(!valid()||session!==jrGps||!started||ended)return;
         if(meters===null){
           stopJuniorGps();jrStatus='GPS unterbrochen · Stoppuhr läuft';
         }else if(Number.isSafeInteger(meters)&&meters>=0&&meters<=300000){
-          jrMeters=meters;jrStatus=freeKm(meters)+' km · GPS';
+          jrMeters=meters;
+          jrStatus=signal==='suche'?(meters?freeKm(meters)+' km · ':'')+'GPS wird gesucht …':freeKm(meters)+' km · GPS';
         }
       });
       jrGps=session;

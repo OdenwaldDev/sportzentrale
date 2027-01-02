@@ -657,12 +657,21 @@ function juniorGpsSession(uid,valid,onMeters){
       if(!ok)return fail();
       until=Date.now()+35000;timer=setTimeout(renew,30000);
     };
+    let nachAusfall=0;
+    function signalFehler(error){
+      if(id!==generation)return;
+      if(!current()||document.hidden||Date.now()>=until||![2,3].includes(error?.code))return fail();
+      // Der laufende Watch kann wieder liefern. Keine Strecke über die Lücke schätzen.
+      last=null;
+      nachAusfall=Date.now();
+      onMeters(Math.round(meters),'suche');
+    }
     function point({coords,timestamp:t}){
       if(id!==generation)return;
       if(!current()||document.hidden||Date.now()>=until)return fail();
       const {latitude:x,longitude:y,accuracy:a}=coords;
       if(![x,y,a,t].every(Number.isFinite)||Math.abs(x)>90||Math.abs(y)>180||
-         a<=0||a>25||Math.abs(Date.now()-t)>10000)return;
+         a<=0||a>25||t<nachAusfall||Math.abs(Date.now()-t)>10000)return;
       if(last){
         const dt=(t-last.t)/1000;
         if(dt<=0)return;
@@ -678,7 +687,7 @@ function juniorGpsSession(uid,valid,onMeters){
     }
     try{
       until=Date.now()+35000;
-      watch=navigator.geolocation.watchPosition(point,()=>{if(id===generation)fail();},
+      watch=navigator.geolocation.watchPosition(point,signalFehler,
         {enableHighAccuracy:true,maximumAge:0,timeout:30000});
       document.addEventListener('visibilitychange',visibility);
       window.addEventListener('pagehide',fail);

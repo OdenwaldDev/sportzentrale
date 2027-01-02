@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1263', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1264', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -21467,6 +21467,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1264',v:'0.99.1264',datum:'2027-01-02',titel:'GPS im Jugendbereich',kurz:'Run Club',punkte:[{t:'Bei kurzem Signalverlust bleibt die Strecke im geöffneten Laufdialog erhalten. Die Messung läuft weiter, sobald GPS zurück ist.'}]},
   {id:'0.99.1263',v:'0.99.1263',datum:'2027-01-02',titel:'Gerätestatus',kurz:'Run Club',punkte:[{t:'Die Geräteanzeige bleibt nach dem Abgleich aktuell. Beim Zurücksetzen verschwindet der letzte Puls sofort.'}]},
   {id:'0.99.1262',v:'0.99.1262',datum:'2027-01-02',titel:'Kaderplanung',kurz:'Kader',punkte:[{t:'Während des Speicherns bleibt die Zeile gesperrt. Bei Sammeländerungen siehst du, wie viele bestätigt wurden.'}]},
   {id:'0.99.1261',v:'0.99.1261',datum:'2027-01-02',titel:'Kaderübersicht',kurz:'Kader',punkte:[{t:'Auf dem Handy stehen Werte, Rolle und Status direkt unter dem Spielernamen.'}]},
@@ -91369,12 +91370,21 @@ function juniorGpsSession(uid,valid,onMeters){
       if(!ok)return fail();
       until=Date.now()+35000;timer=setTimeout(renew,30000);
     };
+    let nachAusfall=0;
+    function signalFehler(error){
+      if(id!==generation)return;
+      if(!current()||document.hidden||Date.now()>=until||![2,3].includes(error?.code))return fail();
+      // Der laufende Watch kann wieder liefern. Keine Strecke über die Lücke schätzen.
+      last=null;
+      nachAusfall=Date.now();
+      onMeters(Math.round(meters),'suche');
+    }
     function point({coords,timestamp:t}){
       if(id!==generation)return;
       if(!current()||document.hidden||Date.now()>=until)return fail();
       const {latitude:x,longitude:y,accuracy:a}=coords;
       if(![x,y,a,t].every(Number.isFinite)||Math.abs(x)>90||Math.abs(y)>180||
-         a<=0||a>25||Math.abs(Date.now()-t)>10000)return;
+         a<=0||a>25||t<nachAusfall||Math.abs(Date.now()-t)>10000)return;
       if(last){
         const dt=(t-last.t)/1000;
         if(dt<=0)return;
@@ -91390,7 +91400,7 @@ function juniorGpsSession(uid,valid,onMeters){
     }
     try{
       until=Date.now()+35000;
-      watch=navigator.geolocation.watchPosition(point,()=>{if(id===generation)fail();},
+      watch=navigator.geolocation.watchPosition(point,signalFehler,
         {enableHighAccuracy:true,maximumAge:0,timeout:30000});
       document.addEventListener('visibilitychange',visibility);
       window.addEventListener('pagehide',fail);
@@ -95355,12 +95365,13 @@ const P696 = (() => {
     }
     async function offerJuniorGps(tip,caption){
       if(!tip||typeof juniorGpsSession!=='function')return;
-      const session=juniorGpsSession(uid,()=>valid()&&session===jrGps,meters=>{
+      const session=juniorGpsSession(uid,()=>valid()&&session===jrGps,(meters,signal)=>{
         if(!valid()||session!==jrGps||!started||ended)return;
         if(meters===null){
           stopJuniorGps();jrStatus='GPS unterbrochen · Stoppuhr läuft';
         }else if(Number.isSafeInteger(meters)&&meters>=0&&meters<=300000){
-          jrMeters=meters;jrStatus=freeKm(meters)+' km · GPS';
+          jrMeters=meters;
+          jrStatus=signal==='suche'?(meters?freeKm(meters)+' km · ':'')+'GPS wird gesucht …':freeKm(meters)+' km · GPS';
         }
       });
       jrGps=session;
