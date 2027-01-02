@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1258', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1259', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -4045,13 +4045,14 @@ const SB_POSG=['TW','IV','AV','ZM','OM','Flügel','ST'];
 let sbQ={pos:'',rol:'',sk:'',foot:'',kreis:'alle'}, sbQuickOpen=false;
 function sbSquad(){ return players.filter(p=>p.own&&!p.isJugend&&!p.verzicht&&(p.kader===1||(p.kader==null&&!/\bII\b/.test(p.club||'')))); }
 function sbGaps(sq){
+  if(!sq.length)return {G:[],rated:0};
   const G=[], by=pos=>sq.filter(p=>p.pos===pos), bogen=p=>sbOf(p), hasSk=(k,list)=>(list||sq).some(p=>bogen(p).sk.some(x=>x.k===k)), hasRole=(k,list)=>(list||sq).some(p=>bogen(p).rol===k);
   const iv=by('IV'), av=by('AV'), st=by('ST'), tw=by('TW');
   const rated=sq.filter(p=>sbHas(bogen(p))).length;
-  if(tw.length<2)G.push({lvl:'hoch',t:'Nur '+tw.length+' Torwart im Kader',q:{pos:'TW'}});
-  if(iv.length&&!iv.some(p=>p.fuss==='Links'||p.fuss==='Beidfüßig'))G.push({lvl:'hoch',t:'Kein Linksfuß in der Innenverteidigung'+(iv.some(p=>!p.fuss)?' (Fuß bei '+iv.filter(p=>!p.fuss).length+' IV noch offen)':''),q:{pos:'IV',foot:'Links'}});
-  if(av.length<3)G.push({lvl:'mittel',t:'Nur '+av.length+' gelernte Außenverteidiger',q:{pos:'AV'}});
-  if(av.length&&!av.some(p=>p.fuss==='Links'||p.fuss==='Beidfüßig'))G.push({lvl:'mittel',t:'Kein Linksfuß auf der Außenverteidiger-Position',q:{pos:'AV',foot:'Links'}});
+  if(tw.length<2)G.push({lvl:'hoch',t:tw.length?'Nur ein Torwart':'Kein Torwart erfasst',q:{pos:'TW'}});
+  if(iv.length&&iv.every(p=>p.fuss==='Rechts'))G.push({lvl:'hoch',t:'Kein Linksfuß in der Innenverteidigung',q:{pos:'IV',foot:'Links'}});
+  if(av.length<3)G.push({lvl:'mittel',t:['Keine Außenverteidiger erfasst','Nur ein Außenverteidiger','Nur zwei Außenverteidiger'][av.length],q:{pos:'AV'}});
+  if(av.length&&av.every(p=>p.fuss==='Rechts'))G.push({lvl:'mittel',t:'Kein Linksfuß auf der Außenverteidiger-Position',q:{pos:'AV',foot:'Links'}});
   if(rated>=5){
     if(!hasRole('st-ziel',st)&&!hasSk('kopfball',st))G.push({lvl:'mittel',t:'Kein Zielspieler / kopfballstarker Stürmer',q:{pos:'ST',rol:'st-ziel'}});
     if(!hasSk('standard'))G.push({lvl:'mittel',t:'Kein Standardspezialist',q:{sk:'standard'}});
@@ -4075,15 +4076,14 @@ function sbKaderRender(){
   const rolesAll=Object.values(SB_ROLES).flat();
   const res=sbSearch();
   el.innerHTML=`<div class="card sbkader">
-    <div class="adm-head"><div><h3 style="margin:0;display:flex;gap:8px;align-items:center">${SVI('layers')} Kader-Profil 26/27</h3>
-      <p style="margin:6px 0 0;font-size:13.5px">Rollen, Special Skills, Fuß und Charakter der Ersten, wie im Karrieremodus. So seht ihr, welche Typen fehlen, und sucht gezielt danach.</p></div>
-      <div class="adm-stats"><div class="adm-stat"><b>${sq.length}</b><span>im Kader</span></div><div class="adm-stat"><b>${rated}</b><span>mit Spielerbogen</span></div><div class="adm-stat"><b>${sq.filter(p=>p.fuss).length}</b><span>Fuß bekannt</span></div></div></div>
+    <div class="adm-head"><div><h3 style="margin:0;display:flex;gap:8px;align-items:center">${SVI('layers')} Kaderprofil · Erste</h3></div>
+      ${sq.length?`<div class="adm-stats"><div class="adm-stat"><b>${sq.length}</b><span>im Kader</span></div><div class="adm-stat"><b>${rated}</b><span>mit Spielerbogen</span></div><div class="adm-stat"><b>${sq.filter(p=>p.fuss).length}</b><span>Fuß bekannt</span></div></div></div>
     ${rated<sq.length?`<div class="sbhint">${SVI('info')}<span><b>${sq.length-rated} Spieler</b> haben noch keinen Spielerbogen, bei <b>${sq.length-sq.filter(p=>p.fuss).length}</b> fehlt der starke Fuß. Öffentlich steht das nirgends. Am schnellsten geht es unten mit der <b>Schnell-Erfassung</b>.</span></div>`:''}
     <div class="sbsub">Was uns fehlt</div>
     <div class="sbgaps">${G.length?G.map((g,i)=>`<button class="sbgap l-${g.lvl==='hoch'?'h':g.lvl==='mittel'?'m':'n'}" data-gap="${i}"><span>${svEsc(g.t)}</span><em>Passende suchen →</em></button>`).join(''):`<div class="note">${rated>=5?'Keine offensichtlichen Lücken: stark!':'Sobald mindestens 5 Spielerbögen angelegt sind, zeigt die App hier auch fehlende Rollen und Skills.'}</div>`}</div>
     ${rated?`<div class="sbsub">Charakter der Mannschaft (Ø)</div><div class="sbteamch">${SB_CHAR.map(c=>{ const a=avg(c.k); return `<div class="sbbar"><span>${c.t}</span><i><u style="width:${a*20}%" class="v${Math.round(a)}"></u></i><b>${a?a.toFixed(1):'–'}</b></div>`; }).join('')}</div>`:''}
     <div class="sbsub">Kader nach Positionen</div>
-    <div class="sbpgrid">${grp}</div>
+    <div class="sbpgrid">${grp}</div>`:`</div><p class="note" role="status">Für die Erste liegen noch keine Kaderdaten vor.</p>`}
     <div class="sbsub" id="sbSearchAnchor">Profil-Suche</div>
     <div class="sbsearch">
       <select id="sbQpos"><option value="">Alle Positionen</option>${SB_POSG.map(p=>`<option${sbQ.pos===p?' selected':''}>${p}</option>`).join('')}</select>
@@ -21463,6 +21463,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1259',v:'0.99.1259',datum:'2027-01-02',titel:'Kaderprofil',kurz:'Kader',punkte:[{t:'Die Suche bleibt auch ohne Kaderdaten verfügbar. Unbekannte Fußangaben lösen keine Linksfuß-Warnung mehr aus.'}]},
   {id:'0.99.1258',v:'0.99.1258',datum:'2027-01-02',titel:'Eigene Jugend',kurz:'Kader',punkte:[{t:'Die Übernahme verwendet die gewählte Mannschaft. Bei Ladefehlern kannst du es erneut versuchen.'}]},
   {id:'0.99.1257',v:'0.99.1257',datum:'2027-01-02',titel:'Laufnachweise',kurz:'Run Club',punkte:[{t:'Nach dem Zurückgehen oder Kontowechsel öffnet sich kein verspätet geladenes Bild.'}]},
   {id:'0.99.1256',v:'0.99.1256',datum:'2027-01-02',titel:'Einweisung',kurz:'Fit-Inn',punkte:[{t:'Bei einer unterbrochenen Terminänderung kannst du deine Antwort prüfen. Erledigte Einweisungen bleiben ausgeblendet.'}]},
