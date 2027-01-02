@@ -138,7 +138,8 @@ function svPushGeraetErstellen(app){
   async function zugangErledigt(anfrageId,meldungId){
     const person=uid(), mark=lesen(marke);
     if(!person||window.__svbcOut||mark?.uid!==person||!mark.an)return;
-    const ziele=new Set(anfrageId?['#zugang='+anfrageId]:[]);
+    const ziele=new Set();
+    for(const id of Array.isArray(anfrageId)?anfrageId:[anfrageId])if(id)ziele.add('#zugang='+id);
     for(const id of Array.isArray(meldungId)?meldungId:[meldungId])if(/^\d+$/.test(String(id)))ziele.add('#meldung='+id);
     if(!ziele.size)return;
     const gehoertDazu=n=>{

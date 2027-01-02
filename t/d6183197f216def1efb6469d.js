@@ -2051,10 +2051,19 @@ function zhLaufErledigt(konto,id){
 async function zhLaufAbgleich(session){
   if(!zhAktiv(session)||!SVB.sb?.from)return;
   try{
-    const {data,error}=await SVB.sb.from('meldungen').select('id').eq('user_id',session.id)
-      .eq('data->>typ','p696_pruefung').eq('data->>erledigt','true')
-      .gte('created_at',new Date(Date.now()-7*86400000).toISOString()).order('created_at',{ascending:false}).limit(14);
-    if(!error&&zhAktiv(session))zhLaufErledigt(session.id,(data||[]).map(m=>m.id));
+    const {data,error}=await SVB.sb.from('meldungen').select('id,typ:data->>typ,anfrage:data->>anfrage').eq('user_id',session.id)
+      .in('data->>typ',['p696_pruefung','zugang']).eq('data->>erledigt','true')
+      .gte('created_at',new Date(Date.now()-7*86400000).toISOString()).order('created_at',{ascending:false}).limit(250);
+    if(error||!zhAktiv(session)||!Array.isArray(data))return;
+    zhLaufErledigt(session.id,data.filter(m=>m.typ==='p696_pruefung').map(m=>m.id));
+    // Beim Kaltstart fehlen erledigte Anträge bereits in der offenen Liste.
+    const fertig=data.filter(m=>m.typ==='zugang'&&/^\d+$/.test(String(m.id)));
+    if(fertig.length){
+      const ids=fertig.map(m=>m.id);
+      const antraege=fertig.map(m=>m.anfrage).filter(id=>typeof id==='string'&&/^[a-z0-9-]+$/i.test(id));
+      void SVB.pushGeraet?.zugangErledigt?.(antraege,ids);
+      window.dispatchEvent(Object.assign(new Event('sv-news-read'),{owner:session.id,readIds:ids}));
+    }
   }catch{/* Beim nächsten Abgleich erneut versuchen. */}
 }
 function zhVerbinden(){
@@ -2141,17 +2150,17 @@ function zhAuffrischen(){
   // Ein schon vor der Netzrückkehr gestarteter Abruf kann veraltet sein.
   if(!ZH.abgleich||ZH.abgleich===laufend)void zhAbgleichen();
 }
-function zhZurueck(){
+function zhZurueck(event){
   const session=zhSitzung();
   if(!session||document.hidden)return;
   const now=performance.now();
-  if(now-session.zurueck<500)return;
+  if(event?.type!=='online'&&now-session.zurueck<500)return;
   session.zurueck=now;
   if(ZH.konto===session.id&&ZH.kanal&&typeof canManage==='function'&&canManage())void zhLaufAbgleich(session);
   zhAuffrischen();
 }
 document.addEventListener('visibilitychange',zhZurueck);
-window.addEventListener('online',zhAuffrischen);
+window.addEventListener('online',zhZurueck);
 window.addEventListener('focus',zhZurueck);
 window.addEventListener('sv-native-resume',zhZurueck);
 window.addEventListener('sv-app-active',e=>{if(e.detail===true)zhZurueck()});

@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1295', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1296', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -3451,7 +3451,8 @@ function svPushGeraetErstellen(app){
   async function zugangErledigt(anfrageId,meldungId){
     const person=uid(), mark=lesen(marke);
     if(!person||window.__svbcOut||mark?.uid!==person||!mark.an)return;
-    const ziele=new Set(anfrageId?['#zugang='+anfrageId]:[]);
+    const ziele=new Set();
+    for(const id of Array.isArray(anfrageId)?anfrageId:[anfrageId])if(id)ziele.add('#zugang='+id);
     for(const id of Array.isArray(meldungId)?meldungId:[meldungId])if(/^\d+$/.test(String(id)))ziele.add('#meldung='+id);
     if(!ziele.size)return;
     const gehoertDazu=n=>{
@@ -21495,6 +21496,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1296',v:'0.99.1296',datum:'2027-01-02',titel:'Spielerfreigaben',kurz:'Hinweise',punkte:[{t:'Beim Öffnen und bei Netzrückkehr räumt die App erledigte Einzelhinweise zu Spieleranfragen auf.'}]},
   {id:'0.99.1295',v:'0.99.1295',datum:'2027-01-02',titel:'Neue Laufprüfung',kurz:'Run Club',punkte:[{t:'Ist alles erledigt, meldet sich der Run Club auch am selben Tag wieder, sobald ein neuer Lauf zur Prüfung ansteht.'}]},
   {id:'0.99.1294',v:'0.99.1294',datum:'2027-01-02',titel:'Prüfliste erledigt',kurz:'Run Club',punkte:[{t:'Ist die Prüfliste leer, verschwindet der Hinweis bei der gesamten Spielleitung beim nächsten Abgleich.'}]},
   {id:'0.99.1293',v:'0.99.1293',datum:'2027-01-02',titel:'GPS nach einer Unterbrechung',kurz:'Run Club',punkte:[{t:'Die App prüft den automatischen Stopp mit aktuellen GPS-Punkten. So kann das Handy ältere Messungen nachliefern, während du schon weiterläufst.'}]},
@@ -52159,10 +52161,19 @@ function zhLaufErledigt(konto,id){
 async function zhLaufAbgleich(session){
   if(!zhAktiv(session)||!SVB.sb?.from)return;
   try{
-    const {data,error}=await SVB.sb.from('meldungen').select('id').eq('user_id',session.id)
-      .eq('data->>typ','p696_pruefung').eq('data->>erledigt','true')
-      .gte('created_at',new Date(Date.now()-7*86400000).toISOString()).order('created_at',{ascending:false}).limit(14);
-    if(!error&&zhAktiv(session))zhLaufErledigt(session.id,(data||[]).map(m=>m.id));
+    const {data,error}=await SVB.sb.from('meldungen').select('id,typ:data->>typ,anfrage:data->>anfrage').eq('user_id',session.id)
+      .in('data->>typ',['p696_pruefung','zugang']).eq('data->>erledigt','true')
+      .gte('created_at',new Date(Date.now()-7*86400000).toISOString()).order('created_at',{ascending:false}).limit(250);
+    if(error||!zhAktiv(session)||!Array.isArray(data))return;
+    zhLaufErledigt(session.id,data.filter(m=>m.typ==='p696_pruefung').map(m=>m.id));
+    // Beim Kaltstart fehlen erledigte Anträge bereits in der offenen Liste.
+    const fertig=data.filter(m=>m.typ==='zugang'&&/^\d+$/.test(String(m.id)));
+    if(fertig.length){
+      const ids=fertig.map(m=>m.id);
+      const antraege=fertig.map(m=>m.anfrage).filter(id=>typeof id==='string'&&/^[a-z0-9-]+$/i.test(id));
+      void SVB.pushGeraet?.zugangErledigt?.(antraege,ids);
+      window.dispatchEvent(Object.assign(new Event('sv-news-read'),{owner:session.id,readIds:ids}));
+    }
   }catch{/* Beim nächsten Abgleich erneut versuchen. */}
 }
 function zhVerbinden(){
@@ -52249,17 +52260,17 @@ function zhAuffrischen(){
   // Ein schon vor der Netzrückkehr gestarteter Abruf kann veraltet sein.
   if(!ZH.abgleich||ZH.abgleich===laufend)void zhAbgleichen();
 }
-function zhZurueck(){
+function zhZurueck(event){
   const session=zhSitzung();
   if(!session||document.hidden)return;
   const now=performance.now();
-  if(now-session.zurueck<500)return;
+  if(event?.type!=='online'&&now-session.zurueck<500)return;
   session.zurueck=now;
   if(ZH.konto===session.id&&ZH.kanal&&typeof canManage==='function'&&canManage())void zhLaufAbgleich(session);
   zhAuffrischen();
 }
 document.addEventListener('visibilitychange',zhZurueck);
-window.addEventListener('online',zhAuffrischen);
+window.addEventListener('online',zhZurueck);
 window.addEventListener('focus',zhZurueck);
 window.addEventListener('sv-native-resume',zhZurueck);
 window.addEventListener('sv-app-active',e=>{if(e.detail===true)zhZurueck()});
