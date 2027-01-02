@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1290', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1291', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18986,7 +18986,7 @@ function kalPanel(){ let P=document.getElementById('panel-kalender'); if(P)retur
 { const _gt=goTab; goTab=function(tab){ if(tab==='kalender')kalPanel(); const r=_gt.apply(this,arguments); try{ document.body.classList.toggle('kal-an',svCurTab()==='kalender'); if(svCurTab()==='kalender')kalRender(); }catch(e){ console.warn('Termine',e); } return r; }; }
 
 /* ---------- Hilfen ---------- */
-const kalHeute=()=>{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const kalHeute=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
 const kalAdd=(s,n)=>{ const d=new Date(s+'T12:00:00'); d.setDate(d.getDate()+n); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
 const kalDiff=(a,b)=>Math.round((new Date(a+'T12:00:00')-new Date(b+'T12:00:00'))/86400000);
 const kalWt=s=>KAL_WT[new Date(s+'T12:00:00').getDay()];
@@ -19039,6 +19039,7 @@ function kalKonto(){
     KAL.generation=(KAL.generation||0)+1;
     KAL.abbrechen?.();
     if(KAL.homeTimer)clearTimeout(KAL.homeTimer);
+    KAL.homeCheck=null;
     Object.assign(KAL,{items:[],loaded:false,flags:{},err:null,t:0,f:null,tag:null,gebNeu:false,von:null,bis:null});
     if(typeof document!=='undefined'){
       document.getElementById('kalHome')?.remove();
@@ -19379,13 +19380,15 @@ function kalGebImport(){
 
 /* ---------- Übersicht: nächste Termine ---------- */
 function kalHome(){
-  clearTimeout(KAL.homeTimer);
+  clearTimeout(KAL.homeTimer);KAL.homeCheck=null;
   const owner=kalKonto();
   const home=document.getElementById('panel-home'); if(!home||!svTabAllowed('kalender')){document.getElementById('kalHome')?.remove();return;}
   let box=document.getElementById('kalHome');
   if(!KAL.loaded&&!KAL.err){ kalLoad(); return; }
   const h=kalHeute(), upcoming=KAL.err?[]:kalSichtbar().filter(i=>(i.bis||i.d)>=h&&!(i.k==='spiel'&&i.erg));
-  const now=new Date(), minute=now.getHours()*60+now.getMinutes();
+  const now=new Date();
+  const [stunde,min]=now.toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).split(':').map(Number);
+  const minute=stunde*60+min;
   const starts=i=>{const m=/^(\d{1,2}):(\d{2})/.exec(i.z||'');return m?Number(m[1])*60+Number(m[2]):null};
   const pastStart=i=>i.d===h&&(!i.bis||i.bis===h)&&starts(i)!==null&&starts(i)<minute;
   const events=upcoming.filter(i=>i.k!=='geb');
@@ -19398,13 +19401,20 @@ function kalHome(){
   const next=L[0], first=birthdays[0];
   const stamp=d=>`<time class="kal-stamp" datetime="${svEsc(d)}" aria-hidden="true"><b>${Number(d.slice(8,10))}</b>${['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'][Number(d.slice(5,7))-1]||''}</time>`;
   if(!box){ box=document.createElement('div'); box.id='kalHome'; box.className='card kal-home'; const m=document.getElementById('svrMeine')||document.getElementById('svCockpit'); if(m)m.after(box); else home.prepend(box); }
-  const boundary=new Date(now);boundary.setHours(24,0,0,0);
+  // Zeitabstände in Vereinsminuten. Bei einer Zeitumstellung ab 01:00 UTC neu rechnen.
+  const um=m=>+now+(m-minute)*60000-now.getUTCSeconds()*1000-now.getUTCMilliseconds();
+  let boundary=um(1440);
+  const wechsel=Date.parse(h+'T01:00:00Z');
+  if(wechsel>now){
+    const ortsStunde=t=>new Date(t).toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',hourCycle:'h23'});
+    if(Number.parseInt(ortsStunde(wechsel),10)-Number.parseInt(ortsStunde(wechsel-3600000),10)!==1)boundary=wechsel;
+  }
   for(const item of [...L,...recent]){
     if(item.d!==h||starts(item)===null||item.bis&&item.bis!==h)continue;
-    const after=new Date(now);after.setHours(0,starts(item)+(pastStart(item)?91:1),0,0);
-    if(after>now&&after<boundary)boundary.setTime(+after);
+    const after=um(starts(item)+(pastStart(item)?91:1));
+    if(after>now&&after<boundary)boundary=after;
   }
-  KAL.homeTimer=setTimeout(()=>{
+  const refresh=()=>{
     if(kalKonto()!==owner||!box.isConnected)return;
     const expanded=box.querySelector('.kal-fest')?.open;
     const active=box.contains(document.activeElement)?document.activeElement:null;
@@ -19420,7 +19430,9 @@ function kalHome(){
       const item=key&&[...box.querySelectorAll('[data-kid]')].find(el=>el.dataset.kid===key);
       (item||(birthday&&fest?.querySelector('summary'))||box.querySelector('#kalAlle'))?.focus({preventScroll:true});
     }
-  },Math.max(1000,boundary-now));
+  };
+  KAL.homeCheck=()=>{if(Date.now()>=boundary||kalHeute()!==h)refresh()};
+  KAL.homeTimer=setTimeout(refresh,Math.max(1,boundary-now));
   const sameDay=first?birthdays.filter(i=>i.d===first.d).length:0;
   box.dataset.firstBirthdays=sameDay>1?when(first)+' · '+sameDay+' Geburtstage':'';
   box.dataset.birthdaysToday=String(first?.d===h?sameDay:0);
@@ -19439,6 +19451,12 @@ function kalHome(){
   box.querySelectorAll('[data-kid]').forEach(b=>b.onclick=()=>kalDetail(b.dataset.kid));
   kalFehlerBinden(box);
 }
+function kalHomeZurueck(){
+  if(!document.hidden&&document.getElementById('panel-home')?.classList.contains('active'))KAL.homeCheck?.();
+}
+for(const name of ['pageshow','focus','sv-native-resume'])window.addEventListener(name,kalHomeZurueck);
+document.addEventListener('visibilitychange',kalHomeZurueck);
+window.addEventListener('sv-app-active',e=>{if(e.detail===true)kalHomeZurueck()});
 { const _rh=renderHome; renderHome=function(){ const r=_rh.apply(this,arguments); try{ kalHome(); }catch(e){ console.warn('Termine',e); } return r; }; }
 { const _l=svrApply; svrApply=function(){ const r=_l.apply(this,arguments); try{ if(svCurTab()==='home')kalHome(); }catch(e){} return r; }; }
 
@@ -21468,6 +21486,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1291',v:'0.99.1291',datum:'2027-01-02',titel:'Vereinszeit auf Reisen',kurz:'Kalender',punkte:[{t:'Geburtstage und Termine wechseln auch im Ausland zur Ortszeit von Mörlenbach.'}]},
   {id:'0.99.1290',v:'0.99.1290',datum:'2027-01-02',titel:'Sitzungen am neuen Tag',kurz:'Orga',punkte:[{t:'Die Sitzungskarte aktualisiert sich um Mitternacht oder beim nächsten Öffnen der App.'}]},
   {id:'0.99.1289',v:'0.99.1289',datum:'2027-01-02',titel:'Neuigkeiten ohne Netz',kurz:'Leitung',punkte:[{t:'Bei einer unterbrochenen Verbindung zählt die Vorschau nur die verfügbaren Hinweise der letzten sieben Tage.'}]},
   {id:'0.99.1288',v:'0.99.1288',datum:'2027-01-02',titel:'Kursabsagen erkennen',kurz:'Fit-Inn',punkte:[{t:'Bei einer Kursabsage verschwinden die Anmeldung und der Kalenderlink. Für geschlossene Termine ist keine Antwort mehr nötig.'}]},

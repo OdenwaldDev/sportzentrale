@@ -1126,7 +1126,7 @@ function kalPanel(){ let P=document.getElementById('panel-kalender'); if(P)retur
 { const _gt=goTab; goTab=function(tab){ if(tab==='kalender')kalPanel(); const r=_gt.apply(this,arguments); try{ document.body.classList.toggle('kal-an',svCurTab()==='kalender'); if(svCurTab()==='kalender')kalRender(); }catch(e){ console.warn('Termine',e); } return r; }; }
 
 /* ---------- Hilfen ---------- */
-const kalHeute=()=>{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const kalHeute=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
 const kalAdd=(s,n)=>{ const d=new Date(s+'T12:00:00'); d.setDate(d.getDate()+n); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
 const kalDiff=(a,b)=>Math.round((new Date(a+'T12:00:00')-new Date(b+'T12:00:00'))/86400000);
 const kalWt=s=>KAL_WT[new Date(s+'T12:00:00').getDay()];
@@ -1179,6 +1179,7 @@ function kalKonto(){
     KAL.generation=(KAL.generation||0)+1;
     KAL.abbrechen?.();
     if(KAL.homeTimer)clearTimeout(KAL.homeTimer);
+    KAL.homeCheck=null;
     Object.assign(KAL,{items:[],loaded:false,flags:{},err:null,t:0,f:null,tag:null,gebNeu:false,von:null,bis:null});
     if(typeof document!=='undefined'){
       document.getElementById('kalHome')?.remove();
